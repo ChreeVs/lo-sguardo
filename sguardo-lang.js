@@ -252,7 +252,7 @@ window.SGUARDO_I18N = {
       EXPR: {
         neutro: { label: 'IS WATCHING' }, allegro: { label: 'IS CHEERFUL' }, ride: { label: 'LAUGHS AT YOU' },
         nervoso: { label: 'IS NERVOUS' }, arrabbiato: { label: 'IS ANGRY' }, furia: { label: 'IS FURIOUS' },
-        piange: { label: 'IS CRYING' }, crollo: { label: 'HAS COLLAPSED' }
+        piange: { label: 'IS CRYING' }, fissa: { label: 'STARES AT YOU' }, crollo: { label: 'HAS COLLAPSED' }
       },
       LINES: {
         start: [

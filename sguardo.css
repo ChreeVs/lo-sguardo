@@ -511,3 +511,26 @@ body.title-screen .gaze-mark, body.title-screen .speech, body.title-screen .s-tu
 .s-hand { flex-wrap: nowrap; }
 .s-hand .card { margin: 0 var(--ov, 0px); }
 .s-hand .card:hover:not(.dim) { z-index: 5; }
+
+/* ---------- Sconfitta: sparisce l'interfaccia, la camera si avvicina all'occhio ---------- */
+.s-side, .s-progress, .s-row-wrap, .s-bottom, .gaze-mark, .speech, .s-float { transition: opacity 0.9s ease; }
+body.defeat .s-side, body.defeat .s-progress, body.defeat .s-row-wrap, body.defeat .s-bottom,
+body.defeat .gaze-mark, body.defeat .speech, body.defeat .s-float, body.defeat .s-tut-layer { opacity: 0; pointer-events: none; }
+body.defeat #eye-out { animation: stare 4.6s cubic-bezier(.45,0,.2,1) forwards; }
+@keyframes stare {
+  0% { transform: scale(1); }
+  100% { transform: scale(2.35); }
+}
+body.defeat::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 22%, rgba(0, 0, 0, 0.92) 70%);
+  animation: closein 4.6s ease forwards;
+}
+@keyframes closein { from { opacity: 0; } to { opacity: 1; } }
+/* La finestra di fine arriva sopra l'occhio ingrandito, con sfondo piu' leggero */
+body.defeat .s-modal { background: rgba(3, 4, 7, 0.55); animation: fadein-modal 0.8s ease; }
+@keyframes fadein-modal { from { opacity: 0; } to { opacity: 1; } }

@@ -535,6 +535,7 @@
     arrabbiato: { open: 0.74, droop: 0.14,  tilt: -0.2,  men: 0, raise: 0.08,  red: 0.45, mood: 'alarmed',     pupil: 0.22, label: 'È ARRABBIATO' },
     furia:      { open: 0.62, droop: 0.17,  tilt: -0.25, men: 0, raise: 0.1,   red: 0.8,  mood: 'alarmed',     pupil: 0.17, label: 'È FURIOSO' },
     piange:     { open: 0.82, droop: 0.09,  tilt: 0.18,  men: 1, raise: 0.04,  red: 0.4,  mood: 'melancholic', pupil: 0.48, label: 'PIANGE' },
+    fissa:      { open: 1.08, droop: 0.04,  tilt: -0.06, men: 0.2, raise: 0.05, red: 0,  mood: 'alert',       pupil: 0.26, label: 'TI FISSA' },
     crollo:     { open: 0.14, droop: 0.22,  tilt: 0.12,  men: 1, raise: 0.0,   red: 0.5,  mood: 'sleepy',      pupil: 0.50, label: 'È CROLLATO' }
   };
 
@@ -551,6 +552,7 @@
     arrabbiato: { lift: -0.07, arch: 0.0,   tilt: -0.13, tent: 0.0,  thick: 0.10, twitch: 0.004 },
     furia:      { lift: -0.11, arch: -0.02, tilt: -0.18, tent: 0.0,  thick: 0.11, twitch: 0.01 },
     piange:     { lift: 0.03,  arch: -0.03, tilt: 0.1,   tent: 0.07, thick: 0.08, twitch: 0.004 },
+    fissa:      { lift: -0.03, arch: 0.03,  tilt: -0.05, tent: 0.0,  thick: 0.09, twitch: 0 },
     crollo:     { lift: -0.12, arch: 0.02,  tilt: 0.06,  tent: 0.02, thick: 0.08, twitch: 0 }
   };
 
@@ -564,6 +566,7 @@
         this.brow = Object.assign({}, BROW.neutro);
       }
       update(dt, t, pointer, config) {
+        if (this.noBlink) this.nextBlinkAt = t + 60;
         super.update(dt, t, pointer, config);
         const e = EXPR[this.expr] || EXPR.neutro;
         const k = 1 - Math.exp(-6 * dt);
@@ -874,6 +877,7 @@
   };
   const eyeSet = Object.assign({}, EYE_DEFAULTS, store.get('eye', {}));
   let cinema = false; // modalita' cinema: solo l'occhio, a tutto schermo
+  let defeat = false; // sconfitta: sparisce tutto, resta l'occhio che ti fissa
   const EYE_OPTS = {
     morph: [['human', 'umano'], ['reptile', 'rettile'], ['bionic', 'bionico']],
     pose: [['auto', 'segue il gioco'], ['neutro', 'osserva'], ['allegro', 'allegro'], ['ride', 'ride'], ['nervoso', 'nervoso'],
@@ -911,6 +915,7 @@
     return 'piange';
   }
   function currentExpr() {
+    if (defeat) return 'fissa';
     if (cinema && eyeSet.pose !== 'auto' && EXPR[eyeSet.pose]) return eyeSet.pose;
     if (reaction && reaction.until > simTime && G && G.mode === 'play') return reaction.expr;
     return baseExpr();
@@ -1666,6 +1671,24 @@
     el.floatEye.appendChild(f);
     setTimeout(() => f.remove(), 1250);
   }
+  // Sconfitta: l'interfaccia svanisce, la camera si avvicina all'occhio che ti fissa
+  function startDefeat() {
+    defeat = true;
+    reaction = null;
+    if (eye) eye.noBlink = true;
+    document.body.classList.add('defeat');
+    layoutEye(true);
+    // Alla fine dello sguardo un solo battito lento, poi la schermata di fine
+    setTimeout(() => { if (defeat && eye) { eye.noBlink = false; eye.triggerBlink(false, false, 0.9); } }, 4100);
+  }
+  function endDefeat() {
+    if (!defeat) return;
+    defeat = false;
+    if (eye) eye.noBlink = false;
+    document.body.classList.remove('defeat');
+    layoutEye(true);
+  }
+
   // Zoom improvviso sull'occhio: l'espressione di dolore si vede da vicino
   function punch() {
     el.eyeOut.classList.remove('punch');
@@ -1744,6 +1767,7 @@
         sfx.win();
         say('win', null, true);
       } else if (kind === 'lost') {
+        startDefeat();
         say('lost', null, true);
         track('fine');
         const prevRec = store.get('record', 0);
@@ -1810,6 +1834,7 @@
   }
 
   function startGame(withTut) {
+    endDefeat();
     G = R.newRun();
     track('inizio');
     modal = null;
@@ -1877,7 +1902,7 @@
     setTimeout(() => {
       busy = false;
       R.endBattito(G);
-      if (G.mode !== 'play') holdFor(1700);
+      if (G.mode !== 'play') holdFor(G.mode === 'lost' ? 5000 : 1700);
       update();
       tut.on('beat');
     }, hit.list.length * step + 120);
@@ -1954,7 +1979,8 @@
     else if (a === 'snap') snapshot();
     else if (a === 'board-send') boardSubmit();
     else if (a === 'board-refresh') boardFetch();
-    else if (a === 'restart') { G = null; modal = null; tut.active = false; speech.text = ''; applyLook(); update(); }
+    else if (a === 'restart') {
+      endDefeat(); G = null; modal = null; tut.active = false; speech.text = ''; applyLook(); update(); }
   });
 
   el.end.addEventListener('click', () => closeBeat());
@@ -2107,11 +2133,11 @@
     const rowTop = document.querySelector('.s-bottom').getBoundingClientRect().top;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const full = cinema || document.body.classList.contains('title-screen');
+    const full = cinema || defeat || document.body.classList.contains('title-screen');
     const padL = full ? 0 : side.right;
     const padT = full ? 0 : prog.bottom;
     const padB = full ? 0 : Math.max(0, vh - rowTop);
-    const key = [vw, vh, padL, padT, padB, eyeSet.zoom * 10].map((v) => Math.round(+v || 0)).join('|') + eyeSet.detail + cinema + document.body.classList.contains('title-screen');
+    const key = [vw, vh, padL, padT, padB, eyeSet.zoom * 10].map((v) => Math.round(+v || 0)).join('|') + eyeSet.detail + cinema + defeat + document.body.classList.contains('title-screen');
     if (key === lastLayoutKey && !force) return;
     lastLayoutKey = key;
     el.eyeWrap.style.padding = `${padT}px 0 ${padB}px ${padL}px`;
@@ -2144,6 +2170,7 @@
     if (!cinema && G && G.mode === 'play' && G.gaze) [nx, ny] = GAZE_DIR[G.gaze];
     if (exprName === 'ride') ny += 0.12 * Math.sin(simTime * 22);
     if (exprName === 'crollo') { nx = 0; ny = 0.6; }
+    if (defeat) { nx = 0; ny = 0; } // guarda dritto verso di te
     pointer.nx = nx;
     pointer.ny = ny;
     pointer.active = true;

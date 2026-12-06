@@ -481,3 +481,7 @@ body.hurt::before {
   color: var(--k-c);
   z-index: 31;
 }
+/* Spazio sopra la mano: la carta sollevata al passaggio del mouse non copre il riquadro dei punti */
+.s-hand { padding-top: 22px; }
+.s-hand .card:hover:not(.dim) { transform: translateY(-10px) rotate(0deg); }
+.card-info { position: relative; z-index: 3; }

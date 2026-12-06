@@ -10,6 +10,6 @@
    Se restano vuoti, il gioco usa una classifica locale nel browser.
    ========================================================================== */
 window.SGUARDO_CLASSIFICA = {
-  url: '',
-  key: ''
+  url: 'https://orufwxjotjznkucymcax.supabase.co',
+  key: 'sb_publishable_AN1hQYDhnoqj2xLG5An8Ow_-L71fQez'
 };

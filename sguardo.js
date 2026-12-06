@@ -890,7 +890,7 @@
     morph: [['human', 'umano'], ['reptile', 'rettile'], ['bionic', 'bionico']],
     pose: [['auto', 'segue il gioco'], ['neutro', 'osserva'], ['allegro', 'allegro'], ['ride', 'ride'], ['nervoso', 'nervoso'],
       ['arrabbiato', 'arrabbiato'], ['furia', 'furioso'], ['piange', 'piange'], ['crollo', 'crollato']],
-    gaze: [['mouse', 'segue il mouse'], ['auto', 'vaga da solo']],
+    gaze: [['mouse', 'segue il mouse'], ['center', 'guarda dritto'], ['auto', 'vaga da solo']],
     glint: [['spento', 'spento'], ['tenue', 'tenue'], ['medio', 'medio'], ['forte', 'forte']],
     detail: [['normale', 'normale'], ['alto', 'alto'], ['massimo', 'massimo']],
     charset: [['engraving', 'incisione'], ['editorial', 'editoriale'], ['braille', 'braille'], ['blocks', 'blocchi'], ['cyber', 'cifre']],
@@ -2026,7 +2026,7 @@
     else if (a === 'cinema') toggleCinema();
     else if (a === 'cine-exit') toggleCinema(false);
     else if (a === 'cine-set') { modal = modal && modal.kind === 'settings' ? null : { kind: 'settings' }; update(); }
-    else if (a === 'snap') snapshot();
+    else if (a === 'snap') snapCountdown();
     else if (a === 'board-send') boardSubmit();
     else if (a === 'board-refresh') boardFetch();
     else if (a === 'restart') {
@@ -2144,6 +2144,38 @@
     if (eye) eye.triggerBlink(false, true);
   }
 
+  // Conto alla rovescia prima della foto: la barra e le finestre spariscono e c'e'
+  // il tempo di spostare il mouse (l'occhio lo segue) prima dello scatto.
+  let counting = false;
+  function snapCountdown() {
+    if (counting) return;
+    counting = true;
+    modal = null;
+    update();
+    document.body.classList.add('counting');
+    const box = document.createElement('pre');
+    box.className = 'countdown';
+    document.body.appendChild(box);
+    const show = (n) => {
+      box.textContent = DIGITS[n].join('\n');
+      box.classList.remove('beat');
+      void box.offsetWidth;
+      box.classList.add('beat');
+      sfx.tick(3 - n);
+    };
+    show(3);
+    setTimeout(() => show(2), 1000);
+    setTimeout(() => show(1), 2000);
+    setTimeout(() => {
+      box.remove();
+      snapshot();
+      setTimeout(() => {
+        document.body.classList.remove('counting');
+        counting = false;
+      }, 500);
+    }, 3000);
+  }
+
   window.addEventListener('pointermove', () => {
     cineIdle = simTime;
     if (cineBar) cineBar.classList.remove('idle');
@@ -2155,7 +2187,7 @@
       const ck = e.key.toLowerCase();
       if (ck === 'escape') { if (modal) { modal = null; update(); } else toggleCinema(false); }
       else if (ck === 'c') toggleCinema(false);
-      else if (ck === 'j' || ck === 'f') snapshot();
+      else if (ck === 'j' || ck === 'f') snapCountdown();
       else if (ck === 'o') { modal = modal ? null : { kind: 'settings' }; update(); }
       else if (ck === 'm') toggleAudio();
       return;
@@ -2233,6 +2265,7 @@
     // In cinema lo sguardo segue il mouse o vaga da solo (saccadi dell'occhio)
     eyeConfig.gazeMode = cinema && eyeSet.gaze === 'auto' ? 'auto' : 'cursor';
     if (!cinema && G && G.mode === 'play' && G.gaze) [nx, ny] = GAZE_DIR[G.gaze];
+    if (cinema && eyeSet.gaze === 'center') { nx = 0; ny = 0; }
     if (exprName === 'ride') ny += 0.12 * Math.sin(simTime * 22);
     if (exprName === 'crollo') { nx = 0; ny = 0.6; }
     if (defeat) { nx = 0; ny = 0; } // guarda dritto verso di te

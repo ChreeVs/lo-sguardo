@@ -563,3 +563,26 @@ body.defeat .s-modal { background: rgba(3, 4, 7, 0.55); animation: fadein-modal 
 .vb:hover { color: #05060a; background: var(--ink); }
 .vbar { color: var(--k-c); letter-spacing: 0.1em; }
 .vbar.off { color: var(--dim); }
+
+/* ---------- Conto alla rovescia della foto ---------- */
+body.counting .cine-bar, body.counting .s-modal { display: none !important; }
+.countdown {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 60;
+  font-size: 42px;
+  line-height: 1;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 0 18px rgba(255, 255, 255, 0.6), 0 0 3px #000;
+  pointer-events: none;
+}
+.countdown.beat { animation: countbeat 1s ease-out forwards; }
+@keyframes countbeat {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(1.6); }
+  15% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+}

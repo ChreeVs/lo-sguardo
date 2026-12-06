@@ -176,7 +176,7 @@ window.SGUARDO_I18N = {
       'opt.pose.auto': 'follows the game', 'opt.pose.neutro': 'watching', 'opt.pose.allegro': 'cheerful', 'opt.pose.ride': 'laughing',
       'opt.pose.nervoso': 'nervous', 'opt.pose.arrabbiato': 'angry', 'opt.pose.furia': 'furious', 'opt.pose.piange': 'crying',
       'opt.pose.crollo': 'collapsed',
-      'opt.gaze.mouse': 'follows the mouse', 'opt.gaze.auto': 'wanders',
+      'opt.gaze.mouse': 'follows the mouse', 'opt.gaze.center': 'looks at you', 'opt.gaze.auto': 'wanders',
 
       'guide.title': 'Guide', 'guide.locked': 'session {n}: unlocks later.',
       'guide.h.base': 'The basic rule',

@@ -1493,7 +1493,6 @@
             <span class="sep">::</span>
             <button class="ab ${help ? 'primary' : ''}" type="button" data-act="help-toggle">${help ? '[x]' : '[ ]'} ${t('start.help')}</button>
           </div>
-          <p class="muted keys"${d(2.5)}>${t('start.keys')}</p>
         </div>`;
       if (intro) logoIntro(b.querySelector('.logo'));
     } else if (kind === 'news') {

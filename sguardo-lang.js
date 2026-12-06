@@ -40,7 +40,7 @@ window.SGUARDO_I18N = {
       'board.localNote': 'locale :: solo questo browser (la classifica online non e\' ancora configurata)',
       'board.refresh': 'aggiorna',
 
-      'start.tag': 'Un occhio ti giudica. Metti le carte in fila, crea <b>catene di colore</b> e fallo crollare.<br>Se giochi poco, ride. Se lo colpisci forte, si arrabbia. Alla fine piange.',
+      'start.tag': 'L\'occhio ti giudica.<br>Ma forse, ogni volta che lo guardi, sei tu a giudicare te stesso.',
       'start.example': '2x1 + 3x2 + 4x3 = <b>20 punti</b> :: il moltiplicatore sale a ogni carta dello stesso colore',
       'start.record': 'record: seduta <b>{rec}</b> :: doni sbloccati {open}/{tot}',
       'start.nextGift': ' :: prossimo alla seduta {n}',
@@ -133,7 +133,7 @@ window.SGUARDO_I18N = {
       'board.localNote': 'local :: this browser only (the online leaderboard is not set up yet)',
       'board.refresh': 'refresh',
 
-      'start.tag': 'An eye is judging you. Line up your cards, build <b>colour chains</b> and make it collapse.<br>Play weak and it laughs. Hit it hard and it gets angry. In the end, it cries.',
+      'start.tag': 'The eye judges you.<br>But perhaps, every time you look at it, you are the one judging yourself.',
       'start.example': '2x1 + 3x2 + 4x3 = <b>20 points</b> :: the multiplier grows with every card of the same colour',
       'start.record': 'record: session <b>{rec}</b> :: gifts unlocked {open}/{tot}',
       'start.nextGift': ' :: next at session {n}',

@@ -1283,8 +1283,10 @@
     const first = el.hand.firstElementChild;
     if (first) {
       const n = G.hand.length;
-      const need = n * (first.offsetWidth + 4);
-      const avail = el.hand.clientWidth - 12;
+      // Lo spazio disponibile si misura sulla colonna che contiene la mano:
+      // la mano stessa si restringe con le carte e falserebbe il calcolo
+      const need = n * (first.offsetWidth + 8);
+      const avail = (el.hand.parentElement || el.hand).clientWidth - 24;
       el.hand.style.setProperty('--ov', need > avail && n > 1 ? `${((avail - need) / (n - 1) / 2).toFixed(1)}px` : '0px');
     }
     cardInfo(-1);

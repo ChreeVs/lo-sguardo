@@ -534,3 +534,5 @@ body.defeat::after {
 /* La finestra di fine arriva sopra l'occhio ingrandito, con sfondo piu' leggero */
 body.defeat .s-modal { background: rgba(3, 4, 7, 0.55); animation: fadein-modal 0.8s ease; }
 @keyframes fadein-modal { from { opacity: 0; } to { opacity: 1; } }
+.s-hand-col { align-self: stretch; }
+.s-hand { width: 100%; }

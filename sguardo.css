@@ -607,3 +607,7 @@ body.counting .cine-bar, body.counting .s-modal { display: none !important; }
 .s-hand .card.marked .pv { color: var(--k-r); }
 /* Intenzione e regole leggibili sopra l'occhio */
 .s-intent:not(:empty), .s-rules:not(:empty) { background: rgba(5, 6, 10, 0.82); padding: 1px 1.5ch; }
+
+/* Conferma del potenziamento all'Ottico */
+.upgraded-note { color: #7dffa8; margin: 0.4em 0; animation: intentIn 0.6s ease; }
+.upgraded-note .row-c { margin: 0.3em 0; }

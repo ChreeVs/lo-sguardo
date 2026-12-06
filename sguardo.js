@@ -496,6 +496,7 @@
     },
 
     openShop(G) {
+      G.lastUpgrade = null;
       R.makeShop(G);
       G.removedThisShop = false;
       G.upgradedThisShop = false;
@@ -517,8 +518,10 @@
       const c = G.deck.find((k) => k.uid === cardUid);
       if (!c || c.kind !== 'normal' || c.value >= 9) return false;
       c.value++;
+      c.up = (c.up || 0) + 1;
       G.lacrime -= 3;
       G.upgradedThisShop = true;
+      G.lastUpgrade = { card: c, from: c.value - 1, to: c.value };
       return true;
     },
 
@@ -1191,7 +1194,9 @@
     const s = cardSym(card);
     const s2 = card.color2 ? COL[card.color2].sym : s;
     // Le carte con effetto hanno un bordo diverso: +=========+
-    const top = card.fx ? '+=========+' : '+---------+';
+    let top = card.fx ? '+=========+' : '+---------+';
+    // carta potenziata all'Ottico: [+N] nel bordo in alto
+    if (card.up) top = top.slice(0, 6) + `[+${Math.min(card.up, 9)}]` + '+';
     let mid;
     if (card.kind === 'battito') {
       mid = ['         ', '   .-.   ', '  ( @ )  ', "   '-'   ", '  < ! >  '];
@@ -1381,7 +1386,8 @@
     const ex = R.explain(G, c);
     const name = c.kind !== 'normal' ? SPECIALS[c.kind].name : `${COL[c.color].name}${c.color2 ? '/' + COL[c.color2].name : ''} ${c.value}`;
     const fx = c.fx ? ` <span class="k-a">:: ${EFFECTS[c.fx].name}: ${esc(EFFECTS[c.fx].desc)}</span>` : c.kind !== 'normal' ? ` <span class="k-a">:: ${esc(SPECIALS[c.kind].note)}</span>` : '';
-    box.innerHTML = `<b>${esc(name)}</b>${fx}<br>${ex.parts.map(esc).join(' <i>&middot;</i> ')}${c.kind === 'battito' ? '' : ` <i>=</i> <b class="k-a">+${ex.pts}</b>`}`;
+    const upTag = c.up ? ` <span class="k-a">[+${c.up}]</span>` : '';
+    box.innerHTML = `<b>${esc(name)}</b>${upTag}${fx}<br>${ex.parts.map(esc).join(' <i>&middot;</i> ')}${c.kind === 'battito' ? '' : ` <i>=</i> <b class="k-a">+${ex.pts}</b>`}`;
   }
 
   function renderHand() {
@@ -1636,6 +1642,7 @@
       const canRemove = !G.removedThisShop && G.lacrime >= 2 && G.deck.length > 8;
       b.innerHTML = `<h2>${t('shop.title')}</h2>
         <p>${t('shop.text', { l: G.lacrime, t: targetFor(G.seduta + 1) })}</p>
+        ${G.lastUpgrade ? `<div class="upgraded-note">${t('up.done', { from: G.lastUpgrade.from, to: G.lastUpgrade.to })}<div class="row-c">${cardHtml(G.lastUpgrade.card, { cls: 'static', note: true })}</div></div>` : ''}
         <div class="row-c">${items}</div>
         <div class="btn-row">${btn('reroll', t('shop.reroll', { n: G.rerollCost }), false, G.lacrime < G.rerollCost)}${btn('upgrade', t('shop.upgrade'), false, G.upgradedThisShop || G.lacrime < 3)}${btn('remove', t('shop.remove'), false, !canRemove)}${btn('leave', t('common.next'), true)}</div>`;
     } else if (kind === 'upgrade') {

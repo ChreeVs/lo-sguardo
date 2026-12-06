@@ -450,3 +450,34 @@ body.hurt::before {
 @keyframes hurt { from { opacity: 1; } to { opacity: 0; } }
 .s-bar.hitflash { animation: barflash 0.5s ease-out; }
 @keyframes barflash { 0% { filter: brightness(2.2); transform: scale(1.04); } 100% { filter: none; transform: none; } }
+
+/* ---------- Lenti in alto a sinistra ---------- */
+.s-lenses:empty { display: none; }
+.s-lenses { display: flex; flex-direction: column; gap: 0.2em; }
+.lens-title { color: var(--dim); }
+.lens-slot { position: relative; white-space: nowrap; overflow: visible; cursor: default; color: var(--ink); }
+.lens-slot.on b { color: var(--k-c); text-shadow: 0 0 8px currentColor; }
+.lens-slot:hover, .lens-slot:focus { color: #fff; outline: none; }
+.lens-slot[data-tip]:hover::after, .lens-slot[data-tip]:focus::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: calc(100% + 1.5ch);
+  top: -4px;
+  z-index: 30;
+  width: 30ch;
+  white-space: normal;
+  line-height: 1.4;
+  padding: 6px 1.5ch;
+  color: var(--paper);
+  background: #07080d;
+  border: 1px dashed var(--k-c);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+}
+.lens-slot[data-tip]:hover::before, .lens-slot[data-tip]:focus::before {
+  content: '<';
+  position: absolute;
+  left: calc(100% + 0.3ch);
+  top: 2px;
+  color: var(--k-c);
+  z-index: 31;
+}

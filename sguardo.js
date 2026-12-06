@@ -1140,7 +1140,24 @@
     frameify();
   }
 
+  // Lenti in alto a sinistra: tre posti, descrizione al passaggio del mouse
+  function renderLenses() {
+    const box = $('s-lenses');
+    if (!box) return;
+    const show = G && (G.lenses.length || R.has(G, 'lenses'));
+    if (!show) { box.innerHTML = ''; return; }
+    let html = '<div class="lens-title">lenti</div>';
+    for (let i = 0; i < 3; i++) {
+      const l = G.lenses[i];
+      html += l
+        ? `<div class="lens-slot on" tabindex="0" data-tip="${esc(LENSES[l].name)}: ${esc(LENSES[l].desc)}"><b>(o)</b> ${esc(LENSES[l].name)}</div>`
+        : '<div class="lens-slot" data-tip="Posto libero: compra una lente dall&#39;Ottico."><i>( )</i> <i>vuoto</i></div>';
+    }
+    box.innerHTML = html;
+  }
+
   function renderStats() {
+    renderLenses();
     if (!G) { el.stats.innerHTML = ''; return; }
     const maxB = BATTITI + (R.lens(G, 'bifocale') ? 1 : 0);
     let beats = '';
@@ -1168,7 +1185,6 @@
     if (R.has(G, 'noia')) chips.push(`[noia: battito < ${Math.ceil(G.target * 0.12)}]`);
     if (R.has(G, 'rabbia')) chips.push(`<span class="${R.rowMax(G) === 4 ? 'k-r' : ''}">[rabbia: fila a 4 oltre meta']</span>`);
     if (G.boss) chips.push(`<span class="k-o">[${esc(BOSSES[G.boss].desc)}]</span>`);
-    for (const l of G.lenses) chips.push(`<span class="k-c" title="${esc(LENSES[l].desc)}">[(o) ${esc(LENSES[l].name)}]</span>`);
     el.rules.innerHTML = chips.join(' ');
   }
 

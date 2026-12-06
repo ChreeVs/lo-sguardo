@@ -415,3 +415,38 @@ body.flash::after {
 .s-bar b.ghost { animation: blinkt 0.9s steps(2) infinite; }
 .float-fixed { position: fixed; z-index: 40; font-size: 20px; color: #ffd27a; }
 .s-row-info i { color: var(--dim); }
+
+/* ---------- Feedback visivi dei danni ---------- */
+.big-dmg {
+  position: absolute;
+  left: 50%;
+  top: 34%;
+  transform: translate(-50%, -50%);
+  font-size: 22px;
+  line-height: 0.95;
+  font-weight: 700;
+  text-shadow: 0 0 14px currentColor, 0 0 2px #000;
+  pointer-events: none;
+  animation: bigdmg 1.5s cubic-bezier(.15,.9,.3,1) forwards;
+}
+.big-dmg.crit { font-size: 30px; animation: bigdmg 1.5s cubic-bezier(.15,.9,.3,1) forwards, jitter 0.08s steps(2) 6; }
+@keyframes bigdmg {
+  0% { opacity: 0; transform: translate(-50%, -30%) scale(0.4); }
+  12% { opacity: 1; transform: translate(-50%, -50%) scale(1.25); }
+  25% { transform: translate(-50%, -50%) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -110%) scale(0.9); }
+}
+@keyframes jitter { 0% { margin-left: -3px; } 100% { margin-left: 3px; } }
+body.hurt::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(255, 40, 70, 0.35) 100%);
+  animation: hurt 0.6s ease-out forwards;
+}
+@keyframes hurt { from { opacity: 1; } to { opacity: 0; } }
+.s-bar.hitflash { animation: barflash 0.5s ease-out; }
+@keyframes barflash { 0% { filter: brightness(2.2); transform: scale(1.04); } 100% { filter: none; transform: none; } }

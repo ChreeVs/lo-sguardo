@@ -564,6 +564,8 @@
         super.render(engine, t, pointer, config);
         this.softenGlint(engine);
         this.drawVeins(engine);
+        this.drawCracks(engine);
+        this.drawBursts(engine, t);
         this.drawBrow(engine);
       }
       // Riflesso sulla cornea: nel motore originale e' un blocco di caratteri pieni
@@ -579,6 +581,79 @@
             pal[i] = k > 0.5 ? 13 : 11;
           } else if (pal[i] === 13 && k < 0.5) {
             lum[i] *= 0.6 + k * 0.4;
+          }
+        }
+      }
+      // Coordinate mondo -> cella, come nel render dell'occhio
+      cellMap(engine) {
+        const cols = engine.cols;
+        const rows = engine.rows;
+        const worldHalfW = (cols * engine.cellAspect) / rows;
+        const fit = Math.min(1.0, worldHalfW / 1.24);
+        return {
+          col: (u) => Math.round((u * fit / (2 * worldHalfW) + 0.5) * cols - 0.5),
+          row: (y) => Math.round((0.5 - (y * fit) / 2) * rows - 0.5)
+        };
+      }
+      addBurst(power) {
+        this.bursts = this.bursts || [];
+        this.bursts.push({ t0: this.browTime || 0, power: clamp(power, 0.05, 1) });
+      }
+      // Onda d'urto: anelli di caratteri che partono dall'iride e si allargano
+      drawBursts(engine, t) {
+        if (!this.bursts || !this.bursts.length) return;
+        const m = this.cellMap(engine);
+        this.bursts = this.bursts.filter((b) => t - b.t0 < 0.75);
+        for (const b of this.bursts) {
+          const age = (t - b.t0) / 0.75;
+          const rings = b.power > 0.5 ? 2 : 1;
+          for (let k = 0; k < rings; k++) {
+            const a = age - k * 0.18;
+            if (a < 0) continue;
+            const rad = 0.25 + a * (0.9 + b.power * 1.1);
+            const ch = a < 0.25 ? '#' : a < 0.5 ? '*' : a < 0.75 ? '+' : '.';
+            const pal = b.power > 0.6 ? 15 : b.power > 0.3 ? 12 : 11;
+            const n = Math.round(40 + rad * 70);
+            for (let j = 0; j < n; j++) {
+              const th = (j / n) * Math.PI * 2;
+              engine.stampChar(m.col(Math.cos(th) * rad * 1.25), m.row(Math.sin(th) * rad * 0.8), ch, pal);
+            }
+          }
+        }
+      }
+      // Crepe: piu' l'occhio e' danneggiato, piu' crepe scure attraversano il bianco
+      drawCracks(engine) {
+        const dmg = clamp(this.damage || 0, 0, 1);
+        const count = Math.floor(dmg * 8);
+        if (!count) return;
+        const m = this.cellMap(engine);
+        let seed = (this.crackSeed || 1) * 9301 + 49297;
+        const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+        for (let k = 0; k < count; k++) {
+          const th = rnd() * Math.PI * 2;
+          let x = Math.cos(th) * 0.92;
+          let y = Math.sin(th) * 0.42;
+          const len = 0.25 + rnd() * 0.3;
+          let dirx = -Math.cos(th);
+          let diry = -Math.sin(th) * 0.6;
+          for (let d = 0; d < len; d += 0.025) {
+            dirx += (rnd() - 0.5) * 0.5;
+            diry += (rnd() - 0.5) * 0.5;
+            const l = Math.hypot(dirx, diry) || 1;
+            dirx /= l;
+            diry /= l;
+            x += dirx * 0.025;
+            y += diry * 0.025;
+            const slope = diry / (Math.abs(dirx) + 1e-3);
+            const ch = Math.abs(slope) < 0.35 ? '_' : Math.abs(slope) > 2.5 ? '|' : slope > 0 ? '/' : '\\';
+            const c = m.col(x);
+            const r = m.row(y);
+            const idx = r * engine.cols + c;
+            // solo sul bianco dell'occhio (palette 5-7) o sulla rete dei capillari
+            if (r >= 0 && r < engine.rows && c >= 0 && c < engine.cols) {
+              const p = engine.pal[idx];
+              if ((p >= 5 && p <= 7) || p === 15) engine.stampChar(c, r, ch, 1);
+            }
           }
         }
       }
@@ -1484,6 +1559,28 @@
     void el.eyeOut.offsetWidth;
     el.eyeOut.classList.add('punch');
   }
+  // Numero dei danni disegnato con le cifre ASCII grandi (le stesse delle carte)
+  function bigNumber(n, share) {
+    const PLUS = ['   ', ' # ', '###', ' # ', '   '];
+    const glyphs = [PLUS].concat(String(n).split('').map((d) => DIGITS[d]));
+    const lines = [0, 1, 2, 3, 4].map((r) => glyphs.map((g) => g[r]).join(' '));
+    const f = document.createElement('pre');
+    const lvl = share >= 0.16 ? 'k-r' : share >= 0.08 ? 'k-o' : share >= 0.04 ? 'k-a' : 'k-c';
+    f.className = `big-dmg ${lvl}${share >= 0.16 ? ' crit' : ''}`;
+    f.textContent = lines.join('\n');
+    el.floatEye.appendChild(f);
+    setTimeout(() => f.remove(), 1500);
+  }
+  function hurt() {
+    document.body.classList.remove('hurt');
+    void document.body.offsetWidth;
+    document.body.classList.add('hurt');
+  }
+  function flashBar() {
+    el.bar.classList.remove('hitflash');
+    void el.bar.offsetWidth;
+    el.bar.classList.add('hitflash');
+  }
   function shake() {
     el.stage.classList.remove('shake');
     void el.stage.offsetWidth;
@@ -1498,8 +1595,11 @@
       if (kind === 'hit') {
         const [hit] = args;
         const share = hit.total / G.target;
+        bigNumber(hit.total, share);
+        if (eye) eye.addBurst(share * 3);
+        flashBar();
+        if (share >= 0.16) hurt();
         const r = { mult: Math.max(1, ...R.chains(G.row).map((c) => c.chain)) };
-        floatText(hit.total ? `+${hit.total}` : '0', 'k-a', 50, 40);
         sfx.hit(share);
         if (share < 0.05 && r.mult <= 1) {
           react('ride', 1.3);
@@ -1949,6 +2049,8 @@
       const out = engine.render({ charset: eyeSet.charset, contrast: 1.05, edges: eyeSet.edges, dither: eyeSet.dither, ditherStrength: 9, invert: false, colored });
       if (colored) el.eyeOut.innerHTML = out.html; else el.eyeOut.textContent = out.plain;
       if (synth && synth.enabled) synth.updateFromEye(eye.getAudioState(eyeConfig));
+      eye.damage = !G || cinema ? 0 : G.mode === 'won' ? 1 : G.mode === 'play' || G.mode === 'lost' ? R.progress(G) : 0;
+      eye.crackSeed = G ? G.seduta * 7 + 3 : 1;
       if (ex !== lastExpr) { lastExpr = ex; renderProgress(); }
     }
     requestAnimationFrame(frame);

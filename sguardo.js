@@ -1016,6 +1016,27 @@
     await boardFetch();
   }
 
+  // Contatore anonimo delle partite (tabella "partite"): solo inserimenti, mai letture.
+  // In locale (localhost) non invia nulla, cosi' le prove non sporcano le statistiche.
+  const TRACK_ON = boardOnline && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  function newRunId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
+  }
+  function track(evento) {
+    if (!TRACK_ON || !G) return;
+    if (!G.runId) G.runId = newRunId();
+    const body = { run: G.runId, evento, seduta: evento === 'inizio' ? 0 : G.seduta, punti: G.stats.total || 0 };
+    try {
+      fetch(BOARD_API.replace(/classifica$/, 'partite'), {
+        method: 'POST',
+        keepalive: true,
+        headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, BOARD_HEADERS),
+        body: JSON.stringify(body)
+      }).catch(() => {});
+    } catch (e) { /* le statistiche non devono mai bloccare il gioco */ }
+  }
+
   function boardTable() {
     if (board.loading && !board.list) return '<pre class="board">caricamento...</pre>';
     const list = board.list || [];
@@ -1252,6 +1273,7 @@
         react('ride', 1.8);
         say('noia', null, true);
       } else if (kind === 'crollo') {
+        track('seduta');
         if (eye) { eye.triggerTear(); eye.triggerTear(); eye.triggerBlink(true, true); }
         shake();
         punch();
@@ -1259,6 +1281,7 @@
         say('win', null, true);
       } else if (kind === 'lost') {
         say('lost', null, true);
+        track('fine');
         if (G.seduta > store.get('record', 0)) store.set('record', G.seduta);
       } else if (kind === 'newBeat') {
         if (eye) eye.triggerBlink(false, false);
@@ -1318,6 +1341,7 @@
 
   function startGame(withTut) {
     G = R.newRun();
+    track('inizio');
     modal = null;
     reaction = null;
     if (withTut) {

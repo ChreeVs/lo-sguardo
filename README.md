@@ -17,6 +17,9 @@ Deckbuilder roguelite in ASCII: un occhio ti giudica e tu devi farlo crollare co
 
 Senza configurazione il gioco usa una classifica locale nel browser.
 
+## Statistiche delle partite (facoltative)
+Incolla `supabase-partite.sql` nello SQL Editor e premi **Run**: il gioco registra in forma anonima ogni partita iniziata, ogni seduta vinta e ogni fine partita (tabella `partite`, riepilogo per giorno nella vista `partite_riepilogo`). Le righe non sono leggibili dal gioco, solo dalla dashboard. In locale (localhost) non viene inviato nulla.
+
 ## File
 - `sguardo.html`, `sguardo.js`, `sguardo.css`: il gioco
 - `ascii-engine.js`, `scenes.js`, `synth-audio.js`, `style.css`: motore ASCII, occhio animato e suono

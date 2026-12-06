@@ -1265,11 +1265,23 @@
       if (pv && pv.mult > 1) cls.push('chain');
       if (pv && G.gaze && pv.color === G.gaze) cls.push('gazed');
       const tag = c.kind !== 'normal' ? SHORT[c.kind] : c.fx ? SHORT[c.fx] : '';
-      // Ventaglio: le carte si inclinano verso il centro della mano
+      // Ventaglio: le carte si inclinano verso il centro della mano. Con tante carte
+      // l'inclinazione e la discesa si riducono, cosi' le carte ai lati non escono dallo schermo.
+      const half = Math.max(1, (G.hand.length - 1) / 2);
       const off = i - (G.hand.length - 1) / 2;
-      const fan = `--rot:${(off * 4).toFixed(1)}deg;--dy:${(off * off * 3).toFixed(1)}px`;
+      const rot = off * Math.min(4, 9 / half);
+      const dy = off * off * Math.min(3, 12 / (half * half));
+      const fan = `--rot:${rot.toFixed(1)}deg;--dy:${dy.toFixed(1)}px`;
       return cardHtml(c, { cls, style: fan, data: `data-hand="${i}"`, preview: `${i + 1}: ${preview}`, note: tag });
     }).join('');
+    // Se le carte non entrano in larghezza si sovrappongono quanto basta
+    const first = el.hand.firstElementChild;
+    if (first) {
+      const n = G.hand.length;
+      const need = n * (first.offsetWidth + 4);
+      const avail = el.hand.clientWidth - 12;
+      el.hand.style.setProperty('--ov', need > avail && n > 1 ? `${((avail - need) / (n - 1) / 2).toFixed(1)}px` : '0px');
+    }
     cardInfo(-1);
     el.piles.textContent = t('piles', { d: G.drawPile.length, s: G.discard.length, c: G.deck.length });
   }

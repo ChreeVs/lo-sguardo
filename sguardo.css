@@ -507,3 +507,7 @@ body.title-screen .gaze-mark, body.title-screen .speech, body.title-screen .s-tu
 .start-opts { display: flex; flex-wrap: wrap; gap: 1ch; justify-content: center; align-items: baseline; color: var(--dim); }
 .start-opts .sep { color: var(--frame); }
 .keys { margin-top: 1em; }
+/* Mano su una sola riga: con tante carte si sovrappongono invece di andare a capo */
+.s-hand { flex-wrap: nowrap; }
+.s-hand .card { margin: 0 var(--ov, 0px); }
+.s-hand .card:hover:not(.dim) { z-index: 5; }

@@ -536,3 +536,30 @@ body.defeat .s-modal { background: rgba(3, 4, 7, 0.55); animation: fadein-modal 
 @keyframes fadein-modal { from { opacity: 0; } to { opacity: 1; } }
 .s-hand-col { align-self: stretch; }
 .s-hand { width: 100%; }
+
+/* ---------- Animazione della schermata iniziale ---------- */
+.intro > *, .intro .start-menu > span {
+  opacity: 0;
+  animation: rise 0.7s cubic-bezier(.2,.8,.3,1) forwards;
+  animation-delay: var(--d, 0s);
+}
+.intro .start-menu { opacity: 1; animation: none; }
+.start-menu > span { display: block; }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); filter: blur(2px); } to { opacity: 1; transform: none; filter: none; } }
+.s-modal.start { animation: dawn 1.6s ease; }
+@keyframes dawn { from { background-color: #000; } }
+
+/* ---------- Nomi lunghi delle lenti: vanno a capo dentro la colonna ---------- */
+.lens-slot { white-space: normal; padding-left: 4ch; text-indent: -4ch; }
+
+/* ---------- Audio: acceso/spento e volume ---------- */
+.s-audio { display: flex; flex-direction: column; gap: 0.15em; margin-top: 0.3em; }
+.s-audio .vol { display: flex; align-items: center; gap: 0.5ch; padding-left: 1ch; }
+.s-audio .vol:nth-child(odd) { padding-left: 0; }
+.vb {
+  background: none; border: 1px dashed var(--frame); color: var(--ink); font: inherit;
+  width: 2.2ch; padding: 0; line-height: 1.2; cursor: pointer;
+}
+.vb:hover { color: #05060a; background: var(--ink); }
+.vbar { color: var(--k-c); letter-spacing: 0.1em; }
+.vbar.off { color: var(--dim); }

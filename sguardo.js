@@ -750,7 +750,7 @@
     stage: $('eye-stage'), eyeWrap: $('eye-wrap'), eyeOut: $('eye-out'), floatEye: $('float-eye'), speech: $('speech'),
     row: $('row'), rowInfo: $('row-info'), hand: $('hand'), piles: $('s-piles'), end: $('btn-end'),
     modal: $('modal'), box: $('modal-box'), tut: $('tut'), tutText: $('tut-text'), tutNext: $('tut-next'), tutArrow: $('tut-arrow'),
-    probe: $('font-probe'), btnAudio: $('btn-audio')
+    probe: $('font-probe')
   };
 
   const store = {
@@ -764,6 +764,7 @@
     let ctx = null;
     let master = null;
     let on = store.get('sfx', true);
+    let vol = store.get('sfxVol', 0.6);
     let lastHover = 0;
     function ac() {
       if (!on) return null;
@@ -772,7 +773,7 @@
         if (!C) return null;
         ctx = new C();
         master = ctx.createGain();
-        master.gain.value = 0.5;
+        master.gain.value = vol * 0.85;
         master.connect(ctx.destination);
       }
       if (ctx.state === 'suspended') ctx.resume();
@@ -820,6 +821,13 @@
     return {
       get on() { return on; },
       toggle() { on = !on; store.set('sfx', on); if (on) this.ui(); return on; },
+      get volume() { return vol; },
+      setVolume(v) {
+        vol = clamp(v, 0, 1);
+        store.set('sfxVol', vol);
+        if (master) master.gain.value = vol * 0.85;
+        this.ui();
+      },
       hover(v) {
         const now = performance.now();
         if (now - lastHover < 45) return;
@@ -916,6 +924,7 @@
   }
   function currentExpr() {
     if (defeat) return 'fissa';
+    if (!G && !cinema && simTime < eyeWakeUntil) return 'crollo';
     if (cinema && eyeSet.pose !== 'auto' && EXPR[eyeSet.pose]) return eyeSet.pose;
     if (reaction && reaction.until > simTime && G && G.mode === 'play') return reaction.expr;
     return baseExpr();
@@ -1414,6 +1423,34 @@
 | |___| |_| |   ___) | |_| | |_| |/ ___ \|  _ <| |_| | |_| |
 |_____|\___/   |____/ \____|\___//_/   \_\_| \_\____/ \___/`.replace(/^\n/, '');
 
+  // Animazione della schermata iniziale
+  let titleIntro = true;     // la prossima volta che compare il menu, parte l'animazione
+  let eyeWakeUntil = -1;     // fino a questo istante l'occhio resta chiuso, poi si apre
+  function logoIntro(node) {
+    if (!node) return;
+    eyeWakeUntil = simTime + 0.9;
+    const lines = LOGO.split('\n');
+    const width = Math.max(...lines.map((l) => l.length));
+    // ogni carattere ha il suo istante: da sinistra a destra, con un po' di disordine
+    const at = lines.map((l) => Array.from(l, (ch, c) => 0.25 + (c / width) * 0.85 + Math.random() * 0.3));
+    const NOISE = '#@%&*+=-:.<>/\\|';
+    const t0 = performance.now();
+    const step = () => {
+      const p = (performance.now() - t0) / 1000;
+      node.textContent = lines.map((l, r) => Array.from(l, (ch, c) => {
+        if (ch === ' ') return ' ';
+        const tc = at[r][c];
+        if (p >= tc) return ch;
+        if (p >= tc - 0.35) return NOISE[Math.floor(Math.random() * NOISE.length)];
+        return ' ';
+      }).join('')).join('\n');
+      if (p < 1.5 && node.isConnected) requestAnimationFrame(step);
+      else node.textContent = LOGO;
+    };
+    requestAnimationFrame(step);
+    setTimeout(() => sfx.newBeat(), 1100);
+  }
+
   function renderModal() {
     let kind = modal ? modal.kind : null;
     if (!kind && !G && !cinema) kind = 'title';
@@ -1435,25 +1472,30 @@
       const rec = store.get('record', 0);
       const open = GIFTS.filter((g) => g.need <= rec).length;
       const nx = GIFTS.find((g) => g.need > rec);
-      b.innerHTML = `<pre class="logo">${esc(LOGO)}</pre>
-        <p class="tagline">${t('start.tag')}</p>
-        <div class="row-c">${sample.map((c) => cardHtml(c, { cls: 'static' })).join('')}</div>
-        <p class="muted">${t('start.example')}</p>
-        ${rec ? `<p class="muted">${t('start.record', { rec, open, tot: GIFTS.length })}${nx ? t('start.nextGift', { n: nx.need }) : ''}</p>` : ''}
-        <div class="start-menu">
-          ${btn('start', t('start.play'), true)}
-          ${btn('start-tut', t('start.tutorial'))}
-          ${btn('board-open', t('start.board'))}
-          ${btn('cinema', t('start.cinema'))}
-        </div>
-        <div class="start-opts">
-          <span>${t('start.lang')}:</span>
-          <button class="ab ${LANG === 'it' ? 'primary' : ''}" type="button" data-act="lang-it">${LANG === 'it' ? '(o)' : '( )'} italiano</button>
-          <button class="ab ${LANG === 'en' ? 'primary' : ''}" type="button" data-act="lang-en">${LANG === 'en' ? '(o)' : '( )'} english</button>
-          <span class="sep">::</span>
-          <button class="ab ${help ? 'primary' : ''}" type="button" data-act="help-toggle">${help ? '[x]' : '[ ]'} ${t('start.help')}</button>
-        </div>
-        <p class="muted keys">${t('start.keys')}</p>`;
+      // La prima volta che compare: l'occhio si apre, il logo si decifra, il menu sale
+      const intro = titleIntro;
+      titleIntro = false;
+      const d = (n) => (intro ? ` style="--d:${n}s"` : '');
+      b.innerHTML = `<pre class="logo">${intro ? '' : esc(LOGO)}</pre>
+        <div class="${intro ? 'intro' : ''}">
+          <p class="tagline"${d(1.5)}>${t('start.tag')}</p>
+          ${rec ? `<p class="muted"${d(1.75)}>${t('start.record', { rec, open, tot: GIFTS.length })}${nx ? t('start.nextGift', { n: nx.need }) : ''}</p>` : ''}
+          <div class="start-menu">
+            <span${d(1.9)}>${btn('start', t('start.play'), true)}</span>
+            <span${d(2.0)}>${btn('start-tut', t('start.tutorial'))}</span>
+            <span${d(2.1)}>${btn('board-open', t('start.board'))}</span>
+            <span${d(2.2)}>${btn('cinema', t('start.cinema'))}</span>
+          </div>
+          <div class="start-opts"${d(2.4)}>
+            <span>${t('start.lang')}:</span>
+            <button class="ab ${LANG === 'it' ? 'primary' : ''}" type="button" data-act="lang-it">${LANG === 'it' ? '(o)' : '( )'} italiano</button>
+            <button class="ab ${LANG === 'en' ? 'primary' : ''}" type="button" data-act="lang-en">${LANG === 'en' ? '(o)' : '( )'} english</button>
+            <span class="sep">::</span>
+            <button class="ab ${help ? 'primary' : ''}" type="button" data-act="help-toggle">${help ? '[x]' : '[ ]'} ${t('start.help')}</button>
+          </div>
+          <p class="muted keys"${d(2.5)}>${t('start.keys')}</p>
+        </div>`;
+      if (intro) logoIntro(b.querySelector('.logo'));
     } else if (kind === 'news') {
       const n = NEWS[modal.feature];
       b.innerHTML = `<div class="tag-new">${t('news.tag', { n: G.seduta })}</div><h2>${n.title}</h2><p>${n.text}</p>
@@ -1655,7 +1697,6 @@
     store.set('lang', l);
     applyLangData();
     if (typeof paintSfx === 'function') paintSfx();
-    if (el.btnAudio) el.btnAudio.textContent = synth && synth.enabled ? t('side.droneOn') : t('side.droneOff');
     lastExpr = '';
     update();
   }
@@ -1963,7 +2004,15 @@
     } else if (a === 'remove') { modal = { kind: 'remove' }; update(); }
     else if (a === 'back') { modal = null; update(); }
     else if (a === 'again') startGame(false);
-    else if (a === 'lang-it') setLang('it');
+    else if (a === 'sfx-toggle') { sfx.toggle(); renderAudio(); }
+    else if (a === 'sfx-vol') { sfx.setVolume(Math.round((sfx.volume + +t.dataset.val) * 6) / 6); renderAudio(); }
+    else if (a === 'music-toggle') toggleAudio();
+    else if (a === 'music-vol') {
+      musicVol = clamp(Math.round((musicVol + +t.dataset.val) * 6) / 6, 0, 1);
+      store.set('musicVol', musicVol);
+      if (synth) synth.setVolume(musicVol);
+      renderAudio();
+    } else if (a === 'lang-it') setLang('it');
     else if (a === 'lang-en') setLang('en');
     else if (a === 'help-toggle') { store.set('noHelp', !store.get('noHelp', false)); update(); }
     else if (a === 'help-off') {
@@ -1982,7 +2031,8 @@
     else if (a === 'board-send') boardSubmit();
     else if (a === 'board-refresh') boardFetch();
     else if (a === 'restart') {
-      endDefeat(); G = null; modal = null; tut.active = false; speech.text = ''; applyLook(); update(); }
+      endDefeat();
+      titleIntro = true; G = null; modal = null; tut.active = false; speech.text = ''; applyLook(); update(); }
   });
 
   el.end.addEventListener('click', () => closeBeat());
@@ -2002,17 +2052,31 @@
   $('btn-board').addEventListener('click', () => { modal = { kind: 'board' }; update(); boardFetch(); });
   $('btn-eye').addEventListener('click', () => { modal = modal && modal.kind === 'settings' ? null : { kind: 'settings' }; update(); });
 
+  // Audio: effetti e musica (il drone), ognuno acceso/spento e con il suo volume
+  let musicVol = store.get('musicVol', 0.5);
+  if (synth) synth.setVolume(musicVol);
+  function volBar(v, on) {
+    const n = Math.round(v * 6);
+    return `<span class="vbar ${on ? '' : 'off'}">${'#'.repeat(n)}${'.'.repeat(6 - n)}</span>`;
+  }
+  function renderAudio() {
+    const box = $('s-audio');
+    if (!box) return;
+    const music = !!(synth && synth.enabled);
+    box.innerHTML = `
+      <div class="vol"><button class="ab ${sfx.on ? 'primary' : ''}" type="button" data-act="sfx-toggle">${t('side.sfx')}</button></div>
+      <div class="vol"><button class="vb" type="button" data-act="sfx-vol" data-val="-0.17">-</button>${volBar(sfx.volume, sfx.on)}<button class="vb" type="button" data-act="sfx-vol" data-val="0.17">+</button></div>
+      <div class="vol"><button class="ab ${music ? 'primary' : ''}" type="button" data-act="music-toggle">${t('side.music')} [m]</button></div>
+      <div class="vol"><button class="vb" type="button" data-act="music-vol" data-val="-0.17">-</button>${volBar(musicVol, music)}<button class="vb" type="button" data-act="music-vol" data-val="0.17">+</button></div>`;
+  }
   async function toggleAudio() {
     if (!synth) return;
-    const on = await synth.toggle();
-    el.btnAudio.textContent = on ? t('side.droneOn') : t('side.droneOff');
-    el.btnAudio.classList.toggle('primary', on);
+    await synth.toggle();
+    synth.setVolume(musicVol);
+    renderAudio();
   }
-  el.btnAudio.addEventListener('click', toggleAudio);
-  const btnSfx = $('btn-sfx');
-  paintSfx = () => { btnSfx.textContent = sfx.on ? t('side.sfxOn') : t('side.sfxOff'); btnSfx.classList.toggle('primary', sfx.on); };
-  btnSfx.addEventListener('click', () => { sfx.toggle(); paintSfx(); });
-  paintSfx();
+  paintSfx = renderAudio;
+  renderAudio();
 
   /* ---- Modalita' cinema: solo l'occhio, personalizzabile, con foto JPG ---- */
   const cineBar = $('cine-bar');

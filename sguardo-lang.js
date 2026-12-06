@@ -10,6 +10,7 @@ window.SGUARDO_I18N = {
       'side.deck': 'mazzo', 'side.board': 'classifica', 'side.guide': 'guida', 'side.eye': 'occhio',
       'side.cinema': 'cinema [c]', 'side.sfxOn': 'effetti:on', 'side.sfxOff': 'effetti:off',
       'side.droneOn': 'drone:on', 'side.droneOff': 'drone:off', 'side.menu': 'menu',
+      'side.sfx': 'effetti', 'side.music': 'musica',
       'btn.end': 'chiudi lo<br>sguardo<br><small>[spazio]</small>',
       'cine.snap': 'scatta JPG [j]', 'cine.custom': 'personalizza [o]', 'cine.exit': 'esci [esc]',
       'tut.next': 'avanti', 'tut.hide': 'non mostrarla piu\'',
@@ -45,7 +46,7 @@ window.SGUARDO_I18N = {
       'start.nextGift': ' :: prossimo alla seduta {n}',
       'start.play': 'Gioca [invio]', 'start.tutorial': 'Gioca con la guida', 'start.board': 'Classifica',
       'start.cinema': 'Modalita\' cinema', 'start.lang': 'lingua', 'start.help': 'guida e consigli',
-      'start.keys': 'tasti :: 1-5 carte :: spazio chiude lo sguardo :: c cinema :: m drone',
+      'start.keys': 'tasti :: 1-5 carte :: spazio chiude lo sguardo :: c cinema :: m musica',
 
       'news.tag': '*** NOVITA\' :: SEDUTA {n} ***', 'news.ok': 'Ho capito', 'news.hide': 'Non mostrare piu\' consigli',
       'won.title': 'L\'occhio crolla',
@@ -86,7 +87,7 @@ window.SGUARDO_I18N = {
       'guide.special': 'Lacrima: continua qualsiasi catena. Battito: nuova mano, non occupa la fila.',
       'guide.h.boss': 'Gli occhi speciali', 'guide.boss': 'Seduta 8, 12, 16...: un occhio con una regola speciale.',
       'guide.h.endless': 'Senza fine', 'guide.endless': 'Le sedute non finiscono: la soglia cresce ogni volta. Conta fin dove arrivi (record).',
-      'guide.keys': 'tasti :: 1-5 carte :: spazio chiude lo sguardo :: c cinema :: m drone',
+      'guide.keys': 'tasti :: 1-5 carte :: spazio chiude lo sguardo :: c cinema :: m musica',
 
       'tut.0': 'Questo occhio ti giudica. Devi farlo <b>crollare</b>: riempi questa barra prima che finiscano i <b>4 battiti</b>.',
       'tut.1': 'Scegli una carta: <b>clicca quella evidenziata</b>. Va nella fila, ma <b>non colpisce ancora</b>.',
@@ -102,6 +103,7 @@ window.SGUARDO_I18N = {
       'side.deck': 'deck', 'side.board': 'leaderboard', 'side.guide': 'guide', 'side.eye': 'eye',
       'side.cinema': 'cinema [c]', 'side.sfxOn': 'sfx:on', 'side.sfxOff': 'sfx:off',
       'side.droneOn': 'drone:on', 'side.droneOff': 'drone:off', 'side.menu': 'menu',
+      'side.sfx': 'sfx', 'side.music': 'music',
       'btn.end': 'close the<br>gaze<br><small>[space]</small>',
       'cine.snap': 'take JPG [j]', 'cine.custom': 'customize [o]', 'cine.exit': 'exit [esc]',
       'tut.next': 'next', 'tut.hide': 'don\'t show again',
@@ -137,7 +139,7 @@ window.SGUARDO_I18N = {
       'start.nextGift': ' :: next at session {n}',
       'start.play': 'Play [enter]', 'start.tutorial': 'Play with the tutorial', 'start.board': 'Leaderboard',
       'start.cinema': 'Cinema mode', 'start.lang': 'language', 'start.help': 'tutorial and tips',
-      'start.keys': 'keys :: 1-5 cards :: space closes the gaze :: c cinema :: m drone',
+      'start.keys': 'keys :: 1-5 cards :: space closes the gaze :: c cinema :: m music',
 
       'news.tag': '*** NEW :: SESSION {n} ***', 'news.ok': 'Got it', 'news.hide': 'Don\'t show tips again',
       'won.title': 'The eye collapses',
@@ -189,7 +191,7 @@ window.SGUARDO_I18N = {
       'guide.special': 'Tear: continues any chain. Blink: new hand, does not take a row slot.',
       'guide.h.boss': 'Special eyes', 'guide.boss': 'Session 8, 12, 16...: an eye with a special rule.',
       'guide.h.endless': 'Endless', 'guide.endless': 'Sessions never end: the threshold grows every time. What counts is how far you get (record).',
-      'guide.keys': 'keys :: 1-5 cards :: space closes the gaze :: c cinema :: m drone',
+      'guide.keys': 'keys :: 1-5 cards :: space closes the gaze :: c cinema :: m music',
 
       'tut.0': 'This eye is judging you. Make it <b>collapse</b>: fill this bar before your <b>4 blinks</b> run out.',
       'tut.1': 'Pick a card: <b>click the highlighted one</b>. It goes into the row, but <b>does not strike yet</b>.',

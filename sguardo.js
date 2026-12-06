@@ -96,6 +96,11 @@
 
   // Effetti stampati su carte colorate: continuano le catene come le carte normali.
   // label: 9 caratteri esatti, e' la riga in basso della carta ASCII.
+  const SHORT = {
+    eco: 'ripete la carta prima', ciglio: 'pesca 2 carte', slancio: 'catena +1',
+    pupilla: 'la prossima vale x2', lampo: 'sposta lo sguardo qui', bicolore: 'vale per 2 colori',
+    lacrima: 'continua ogni catena', battito: 'nuova mano'
+  };
   const EFFECTS = {
     eco:      { label: '  ~ECO~  ', name: 'Eco', desc: 'Aggiunge anche i punti della carta prima.', from: 3, price: 2 },
     ciglio:   { label: ' CIGLIO+ ', name: 'Ciglio', desc: 'Pesca 2 carte quando la giochi.', from: 3, price: 2 },
@@ -104,6 +109,15 @@
     lampo:    { label: ' LAMPO!  ', name: 'Lampo', desc: 'L\'occhio guarda subito questo colore.', from: 5, price: 3 },
     bicolore: { label: 'BICOLORE ', name: 'Bicolore', desc: 'Ha due colori: continua la catena di entrambi.', from: 5, price: 3 }
   };
+
+  // Doni iniziali: si sbloccano battendo il record (seduta raggiunta) e se ne sceglie uno a partita
+  const GIFTS = [
+    { id: 'eco', need: 3, name: 'Eco nel mazzo', desc: 'Parti con una carta Eco ciano da 3.' },
+    { id: 'pupilla', need: 5, name: 'Pupilla nel mazzo', desc: 'Parti con una carta Pupilla ambra da 4.' },
+    { id: 'lente', need: 7, name: 'Lente in tasca', desc: 'Parti con una lente a caso.' },
+    { id: 'lacrime', need: 9, name: 'Lacrime da parte', desc: 'Parti con 15 lacrime per il primo Ottico.' },
+    { id: 'bicolore', need: 12, name: 'Doppio colore', desc: 'Parti con due carte Bicolore.' }
+  ];
 
   /* ========================================================================
      REGOLE
@@ -218,6 +232,47 @@
       if (card.kind === 'battito') return null;
       const row = G.row.concat([card]);
       return R.pointsAt(G, row, row.length - 1);
+    },
+
+    // Spiega da dove vengono i punti di una carta se giocata adesso
+    explain(G, card) {
+      if (card.kind === 'battito') return { parts: ['scarta la mano e ne pesca una nuova', 'non occupa la fila'], pts: 0 };
+      const row = G.row.concat([card]);
+      const i = row.length - 1;
+      const info = R.chains(row)[i];
+      const parts = [];
+      const base = R.valueOf(G, card, info.colors);
+      parts.push(`valore ${base}${base !== card.value ? ` (${card.value}${base > card.value ? ' + lente' : ''})` : ''}`);
+      let mult = info.chain + (card.fx === 'slancio' ? 1 : 0);
+      if (G.boss === 'bionico') mult = Math.min(mult, 3);
+      parts.push(`x${mult} catena${card.fx === 'slancio' ? ' (slancio +1)' : ''}${info.chain === 1 && card.fx !== 'slancio' ? ' (nuova)' : ''}`);
+      const inGaze = !!G.gaze && info.colors.includes(G.gaze);
+      if (inGaze) parts.push(`x${R.lens(G, 'spessa') ? 3 : 2} sguardo`);
+      if (G.boss === 'rettile' && !inGaze) parts.push('/2 fuori dallo sguardo');
+      if (i > 0 && row[i - 1].fx === 'pupilla') parts.push('x2 pupilla');
+      if (i === 0 && R.lens(G, 'monocolo')) parts.push('x2 monocolo');
+      if (info.chain === 5 && R.lens(G, 'prisma')) parts.push('+40 prisma');
+      if (card.fx === 'eco' && i > 0) parts.push(`+${R.pointsAt(G, row, i - 1).pts} eco`);
+      return { parts, pts: R.pointsAt(G, row, i).pts };
+    },
+
+    addCard(G, card) {
+      G.deck.push(card);
+      G.drawPile.splice(Math.floor(Math.random() * (G.drawPile.length + 1)), 0, card);
+    },
+    applyGift(G, id) {
+      if (id === 'eco') R.addCard(G, mk('c', 3, 'normal', 'eco'));
+      else if (id === 'pupilla') R.addCard(G, mk('a', 4, 'normal', 'pupilla'));
+      else if (id === 'lente') {
+        const l = pick(Object.keys(LENSES));
+        G.lenses.push(l);
+        if (l === 'bifocale') G.battiti += 1;
+      } else if (id === 'lacrime') G.lacrime += 15;
+      else if (id === 'bicolore') {
+        R.addCard(G, mk('c', 3, 'normal', 'bicolore', 'v'));
+        R.addCard(G, mk('a', 3, 'normal', 'bicolore', 'c'));
+      }
+      G.gift = id;
     },
 
     canPlay(G, i) {
@@ -442,6 +497,9 @@
 
   // Sopracciglio per espressione: lift = altezza, arch = arco, tilt = + interno alto (triste) / − interno basso (rabbia),
   // tent = picco interno del pianto, thick = spessore, twitch = tremito
+  // Quanto resta del riflesso sulla cornea (1 = come nella galleria)
+  const GLINT = { spento: 0.25, tenue: 0.55, medio: 0.78, forte: 1 };
+
   const BROW = {
     neutro:     { lift: 0.0,   arch: 0.06,  tilt: 0.0,   tent: 0.0,  thick: 0.10, twitch: 0 },
     allegro:    { lift: 0.05,  arch: 0.11,  tilt: -0.01, tent: 0.0,  thick: 0.07, twitch: 0 },
@@ -480,8 +538,25 @@
       }
       render(engine, t, pointer, config) {
         super.render(engine, t, pointer, config);
+        this.softenGlint(engine);
         this.drawVeins(engine);
         this.drawBrow(engine);
+      }
+      // Riflesso sulla cornea: nel motore originale e' un blocco di caratteri pieni
+      // bianchissimi. Qui lo si attenua (impostazione "riflesso").
+      softenGlint(engine) {
+        const k = GLINT[eyeSet.glint] ?? GLINT.tenue;
+        if (k >= 1) return;
+        const lum = engine.lum;
+        const pal = engine.pal;
+        for (let i = 0; i < pal.length; i++) {
+          if (pal[i] === 14) {
+            lum[i] *= k;
+            pal[i] = k > 0.5 ? 13 : 11;
+          } else if (pal[i] === 13 && k < 0.5) {
+            lum[i] *= 0.6 + k * 0.4;
+          }
+        }
       }
       // Capillari: venature rosse che partono dagli angoli del bianco dell'occhio.
       // Ricolorano i caratteri della sclera (palette 5-7) con il rosso dei capillari (15).
@@ -576,9 +651,18 @@
   const mouse = { nx: 0, ny: 0 };
   let simTime = 0;
   // Impostazioni dell'occhio (salvate nel browser)
-  const EYE_DEFAULTS = { zoom: 1.5, detail: 'alto', charset: 'engraving', theme: 'iride', iris: 'cyan', edges: true, dither: false };
+  const EYE_DEFAULTS = {
+    zoom: 1.5, detail: 'alto', charset: 'engraving', theme: 'iride', iris: 'cyan', edges: true, dither: false,
+    morph: 'human', pose: 'auto', gaze: 'mouse', glint: 'tenue'
+  };
   const eyeSet = Object.assign({}, EYE_DEFAULTS, store.get('eye', {}));
+  let cinema = false; // modalita' cinema: solo l'occhio, a tutto schermo
   const EYE_OPTS = {
+    morph: [['human', 'umano'], ['reptile', 'rettile'], ['bionic', 'bionico']],
+    pose: [['auto', 'segue il gioco'], ['neutro', 'osserva'], ['allegro', 'allegro'], ['ride', 'ride'], ['nervoso', 'nervoso'],
+      ['arrabbiato', 'arrabbiato'], ['furia', 'furioso'], ['piange', 'piange'], ['crollo', 'crollato']],
+    gaze: [['mouse', 'segue il mouse'], ['auto', 'vaga da solo']],
+    glint: [['spento', 'spento'], ['tenue', 'tenue'], ['medio', 'medio'], ['forte', 'forte']],
     detail: [['normale', 'normale'], ['alto', 'alto'], ['massimo', 'massimo']],
     charset: [['engraving', 'incisione'], ['editorial', 'editoriale'], ['braille', 'braille'], ['blocks', 'blocchi'], ['cyber', 'cifre']],
     theme: [['iride', 'a colori'], ['avorio', 'avorio'], ['fosforo', 'fosforo'], ['ambra', 'ambra']],
@@ -610,6 +694,7 @@
     return 'piange';
   }
   function currentExpr() {
+    if (cinema && eyeSet.pose !== 'auto' && EXPR[eyeSet.pose]) return eyeSet.pose;
     if (reaction && reaction.until > simTime && G && G.mode === 'play') return reaction.expr;
     return baseExpr();
   }
@@ -917,6 +1002,18 @@
       : 'gioca le carte in fila :: stesso colore di seguito = moltiplicatore piu\' alto';
   }
 
+  const CARD_HINT = 'passa sopra una carta per vedere da dove vengono i punti';
+  function cardInfo(i) {
+    const box = $('card-info');
+    if (!box) return;
+    const c = G && G.mode === 'play' ? G.hand[i] : null;
+    if (!c) { box.innerHTML = G && G.mode === 'play' ? `<i>${CARD_HINT}</i>` : ''; return; }
+    const ex = R.explain(G, c);
+    const name = c.kind !== 'normal' ? SPECIALS[c.kind].name : `${COL[c.color].name}${c.color2 ? '/' + COL[c.color2].name : ''} ${c.value}`;
+    const fx = c.fx ? ` <span class="k-a">:: ${EFFECTS[c.fx].name}: ${esc(EFFECTS[c.fx].desc)}</span>` : c.kind !== 'normal' ? ` <span class="k-a">:: ${esc(SPECIALS[c.kind].note)}</span>` : '';
+    box.innerHTML = `<b>${esc(name)}</b>${fx}<br>${ex.parts.map(esc).join(' <i>&middot;</i> ')}${c.kind === 'battito' ? '' : ` <i>=</i> <b class="k-a">+${ex.pts}</b>`}`;
+  }
+
   function renderHand() {
     const playing = G && G.mode === 'play';
     el.end.disabled = !playing || busy;
@@ -927,11 +1024,15 @@
       const ok = R.canPlay(G, i) && !busy && (!tutCards || tutCards.includes(c.uid));
       const cls = [ok ? '' : 'dim', tutCards && tutCards.includes(c.uid) ? 'tut-target' : ''];
       const preview = pv ? `+${pv.pts}${pv.mult > 1 ? ` x${pv.mult}` : ''}` : (c.kind === 'battito' ? 'nuova mano' : '');
+      if (pv && pv.mult > 1) cls.push('chain');
+      if (pv && G.gaze && pv.color === G.gaze) cls.push('gazed');
+      const tag = c.kind !== 'normal' ? SHORT[c.kind] : c.fx ? SHORT[c.fx] : '';
       // Ventaglio: le carte si inclinano verso il centro della mano
       const off = i - (G.hand.length - 1) / 2;
       const fan = `--rot:${(off * 4).toFixed(1)}deg;--dy:${(off * off * 3).toFixed(1)}px`;
-      return cardHtml(c, { cls, style: fan, data: `data-hand="${i}"`, preview: `${i + 1}: ${preview}` });
+      return cardHtml(c, { cls, style: fan, data: `data-hand="${i}"`, preview: `${i + 1}: ${preview}`, note: tag });
     }).join('');
+    cardInfo(-1);
     el.piles.textContent = `pesca  ${G.drawPile.length}\nscarti ${G.discard.length}\ncarte  ${G.deck.length}`;
   }
 
@@ -1071,6 +1172,8 @@
         Se giochi poco, ride. Se lo colpisci forte, si arrabbia. Alla fine piange.</p>
         <div class="row-c">${sample.map((c) => cardHtml(c, { cls: 'static' })).join('')}</div>
         <p class="muted">2x1 + 3x2 + 4x3 = <b>20 punti</b> :: il moltiplicatore sale a ogni carta dello stesso colore</p>
+        ${(() => { const rec = store.get('record', 0); const open = GIFTS.filter((g) => g.need <= rec).length; const nx = GIFTS.find((g) => g.need > rec);
+          return rec ? `<p class="muted">record: seduta <b>${rec}</b> :: doni sbloccati ${open}/${GIFTS.length}${nx ? ` :: prossimo alla seduta ${nx.need}` : ''}</p>` : ''; })()}
         <div class="btn-row">${btn('start', 'Inizia', true)}${store.get('tutDone', false) ? btn('start-tut', 'Rifai la guida') : ''}</div>`;
     } else if (kind === 'news') {
       const n = NEWS[modal.feature];
@@ -1109,13 +1212,25 @@
         ? `<p class="k-c">punteggio inviato${boardOnline ? '' : ' (classifica locale)'}</p>`
         : `<div class="board-form">nome: <input id="board-name" maxlength="16" autocomplete="off" spellcheck="false" value="${esc(typed)}" />
            ${btn('board-send', board.sending ? 'invio...' : 'invia alla classifica', true, board.sending)}</div>`;
-      b.innerHTML = `<h2>L'occhio ti ha retto lo sguardo</h2>
-        <p>Sei arrivato alla seduta <b>${G.seduta}</b>, a ${G.target - G.score} punti dalla soglia. Record: <b>${store.get('record', 0)}</b>.<br>
+      const rec = store.get('record', 0);
+      const nextGift = GIFTS.find((g) => g.need > rec);
+      b.innerHTML = `${G.newRecord ? '<div class="tag-new">*** NUOVO RECORD ***</div>' : ''}<h2>L'occhio ti ha retto lo sguardo</h2>
+        <p>Sei arrivato alla seduta <b>${G.seduta}</b>, a <b>${G.target - G.score}</b> punti dalla soglia. Record: <b>${rec}</b>.<br>
+        ${(G.newGifts || []).map((g) => `<span class="k-a">dono sbloccato: <b>${g.name}</b> :: ${g.desc}</span><br>`).join('')}
+        ${nextGift ? `<span class="muted">prossimo dono alla seduta ${nextGift.need}: ${nextGift.name}</span><br>` : ''}
         <span class="muted">punti totali ${G.stats.total} :: carte giocate ${G.stats.cards} :: miglior carta +${G.stats.best}</span></p>
         ${form}
         ${board.error ? `<p class="k-r">${esc(board.error)}</p>` : ''}
         ${G.boardSent ? boardTable() : ''}
-        <div class="btn-row">${btn('restart', 'Nuova partita', true)}</div>`;
+        <div class="btn-row">${btn('again', 'Un\'altra [r]', true)}${btn('restart', 'Menu')}</div>`;
+    } else if (kind === 'gift') {
+      const rec = store.get('record', 0);
+      const open = GIFTS.filter((g) => g.need <= rec);
+      const next = GIFTS.find((g) => g.need > rec);
+      b.innerHTML = `<h2>Scegli un dono</h2><p class="muted">uno per partita :: sbloccati battendo il record</p>
+        <div class="row-c">${open.map((g) => `<button class="gift af" type="button" data-gift="${g.id}"><b>${g.name}</b><br><span>${g.desc}</span></button>`).join('')}</div>
+        ${next ? `<p class="muted">prossimo dono alla seduta ${next.need}: ${next.name}</p>` : ''}
+        <div class="btn-row">${btn('gift-none', 'Nessun dono')}</div>`;
     } else if (kind === 'board') {
       b.innerHTML = `<h2>Classifica</h2>
         <p class="muted">${boardOnline ? 'online :: tutti i giocatori' : 'locale :: solo questo browser (la classifica online non e\' ancora configurata)'}</p>
@@ -1133,8 +1248,12 @@
         <span>colori</span><div>${opt('theme', EYE_OPTS.theme)}</div>
         <span>iride</span><div>${opt('iris', EYE_OPTS.iris)}${eyeSet.theme !== 'iride' ? ' <i>(solo a colori)</i>' : ''}</div>
         <span>tratto</span><div>${tog('edges', 'contorni')} ${tog('dither', 'mezzatinta')}</div>
+        <span>riflesso</span><div>${opt('glint', EYE_OPTS.glint)}</div>
+        <span>forma</span><div>${opt('morph', EYE_OPTS.morph)}${G && G.boss ? ' <i>(ora comanda il boss)</i>' : ''}</div>
+        ${cinema ? `<span>espressione</span><div>${opt('pose', EYE_OPTS.pose)}</div>
+        <span>sguardo</span><div>${opt('gaze', EYE_OPTS.gaze)}</div>` : '<span>cinema</span><div><i>espressione e sguardo si scelgono in modalita\' cinema</i> ' + btn('cinema', 'apri cinema') + '</div>'}
       </div>
-      <div class="btn-row"><button class="ab" type="button" data-set="reset">ripristina</button>${btn('back', 'Chiudi', true)}</div>`;
+      <div class="btn-row"><button class="ab" type="button" data-set="reset">ripristina</button>${cinema ? btn('snap', 'scatta JPG') : ''}${btn('back', 'Chiudi', true)}</div>`;
     } else if (kind === 'guide') {
       const s = G ? G.seduta : 1;
       const line = (f, html) => (s >= FEATURES[f] ? `<p>${html}</p>` : `<p class="locked">seduta ${FEATURES[f]}: si sblocca piu' avanti.</p>`);
@@ -1282,7 +1401,10 @@
       } else if (kind === 'lost') {
         say('lost', null, true);
         track('fine');
-        if (G.seduta > store.get('record', 0)) store.set('record', G.seduta);
+        const prevRec = store.get('record', 0);
+        G.newRecord = G.seduta > prevRec;
+        G.newGifts = GIFTS.filter((g) => g.need > prevRec && g.need <= G.seduta);
+        if (G.newRecord) store.set('record', G.seduta);
       } else if (kind === 'newBeat') {
         if (eye) eye.triggerBlink(false, false);
         if (Math.random() < 0.7) say('beat');
@@ -1327,7 +1449,7 @@
 
   function applyLook() {
     const b = G && G.boss ? BOSSES[G.boss] : null;
-    eyeConfig.eyeMorph = b ? b.morph : 'human';
+    eyeConfig.eyeMorph = b ? b.morph : eyeSet.morph;
     document.documentElement.setAttribute('data-iris', b ? b.iris : eyeSet.iris);
     document.documentElement.setAttribute('data-theme', eyeSet.theme);
   }
@@ -1352,7 +1474,10 @@
       G.hand = hand;
       G.drawPile = shuffle(all.filter((k) => !hand.includes(k)));
       tut.start();
-    } else tut.active = false;
+    } else {
+      tut.active = false;
+      if (GIFTS.some((g) => g.need <= store.get('record', 0))) modal = { kind: 'gift' };
+    }
     applyLook();
     onSedutaStart();
     update();
@@ -1397,8 +1522,9 @@
   }
 
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-hand],[data-act],[data-buy],[data-remove],[data-set]');
+    const t = e.target.closest('[data-hand],[data-act],[data-buy],[data-remove],[data-set],[data-gift]');
     if (!t || t.disabled) return;
+    if (t.dataset.gift) { R.applyGift(G, t.dataset.gift); modal = null; return update(); }
     if (t.dataset.hand !== undefined) return play(+t.dataset.hand);
     if (t.dataset.buy !== undefined) { R.buy(G, +t.dataset.buy); return update(); }
     if (t.dataset.set) {
@@ -1425,12 +1551,23 @@
       update();
     } else if (a === 'remove') { modal = { kind: 'remove' }; update(); }
     else if (a === 'back') { modal = null; update(); }
+    else if (a === 'again') startGame(false);
+    else if (a === 'gift-none') { modal = null; update(); }
+    else if (a === 'cinema') toggleCinema();
+    else if (a === 'cine-exit') toggleCinema(false);
+    else if (a === 'cine-set') { modal = modal && modal.kind === 'settings' ? null : { kind: 'settings' }; update(); }
+    else if (a === 'snap') snapshot();
     else if (a === 'board-send') boardSubmit();
     else if (a === 'board-refresh') boardFetch();
     else if (a === 'restart') { G = null; modal = null; tut.active = false; speech.text = ''; applyLook(); update(); }
   });
 
   el.end.addEventListener('click', () => closeBeat());
+  el.hand.addEventListener('mouseover', (e) => {
+    const t = e.target.closest('[data-hand]');
+    if (t) cardInfo(+t.dataset.hand);
+  });
+  el.hand.addEventListener('mouseleave', () => cardInfo(-1));
   el.tutNext.addEventListener('click', () => tut.advance());
   $('btn-deck').addEventListener('click', () => { if (G) { modal = { kind: 'deck' }; update(); } });
   $('btn-guide').addEventListener('click', () => { modal = { kind: 'guide' }; update(); });
@@ -1445,8 +1582,90 @@
   }
   el.btnAudio.addEventListener('click', toggleAudio);
 
+  /* ---- Modalita' cinema: solo l'occhio, personalizzabile, con foto JPG ---- */
+  const cineBar = $('cine-bar');
+  let cineIdle = 0;
+  function toggleCinema(on) {
+    cinema = typeof on === 'boolean' ? on : !cinema;
+    document.body.classList.toggle('cinema', cinema);
+    if (modal && modal.kind !== 'settings') modal = null;
+    cineIdle = simTime;
+    layoutEye(true);
+    update();
+  }
+
+  // Disegna i caratteri dell'occhio (con i loro colori) su una tela e la scarica come JPG
+  function snapshot() {
+    if (!engine || !engine.lastPlainText) return;
+    const cols = engine.cols;
+    const rows = engine.rows;
+    const lines = engine.lastPlainText.split('\n');
+    const fsPx = clamp(2600 / (cols * metrics.charW), 10, 30);
+    const cw = fsPx * metrics.charW;
+    const lh = fsPx * metrics.lineH;
+    const pad = Math.round(fsPx * 2);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(cols * cw + pad * 2);
+    canvas.height = Math.ceil(rows * lh + pad * 3);
+    const ctx = canvas.getContext('2d');
+    const css = getComputedStyle(document.documentElement);
+    const bg = css.getPropertyValue('--bg-primary').trim() || '#05060a';
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.font = `500 ${fsPx}px 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace`;
+    ctx.textBaseline = 'top';
+    const colored = eyeSet.theme === 'iride';
+    const palette = [];
+    for (let i = 0; i < 16; i++) palette.push(css.getPropertyValue('--p' + i).trim() || '#ddd');
+    const mono = css.getPropertyValue('--ascii-color').trim() || '#dde5f0';
+    for (let r = 0; r < rows; r++) {
+      const line = lines[r] || '';
+      for (let c = 0; c < cols; c++) {
+        const ch = line[c];
+        if (!ch || ch === ' ') continue;
+        ctx.fillStyle = colored ? palette[engine.pal[r * cols + c] & 15] : mono;
+        ctx.fillText(ch, pad + c * cw, pad + r * lh);
+      }
+    }
+    ctx.font = `500 ${Math.round(fsPx * 0.9)}px 'JetBrains Mono', Consolas, monospace`;
+    ctx.fillStyle = '#5d6779';
+    ctx.textAlign = 'right';
+    ctx.fillText('LO SGUARDO :: chreevs.github.io/lo-sguardo', canvas.width - pad, canvas.height - pad * 0.9);
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `lo-sguardo-occhio-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.jpg`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }, 'image/jpeg', 0.92);
+    // Lampo da macchina fotografica
+    document.body.classList.remove('flash');
+    void document.body.offsetWidth;
+    document.body.classList.add('flash');
+    if (eye) eye.triggerBlink(false, true);
+  }
+
+  window.addEventListener('pointermove', () => {
+    cineIdle = simTime;
+    if (cineBar) cineBar.classList.remove('idle');
+  }, { passive: true });
+
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (cinema && !(e.target && e.target.tagName === 'INPUT')) {
+      const ck = e.key.toLowerCase();
+      if (ck === 'escape') { if (modal) { modal = null; update(); } else toggleCinema(false); }
+      else if (ck === 'c') toggleCinema(false);
+      else if (ck === 'j' || ck === 'f') snapshot();
+      else if (ck === 'o') { modal = modal ? null : { kind: 'settings' }; update(); }
+      else if (ck === 'm') toggleAudio();
+      return;
+    }
+    if (!modal && e.key.toLowerCase() === 'c' && !(e.target && e.target.tagName === 'INPUT')) return toggleCinema(true);
+    if (G && G.mode === 'lost' && !holdModal && e.key.toLowerCase() === 'r' && !(e.target && e.target.tagName === 'INPUT')) return startGame(false);
     // Mentre scrivi il nome i tasti del gioco non devono scattare
     if (e.target && e.target.tagName === 'INPUT') {
       if (e.key === 'Enter') boardSubmit();
@@ -1482,10 +1701,10 @@
     const rowTop = document.querySelector('.s-bottom').getBoundingClientRect().top;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const padL = side.right;
-    const padT = prog.bottom;
-    const padB = Math.max(0, vh - rowTop);
-    const key = [vw, vh, padL, padT, padB, eyeSet.zoom, eyeSet.detail].map((v) => Math.round(+v || 0)).join('|') + eyeSet.detail;
+    const padL = cinema ? 0 : side.right;
+    const padT = cinema ? 0 : prog.bottom;
+    const padB = cinema ? 0 : Math.max(0, vh - rowTop);
+    const key = [vw, vh, padL, padT, padB, eyeSet.zoom * 10].map((v) => Math.round(+v || 0)).join('|') + eyeSet.detail + cinema;
     if (key === lastLayoutKey && !force) return;
     lastLayoutKey = key;
     el.eyeWrap.style.padding = `${padT}px 0 ${padB}px ${padL}px`;
@@ -1513,7 +1732,9 @@
   function steerGaze(exprName) {
     let nx = mouse.nx;
     let ny = mouse.ny;
-    if (G && G.mode === 'play' && G.gaze) [nx, ny] = GAZE_DIR[G.gaze];
+    // In cinema lo sguardo segue il mouse o vaga da solo (saccadi dell'occhio)
+    eyeConfig.gazeMode = cinema && eyeSet.gaze === 'auto' ? 'auto' : 'cursor';
+    if (!cinema && G && G.mode === 'play' && G.gaze) [nx, ny] = GAZE_DIR[G.gaze];
     if (exprName === 'ride') ny += 0.12 * Math.sin(simTime * 22);
     if (exprName === 'crollo') { nx = 0; ny = 0.6; }
     pointer.nx = nx;
@@ -1529,6 +1750,7 @@
     last = now;
     simTime += dt;
     if (speech.text && speech.shown < speech.text.length) speech.shown += dt * 38;
+    if (cinema && cineBar && !modal && simTime - cineIdle > 3) cineBar.classList.add('idle');
     renderSpeech();
     if (eye) {
       const ex = currentExpr();

@@ -331,3 +331,77 @@ b.k-c, b.k-a, b.k-v, b.k-o, b.k-r { text-shadow: 0 0 8px currentColor; }
   outline: none;
 }
 .board-form input:focus { border-bottom-style: solid; }
+
+/* ---------- Modalita' cinema ---------- */
+.cine-bar { display: none; }
+body.cinema .s-side, body.cinema .s-progress, body.cinema .s-row-wrap, body.cinema .s-bottom,
+body.cinema .gaze-mark, body.cinema .speech, body.cinema .s-tut-layer, body.cinema .s-float { visibility: hidden; }
+body.cinema .cine-bar {
+  display: flex;
+  gap: 2ch;
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 15;
+  padding: 6px 2ch;
+  background: rgba(5, 6, 10, 0.82);
+  border: 1px dashed var(--frame);
+  transition: opacity 0.6s;
+}
+body.cinema .cine-bar.idle { opacity: 0; }
+body.cinema .cine-bar.idle:hover { opacity: 1; }
+body.cinema .s-modal.see .s-modal-box { margin: 0 0 70px 2ch; }
+body.flash::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: #fff;
+  z-index: 50;
+  pointer-events: none;
+  animation: flash 0.45s ease-out forwards;
+}
+@keyframes flash { from { opacity: 0.75; } to { opacity: 0; } }
+
+/* ---------- Leggibilita' delle carte ---------- */
+.card pre { font-size: 14.5px; }
+.s-hand-col { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.card-info {
+  min-height: 2.7em;
+  max-width: 92ch;
+  text-align: center;
+  line-height: 1.35;
+  padding: 2px 2ch;
+  background: rgba(5, 6, 10, 0.85);
+  border: 1px dashed var(--frame);
+}
+.card-info i { color: var(--dim); }
+.s-hand .card .note {
+  max-width: 13ch;
+  font-size: 11px;
+  color: var(--paper);
+  background: rgba(5, 6, 10, 0.85);
+  padding: 0 4px;
+  margin-top: 2px;
+}
+/* Carta che continua la catena: numero di anteprima evidenziato */
+.s-hand .card.chain .pv { color: #05060a; background: var(--k-a); padding: 0 6px; font-weight: 700; }
+/* Carta del colore guardato dall'occhio */
+.s-hand .card.gazed pre { box-shadow: 0 0 0 1px currentColor, 0 0 16px -4px currentColor; }
+@media (max-height: 700px) {
+  .card pre { font-size: 11px; }
+  .card-info { font-size: 11.5px; min-height: 2.5em; }
+}
+/* Le carte bicolori usano lo sfondo per il colore del testo: niente fondo scuro */
+.s-hand .card.bi pre, .slot .card.bi pre, .card.bi pre {
+  background: linear-gradient(90deg, var(--c1) 50%, var(--c2) 50%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  color: transparent !important;
+}
+
+/* ---------- Doni iniziali ---------- */
+.gift { width: 24ch; background: #07080d; color: var(--ink); font: inherit; text-align: left; cursor: pointer; --frame: #ffd27a; }
+.gift b { color: #ffd27a; }
+.gift span { color: var(--ink); font-size: 12px; }
+.gift:hover { background: rgba(255, 210, 122, 0.1); }

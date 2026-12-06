@@ -19,6 +19,8 @@ window.SGUARDO_I18N = {
       'up.title': 'Migliora una carta', 'up.text': 'Il numero della carta sale di 1. Una volta per Ottico.',
       'guide.h.intent': 'Le intenzioni', 'guide.intent': 'A ogni battito l\'occhio annuncia cosa fara\' (sotto la barra): minacce come fila corta, un colore odiato o una carta rubata, oppure occasioni come colpo x1,5 o catena lunga x2.',
       'guide.h.discard': 'Gli scarti', 'guide.discard': 'Hai 2 scarti per seduta: premi scarta (o D), segna fino a 3 carte e conferma per pescarne di nuove.',
+      'ban.oneshot': 'SGUARDO FATALE', 'ban.oneshotSub': 'crollato al primo battito :: +5 lacrime',
+      'ban.devast': 'DEVASTANTE', 'ban.perfect': 'CATENA PERFETTA',
       'tut.next': 'avanti', 'tut.hide': 'non mostrarla piu\'',
 
       'stat.session': 'seduta', 'stat.record': 'record', 'stat.beats': 'battiti', 'stat.tears': 'lacrime',
@@ -118,6 +120,8 @@ window.SGUARDO_I18N = {
       'up.title': 'Upgrade a card', 'up.text': 'The card\'s number goes up by 1. Once per Optician.',
       'guide.h.intent': 'Intentions', 'guide.intent': 'Every blink the eye announces what it will do (under the bar): threats like a short row, a hated colour or a stolen card, or chances like a x1.5 strike or a long chain x2.',
       'guide.h.discard': 'Discards', 'guide.discard': 'You get 2 discards per session: press discard (or D), mark up to 3 cards and confirm to draw new ones.',
+      'ban.oneshot': 'FATAL GAZE', 'ban.oneshotSub': 'collapsed on the first blink :: +5 tears',
+      'ban.devast': 'DEVASTATING', 'ban.perfect': 'PERFECT CHAIN',
       'tut.next': 'next', 'tut.hide': 'don\'t show again',
 
       'stat.session': 'session', 'stat.record': 'record', 'stat.beats': 'blinks', 'stat.tears': 'tears',
@@ -214,6 +218,13 @@ window.SGUARDO_I18N = {
     },
 
     data: {
+      EVENTS: {
+        lacrima: { title: 'A TEAR FALLS', say: 'A tear slipped out. Keep it, if you need it.', desc: '+3 tears.' },
+        ricordo: { title: 'A MEMORY RESURFACES', say: 'This card... I know it. It shines brighter than before.', desc: 'A card in your hand gains +2 forever: {card}.' },
+        eclisse: { title: 'ECLIPSE', say: 'It grows dark. For a moment I see every colour at once.', desc: 'This blink the gaze counts for every colour.' },
+        sbatte: { title: 'SUDDEN BLINK', say: 'I blinked. The world got reshuffled.', desc: 'Your hand has been reshuffled.' },
+        adrenalina: { title: 'ADRENALINE', say: 'The heart speeds up. Yours, or mine?', desc: '+1 blink this session.' }
+      },
       INTENTS: {
         calma: { say: 'I breathe. For now, I let you be.', desc: 'No effect this blink.' },
         socchiude: { say: 'I narrow my lids. I only see three things at a time.', desc: 'This blink the row holds at most 3 cards.' },
@@ -276,7 +287,7 @@ window.SGUARDO_I18N = {
       EXPR: {
         neutro: { label: 'IS WATCHING' }, allegro: { label: 'IS CHEERFUL' }, ride: { label: 'LAUGHS AT YOU' },
         nervoso: { label: 'IS NERVOUS' }, arrabbiato: { label: 'IS ANGRY' }, furia: { label: 'IS FURIOUS' },
-        piange: { label: 'IS CRYING' }, fissa: { label: 'STARES AT YOU' }, crollo: { label: 'HAS COLLAPSED' }
+        piange: { label: 'IS CRYING' }, fissa: { label: 'STARES AT YOU' }, sbadiglio: { label: 'IS YAWNING' }, crollo: { label: 'HAS COLLAPSED' }
       },
       LINES: {
         start: [
@@ -330,6 +341,7 @@ window.SGUARDO_I18N = {
           ['I am not crying. It is just... a memory coming out.', 'There is something in my eye. Maybe it is me.'],
           ['All right. I am about to collapse. At least look at me.', 'I have nothing left to show you. Or to hide.']
         ],
+        empty: ['Playing nothing? Then I will watch you.', 'Silence. Silence is an answer too.', 'Are you ignoring me? No one ignores me.', 'Fine. I will wait. I know how to wait.'],
         rabbia: ['I narrow my lids. If I see less, I feel less. Four cards.'],
         win: ['...you saw me. Really. That has not happened in years.', 'I close my eyes. For the first time, not to defend myself.', 'Thank you. I do not know why I say it.', 'I am crying. And it is strange how light I feel.'],
         lost: [

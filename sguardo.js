@@ -72,6 +72,15 @@
   };
   const DISCARDS = 2; // scarti per seduta
 
+  // Eventi casuali a inizio battito (dalla seduta 2, circa 1 battito su 9)
+  const EVENTS = {
+    lacrima: { icon: '~', w: 3, title: 'UNA LACRIMA CADE', say: 'Mi e\' scappata una lacrima. Tienila, se ti serve.', desc: '+3 lacrime.' },
+    ricordo: { icon: '*', w: 3, title: 'UN RICORDO RIAFFIORA', say: 'Questa carta... la conosco. Brilla piu\' di prima.', desc: 'Una carta della tua mano guadagna +2 per sempre: {card}.' },
+    eclisse: { icon: '@', w: 2, title: 'ECLISSE', say: 'Si fa buio. Per un attimo vedo tutti i colori insieme.', desc: 'In questo battito lo sguardo vale per tutti i colori.' },
+    sbatte: { icon: '-', w: 2, title: 'BATTITO IMPROVVISO', say: 'Ho sbattuto le palpebre. Il mondo si e\' rimescolato.', desc: 'La tua mano e\' stata rimescolata.' },
+    adrenalina: { icon: '!', w: 1, title: 'ADRENALINA', say: 'Il cuore accelera. Il tuo, o il mio?', desc: '+1 battito in questa seduta.' }
+  };
+
   const NEWS = {
     gaze: {
       title: 'Lo sguardo',
@@ -200,6 +209,9 @@
       G.discard = [];
       G.mode = 'play';
       G.discards = DISCARDS;
+      G.adrenaline = 0;
+      G.event = null;
+      G.oneShot = false;
       R.drawTo(G, HAND);
       R.rollGaze(G);
       R.rollIntent(G);
@@ -226,6 +238,33 @@
         G.discard.push(card);
         G.intent.stolen = card;
       }
+    },
+
+    rollEvent(G) {
+      G.event = null;
+      if (G.seduta < 2 || Math.random() > 0.11) return;
+      const ids = Object.keys(EVENTS);
+      const total = ids.reduce((a, id) => a + EVENTS[id].w, 0);
+      let r = Math.random() * total;
+      let id = ids[0];
+      for (const k of ids) { if (r < EVENTS[k].w) { id = k; break; } r -= EVENTS[k].w; }
+      G.event = { id };
+      if (id === 'lacrima') G.lacrime += 3;
+      else if (id === 'adrenalina') { G.battiti += 1; G.adrenaline = (G.adrenaline || 0) + 1; }
+      else if (id === 'ricordo') {
+        const pool = G.hand.filter((c) => c.kind === 'normal' && c.value < 9);
+        if (!pool.length) { G.event = null; return; }
+        const c = pick(pool);
+        c.value = Math.min(9, c.value + 2);
+        c.up = (c.up || 0) + 2;
+        G.event.card = c;
+      } else if (id === 'sbatte') {
+        const n = G.hand.length;
+        G.discard.push(...G.hand);
+        G.hand = [];
+        R.drawTo(G, n);
+      }
+      R.fx('event', G.event);
     },
 
     // Scarto: fino a 3 carte dalla mano tornano negli scarti e se ne pescano altrettante
@@ -305,7 +344,7 @@
       let mult = info.chain;
       if (card.fx === 'slancio') mult += 1;
       if (G.boss === 'bionico') mult = Math.min(mult, 3);
-      const inGaze = !!gaze && info.colors.includes(gaze);
+      const inGaze = (G.event && G.event.id === 'eclisse') || (!!gaze && info.colors.includes(gaze));
       let pts = R.valueOf(G, card, info.colors) * mult;
       if (inGaze) pts *= R.lens(G, 'spessa') ? 3 : 2;
       if (G.boss === 'rettile' && !inGaze) pts = Math.floor(pts / 2);
@@ -347,7 +386,7 @@
       if (G.boss === 'bionico') mult = Math.min(mult, 3);
       parts.push(t('ex.chain', { m: mult }) + (card.fx === 'slancio' ? t('ex.surge') : '') + (info.chain === 1 && card.fx !== 'slancio' ? t('ex.new') : ''));
       const gz = R.gazeFor(G, row);
-      const inGaze = !!gz && info.colors.includes(gz);
+      const inGaze = (G.event && G.event.id === 'eclisse') || (!!gz && info.colors.includes(gz));
       if (inGaze) parts.push(t('ex.gaze', { m: R.lens(G, 'spessa') ? 3 : 2 }) + (row.some((c) => c.fx === 'lampo') ? t('ex.flash') : ''));
       if (G.boss === 'rettile' && !inGaze) parts.push(t('ex.reptile'));
       if (i > 0 && row[i - 1].fx === 'pupilla') parts.push(t('ex.pupil'));
@@ -419,11 +458,18 @@
       G.lastHit = hit;
       G.stats.total += hit.total;
       for (const p of hit.list) G.stats.best = Math.max(G.stats.best, p);
+      const maxChain = G.row.length ? Math.max(...R.chains(G.row).map((c) => c.chain)) : 0;
+      const firstBlink = G.battiti === BATTITI + (R.lens(G, 'bifocale') ? 1 : 0) + (G.adrenaline || 0);
       R.fx('hit', hit);
+      if (!G.row.length) R.fx('empty');
+      if (maxChain >= 5) R.fx('perfect');
       if (G.score >= G.target) {
+        // Crollo al primo battito: "sguardo fatale", con lacrime in piu'
+        if (firstBlink) { G.oneShot = true; R.fx('oneshot'); }
         R.win(G);
         return true;
       }
+      if (hit.total >= G.target * 0.4) R.fx('devastating');
       if (R.has(G, 'noia') && G.beatPts < G.target * 0.12 && !R.lens(G, 'sole')) {
         const loss = Math.min(G.score, Math.round(G.target * 0.08));
         if (loss > 0) {
@@ -443,13 +489,14 @@
       R.drawTo(G, Math.min(9, HAND + extraDraw));
       R.rollGaze(G);
       R.rollIntent(G);
+      R.rollEvent(G);
       R.fx('newBeat');
       return true;
     },
 
     win(G) {
       G.mode = 'won';
-      G.reward = 5 + G.seduta + 2 * (G.battiti - 1);
+      G.reward = 5 + G.seduta + 2 * (G.battiti - 1) + (G.oneShot ? 5 : 0);
       G.lacrime += G.reward;
       R.fx('crollo');
     },
@@ -632,6 +679,7 @@
     furia:      { open: 0.62, droop: 0.17,  tilt: -0.25, men: 0, raise: 0.1,   red: 0.8,  mood: 'alarmed',     pupil: 0.17, label: 'È FURIOSO' },
     piange:     { open: 0.82, droop: 0.09,  tilt: 0.18,  men: 1, raise: 0.04,  red: 0.4,  mood: 'melancholic', pupil: 0.48, label: 'PIANGE' },
     fissa:      { open: 1.08, droop: 0.04,  tilt: -0.06, men: 0.2, raise: 0.05, red: 0,  mood: 'alert',       pupil: 0.26, label: 'TI FISSA' },
+    sbadiglio:  { open: 0.38, droop: 0.16,  tilt: 0.04,  men: 0.3, raise: 0.0, red: 0,    mood: 'sleepy',      pupil: 0.44, label: 'SBADIGLIA' },
     crollo:     { open: 0.14, droop: 0.22,  tilt: 0.12,  men: 1, raise: 0.0,   red: 0.5,  mood: 'sleepy',      pupil: 0.50, label: 'È CROLLATO' }
   };
 
@@ -649,6 +697,7 @@
     furia:      { lift: -0.11, arch: -0.02, tilt: -0.18, tent: 0.0,  thick: 0.11, twitch: 0.01 },
     piange:     { lift: 0.03,  arch: -0.03, tilt: 0.1,   tent: 0.07, thick: 0.08, twitch: 0.004 },
     fissa:      { lift: -0.03, arch: 0.03,  tilt: -0.05, tent: 0.0,  thick: 0.09, twitch: 0 },
+    sbadiglio:  { lift: 0.08,  arch: 0.08,  tilt: 0.02,  tent: 0.02, thick: 0.08, twitch: 0 },
     crollo:     { lift: -0.12, arch: 0.02,  tilt: 0.06,  tent: 0.02, thick: 0.08, twitch: 0 }
   };
 
@@ -1084,6 +1133,7 @@
       ['Non sto piangendo. E\' solo... un ricordo che esce.', 'Ho qualcosa nell\'occhio. Forse sono io.'],
       ['Va bene. Sto per crollare. Guardami, almeno.', 'Non ho piu\' niente da mostrarti. Ne\' da nascondere.']
     ],
+    empty: ['Non giochi niente? Allora ti guardo io.', 'Silenzio. Anche il silenzio e\' una risposta.', 'Mi stai ignorando? Nessuno mi ignora.', 'Va bene. Aspetto. So aspettare.'],
     rabbia: ['Stringo le palpebre. Se vedo meno, sento meno. Quattro carte.'],
     win: ['...mi hai visto. Davvero. Non succedeva da anni.', 'Chiudo gli occhi. Per la prima volta, non per difesa.', 'Grazie. Non so perche\' lo dico.', 'Piango. Ed e\' strano quanto mi senta leggero.'],
     lost: [
@@ -1317,13 +1367,27 @@
     const cardName = card ? (card.kind !== 'normal' ? SPECIALS[card.kind].name : `${COL[card.color].name} ${card.value}`) : '';
     return it[field].replace(/\{c\}/g, G.intent.color ? COL[G.intent.color].name.toLowerCase() : '').replace(/\{card\}/g, cardName);
   }
+  function eventDesc(G) {
+    const ev = G && G.event ? EVENTS[G.event.id] : null;
+    if (!ev) return '';
+    const c = G.event.card;
+    return ev.desc.replace(/\{card\}/g, c ? `${COL[c.color].name} ${c.value}` : '');
+  }
   function renderIntent() {
     const box = $('s-intent');
     if (!box) return;
-    if (!G || G.mode !== 'play' || !G.intent) { box.innerHTML = ''; box.className = 's-intent'; return; }
-    const it = INTENTS[G.intent.id];
-    box.className = `s-intent ${it.kind}`;
-    box.innerHTML = `<b class="ico">${esc(it.icon)}</b> <span class="say">&quot;${esc(intentText(G, 'say'))}&quot;</span> <i>::</i> <span class="desc">${esc(intentText(G, 'desc'))}</span>`;
+    if (!G || G.mode !== 'play' || (!G.intent && !G.event)) { box.innerHTML = ''; box.className = 's-intent'; return; }
+    let html = '';
+    if (G.intent) {
+      const it = INTENTS[G.intent.id];
+      box.className = `s-intent ${it.kind}`;
+      html += `<b class="ico">${esc(it.icon)}</b> <span class="say">&quot;${esc(intentText(G, 'say'))}&quot;</span> <i>::</i> <span class="desc">${esc(intentText(G, 'desc'))}</span>`;
+    } else box.className = 's-intent';
+    if (G.event) {
+      const ev = EVENTS[G.event.id];
+      html += `<div class="ev">[${esc(ev.icon)}] <b>${esc(ev.title)}</b> <i>::</i> ${esc(eventDesc(G))}</div>`;
+    }
+    box.innerHTML = html;
   }
 
   function renderProgress() {
@@ -1803,7 +1867,7 @@
       return o;
     };
     return {
-      COL: keep(COL, ['name']), NEWS: keep(NEWS, ['title', 'text']), INTENTS: keep(INTENTS, ['say', 'desc']), BOSSES: keep(BOSSES, ['name', 'desc']),
+      COL: keep(COL, ['name']), NEWS: keep(NEWS, ['title', 'text']), INTENTS: keep(INTENTS, ['say', 'desc']), EVENTS: keep(EVENTS, ['title', 'say', 'desc']), BOSSES: keep(BOSSES, ['name', 'desc']),
       LENSES: keep(LENSES, ['name', 'desc']), SPECIALS: keep(SPECIALS, ['name', 'note', 'foot']),
       EFFECTS: keep(EFFECTS, ['label', 'name', 'desc']), EXPR: keep(EXPR, ['label']),
       GIFTS: Object.fromEntries(GIFTS.map((g) => [g.id, { name: g.name, desc: g.desc }])),
@@ -1812,7 +1876,7 @@
   })();
   function applyLangData() {
     const en = LANG === 'en' && I18N.en && I18N.en.data ? I18N.en.data : {};
-    const tables = { COL, NEWS, BOSSES, LENSES, SPECIALS, EFFECTS, EXPR, INTENTS };
+    const tables = { COL, NEWS, BOSSES, LENSES, SPECIALS, EFFECTS, EXPR, INTENTS, EVENTS };
     for (const [name, tbl] of Object.entries(tables)) {
       const from = en[name] || IT_DATA[name];
       for (const k of Object.keys(from)) if (tbl[k]) Object.assign(tbl[k], from[k]);
@@ -1847,6 +1911,39 @@
     el.floatEye.appendChild(f);
     setTimeout(() => f.remove(), 1250);
   }
+  // Striscione ASCII per i momenti speciali: si decifra come il logo e poi svanisce
+  let lastBanner = { prio: 0, at: -9 };
+  function banner(title, sub, cls, prio = 1) {
+    // un momento meno importante non copre quello appena mostrato
+    if (prio < lastBanner.prio && simTime - lastBanner.at < 2) return;
+    lastBanner = { prio, at: simTime };
+    const head = `*** ${title} ***`;
+    const w = Math.max(head.length, (sub || '').length) + 6;
+    const pad = (txt) => { const l = Math.floor((w - txt.length) / 2); return ' '.repeat(l) + txt + ' '.repeat(w - txt.length - l); };
+    const lines = ['+' + '='.repeat(w) + '+', '|' + pad(head) + '|'];
+    if (sub) lines.push('|' + pad(sub) + '|');
+    lines.push('+' + '='.repeat(w) + '+');
+    const full = lines.join('\n');
+    document.querySelectorAll('.banner').forEach((n) => n.remove());
+    const node = document.createElement('pre');
+    node.className = 'banner ' + (cls || '');
+    document.body.appendChild(node);
+    const NOISE = '#@%&*+=-:<>/';
+    const t0 = performance.now();
+    const step = () => {
+      const p = (performance.now() - t0) / 450;
+      node.textContent = Array.from(full, (ch, i) => {
+        if (ch === '\n' || ch === ' ' || '+=|'.includes(ch)) return ch;
+        return p >= (i % (w + 3)) / (w + 3) ? ch : NOISE[Math.floor(Math.random() * NOISE.length)];
+      }).join('');
+      if (p < 1 && node.isConnected) requestAnimationFrame(step);
+      else node.textContent = full;
+    };
+    requestAnimationFrame(step);
+    setTimeout(() => node.classList.add('out'), 2000);
+    setTimeout(() => node.remove(), 2700);
+  }
+
   // Sconfitta: l'interfaccia svanisce, la camera si avvicina all'occhio che ti fissa
   function startDefeat() {
     defeat = true;
@@ -1929,6 +2026,27 @@
           say('mid');
           if (eye) eye.triggerBlink(false, false);
         }
+      } else if (kind === 'oneshot') {
+        banner(t('ban.oneshot'), t('ban.oneshotSub'), 'crit', 4);
+        sfx.record();
+        hurt();
+        shake();
+        setTimeout(shake, 260);
+        if (eye) { eye.addBurst(1); setTimeout(() => eye.addBurst(1), 220); }
+      } else if (kind === 'devastating') {
+        banner(t('ban.devast'), '', 'hot', 3);
+        if (eye) setTimeout(() => eye.addBurst(0.9), 150);
+      } else if (kind === 'perfect') {
+        setTimeout(() => { banner(t('ban.perfect'), '', 'gold', 2); sfx.coin(); }, 350);
+      } else if (kind === 'empty') {
+        react('sbadiglio', 2.6);
+        floatText('. . .', 'k-x', 50, 40);
+        setTimeout(() => sayText(pick(LINES.empty)), 200);
+      } else if (kind === 'event') {
+        const ev = EVENTS[args[0].id];
+        banner(ev.title, eventDesc(G), 'event');
+        sfx.coin();
+        setTimeout(() => sayText(ev.say), 300);
       } else if (kind === 'noia') {
         sfx.noia();
         floatText(`zzz -${args[0]}`, 'k-a', 50, 30);
@@ -1955,7 +2073,7 @@
       } else if (kind === 'newBeat') {
         sfx.newBeat();
         if (eye) eye.triggerBlink(false, false);
-        if (G.intent && G.intent.id !== 'calma') sayText(intentText(G, 'say'));
+        if (G.event) { /* parla l'evento */ } else if (G.intent && G.intent.id !== 'calma') sayText(intentText(G, 'say'));
         else if (Math.random() < 0.7) say('beat');
       } else if (kind === 'battito') {
         if (eye) eye.triggerBlink(true, false);

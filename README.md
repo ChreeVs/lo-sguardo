@@ -12,7 +12,7 @@ Deckbuilder roguelite in ASCII: un occhio ti giudica e tu devi farlo crollare co
 
 ## Classifica online (Supabase, gratuita)
 1. In Supabase apri **SQL Editor > New query**, incolla `supabase-classifica.sql` e premi **Run**.
-2. In **Project Settings > API** copia *Project URL* e la chiave **anon public**.
+2. Prendi l'URL del progetto (`https://<project-ref>.supabase.co`, il ref e' nell'indirizzo della dashboard) e la chiave **publishable** (`sb_publishable_...`, in *Project Settings > API Keys*) o la vecchia **anon**.
 3. Incollali in `classifica-config.js` e fai commit/push.
 
 Senza configurazione il gioco usa una classifica locale nel browser.

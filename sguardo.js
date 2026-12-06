@@ -953,7 +953,11 @@
   const BOARD_CFG = window.SGUARDO_CLASSIFICA || {};
   const boardOnline = !!(BOARD_CFG.url && BOARD_CFG.key);
   const BOARD_API = boardOnline ? `${String(BOARD_CFG.url).replace(/\/+$/, '')}/rest/v1/classifica` : '';
-  const BOARD_HEADERS = boardOnline ? { apikey: BOARD_CFG.key, Authorization: `Bearer ${BOARD_CFG.key}` } : {};
+  // Le nuove chiavi Supabase "sb_publishable_..." vanno solo nell'header apikey;
+  // le vecchie chiavi "anon" (eyJ...) anche come Bearer.
+  const BOARD_HEADERS = !boardOnline ? {}
+    : String(BOARD_CFG.key).startsWith('sb_') ? { apikey: BOARD_CFG.key }
+    : { apikey: BOARD_CFG.key, Authorization: `Bearer ${BOARD_CFG.key}` };
   const board = { list: null, loading: false, sending: false, error: '' };
 
   function sortBoard(list) {

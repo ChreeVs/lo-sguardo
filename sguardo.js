@@ -1031,6 +1031,7 @@
   const eyeSet = Object.assign({}, EYE_DEFAULTS, store.get('eye', {}));
   let cinema = false; // modalita' cinema: solo l'occhio, a tutto schermo
   let defeat = false; // sconfitta: sparisce tutto, resta l'occhio che ti fissa
+  let fatal = 0;       // sguardo fatale: istante d'inizio della sequenza (0 = spenta)
   const EYE_OPTS = {
     morph: [['human', 'umano'], ['reptile', 'rettile'], ['bionic', 'bionico']],
     pose: [['auto', 'segue il gioco'], ['neutro', 'osserva'], ['allegro', 'allegro'], ['ride', 'ride'], ['nervoso', 'nervoso'],
@@ -1069,6 +1070,8 @@
   }
   function currentExpr() {
     if (defeat) return 'fissa';
+    // sguardo fatale: prima la furia, poi l'occhio si spezza e crolla
+    if (fatal) return simTime - fatal < 1.1 ? 'furia' : 'crollo';
     if (!G && !cinema && simTime < eyeWakeUntil) return 'crollo';
     if (cinema && eyeSet.pose !== 'auto' && EXPR[eyeSet.pose]) return eyeSet.pose;
     if (reaction && reaction.until > simTime && G && G.mode === 'play') return reaction.expr;
@@ -1692,7 +1695,8 @@
         <div class="btn-row">${btn('close-news', t('news.ok'), true)}${btn('help-off', t('news.hide'))}</div>`;
     } else if (kind === 'won') {
       b.innerHTML = `<h2>${t('won.title')}</h2>
-        <p>${t('won.text', { n: G.seduta, b: G.battiti - 1, r: G.reward })}</p>
+        ${G.oneShot ? `<div class="tag-new">${t('ban.oneshot')}</div>` : ''}
+        <p>${t('won.text', { n: G.seduta, b: G.battiti - 1, r: G.reward })}${G.oneShot ? `<br><span class="k-a">${t('ban.oneshotSub')}</span>` : ''}</p>
         <div class="btn-row">${btn('continue', G.seduta + 1 >= FEATURES.shop ? t('won.shop') : t('common.next'), true)}</div>`;
     } else if (kind === 'shop') {
       const items = G.shop.map((it, i) => {
@@ -1954,6 +1958,26 @@
     // Alla fine dello sguardo un solo battito lento, poi la schermata di fine
     setTimeout(() => { if (defeat && eye) { eye.noBlink = false; eye.triggerBlink(false, false, 0.9); } }, 4100);
   }
+  // Sguardo fatale: come la sconfitta sparisce l'interfaccia, ma qui la camera
+  // si getta sull'occhio, lo schermo si ferma in un lampo e l'occhio si spezza e crolla
+  function startFatal() {
+    fatal = simTime;
+    reaction = null;
+    document.body.classList.add('fatal');
+    layoutEye(true);
+    sfx.hit(1);
+    setTimeout(() => { if (eye) { eye.addBurst(1); eye.triggerBlink(false, true); } sfx.hit(1); }, 380);
+    setTimeout(() => { if (eye) { eye.addBurst(1); eye.triggerTear(); eye.triggerTear(); } }, 700);
+    setTimeout(() => { if (eye) { eye.triggerTear(); eye.triggerTear(); } sfx.win(); }, 1300);
+    setTimeout(() => sfx.record(), 1500);
+  }
+  function endFatal() {
+    if (!fatal) return;
+    fatal = 0;
+    document.body.classList.remove('fatal');
+    layoutEye(true);
+  }
+
   function endDefeat() {
     if (!defeat) return;
     defeat = false;
@@ -2027,12 +2051,8 @@
           if (eye) eye.triggerBlink(false, false);
         }
       } else if (kind === 'oneshot') {
-        banner(t('ban.oneshot'), t('ban.oneshotSub'), 'crit', 4);
-        sfx.record();
-        hurt();
-        shake();
-        setTimeout(shake, 260);
-        if (eye) { eye.addBurst(1); setTimeout(() => eye.addBurst(1), 220); }
+        lastBanner = { prio: 9, at: simTime }; // niente altri striscioni sopra la sequenza
+        startFatal();
       } else if (kind === 'devastating') {
         banner(t('ban.devast'), '', 'hot', 3);
         if (eye) setTimeout(() => eye.addBurst(0.9), 150);
@@ -2135,6 +2155,7 @@
 
   function startGame(withTut) {
     endDefeat();
+    endFatal();
     discardMode = false;
     marked = [];
     G = R.newRun();
@@ -2233,7 +2254,7 @@
     setTimeout(() => {
       busy = false;
       R.endBattito(G);
-      if (G.mode !== 'play') holdFor(G.mode === 'lost' ? 5000 : 1700);
+      if (G.mode !== 'play') holdFor(G.mode === 'lost' ? 5000 : G.oneShot ? 4300 : 1700);
       update();
       tut.on('beat');
     }, hit.list.length * step + 120);
@@ -2251,6 +2272,7 @@
   }
 
   function nextPhase(fn) {
+    endFatal();
     fn();
     applyLook();
     maybeNews();
@@ -2326,6 +2348,7 @@
     else if (a === 'board-refresh') boardFetch();
     else if (a === 'restart') {
       endDefeat();
+      endFatal();
       titleIntro = true; G = null; modal = null; tut.active = false; speech.text = ''; applyLook(); update(); }
   });
 
@@ -2529,11 +2552,11 @@
     const rowTop = document.querySelector('.s-bottom').getBoundingClientRect().top;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const full = cinema || defeat || document.body.classList.contains('title-screen');
+    const full = cinema || defeat || !!fatal || document.body.classList.contains('title-screen');
     const padL = full ? 0 : side.right;
     const padT = full ? 0 : prog.bottom;
     const padB = full ? 0 : Math.max(0, vh - rowTop);
-    const key = [vw, vh, padL, padT, padB, eyeSet.zoom * 10].map((v) => Math.round(+v || 0)).join('|') + eyeSet.detail + cinema + defeat + document.body.classList.contains('title-screen');
+    const key = [vw, vh, padL, padT, padB, eyeSet.zoom * 10].map((v) => Math.round(+v || 0)).join('|') + eyeSet.detail + cinema + defeat + !!fatal + document.body.classList.contains('title-screen');
     if (key === lastLayoutKey && !force) return;
     lastLayoutKey = key;
     el.eyeWrap.style.padding = `${padT}px 0 ${padB}px ${padL}px`;
@@ -2567,7 +2590,7 @@
     if (cinema && eyeSet.gaze === 'center') { nx = 0; ny = 0; }
     if (exprName === 'ride') ny += 0.12 * Math.sin(simTime * 22);
     if (exprName === 'crollo') { nx = 0; ny = 0.6; }
-    if (defeat) { nx = 0; ny = 0; } // guarda dritto verso di te
+    if (defeat || (fatal && simTime - fatal < 1.1)) { nx = 0; ny = 0; } // guarda dritto verso di te
     pointer.nx = nx;
     pointer.ny = ny;
     pointer.active = true;

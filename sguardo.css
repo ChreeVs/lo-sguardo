@@ -636,3 +636,36 @@ body.counting .cine-bar, body.counting .s-modal { display: none !important; }
 .banner.out { opacity: 0; transform: translate(-50%, -70%); }
 @keyframes bannerIn { from { opacity: 0; transform: translate(-50%, -50%) scale(1.5); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
 .s-intent .ev { color: #7dffa8; }
+
+/* ---------- Sguardo fatale: camera che si getta sull'occhio, lampo, l'occhio crolla ---------- */
+body.fatal .s-side, body.fatal .s-progress, body.fatal .s-row-wrap, body.fatal .s-bottom,
+body.fatal .gaze-mark, body.fatal .speech, body.fatal .s-float, body.fatal .s-tut-layer { opacity: 0; pointer-events: none; }
+body.fatal #eye-out { animation: fatalcam 4.2s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes fatalcam {
+  0%   { transform: scale(1); }
+  9%   { transform: scale(1.85) translate(0, 0); }
+  11%  { transform: scale(1.8) translate(-8px, 4px); }
+  13%  { transform: scale(1.82) translate(7px, -5px); }
+  15%  { transform: scale(1.78) translate(-5px, -3px); }
+  17%  { transform: scale(1.8) translate(3px, 2px); }
+  30%  { transform: scale(1.75); }
+  100% { transform: scale(1.3); }
+}
+/* lampo bianco quando l'occhio si spezza, poi un alone dorato */
+body.fatal::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  animation: fatalflash 4.2s ease forwards;
+}
+@keyframes fatalflash {
+  0%   { background: transparent; }
+  8%   { background: rgba(255, 255, 255, 0); }
+  10%  { background: rgba(255, 255, 255, 0.85); }
+  16%  { background: rgba(255, 240, 200, 0.15); }
+  40%  { background: radial-gradient(ellipse at center, rgba(255, 210, 122, 0.12), rgba(0, 0, 0, 0.75) 72%); }
+  100% { background: radial-gradient(ellipse at center, rgba(255, 210, 122, 0.08), rgba(0, 0, 0, 0.88) 70%); }
+}
+body.fatal .s-modal { background: rgba(3, 4, 7, 0.5); animation: fadein-modal 0.8s ease; }

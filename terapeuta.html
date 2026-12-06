@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="iride">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Il Terapeuta — Roguelite delle Emozioni</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="terapeuta.css?v=1" />
+</head>
+<body>
+  <div class="crt-overlay" aria-hidden="true"></div>
+
+  <header class="t-top">
+    <div class="t-brand">
+      <span class="t-kicker">ROGUELITE DELLE EMOZIONI</span>
+      <h1>Il Terapeuta</h1>
+    </div>
+    <div class="t-stats" id="t-stats"></div>
+    <div class="t-actions">
+      <button class="hud-btn" id="btn-deck" type="button">Mazzo</button>
+      <button class="hud-btn" id="btn-audio" type="button"><span class="audio-led" id="audio-led"></span> Suono [M]</button>
+      <button class="hud-btn" id="btn-help" type="button">Regole</button>
+    </div>
+  </header>
+
+  <main class="t-table">
+    <section class="t-eye-col">
+      <div class="t-eye-wrap" id="eye-wrap">
+        <pre id="eye-out" class="ascii-art"></pre>
+        <div class="t-float-layer" id="float-player"></div>
+      </div>
+      <div class="t-mind">
+        <div class="t-state" id="t-state"></div>
+        <div class="t-meters" id="t-meters"></div>
+      </div>
+    </section>
+
+    <section class="t-right-col" id="t-right"></section>
+  </main>
+
+  <footer class="t-bottom" id="t-bottom">
+    <div class="t-energy" id="t-energy"></div>
+    <div class="t-hand" id="t-hand"></div>
+    <div class="t-turn">
+      <button class="t-end" id="btn-end" type="button">Fine turno<br><small>[E]</small></button>
+      <div class="t-piles" id="t-piles"></div>
+    </div>
+  </footer>
+
+  <div class="t-log" id="t-log"></div>
+
+  <div class="t-modal hidden" id="t-modal"><div class="t-modal-box" id="t-modal-box"></div></div>
+
+  <pre id="font-probe" aria-hidden="true">MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM</pre>
+
+  <script src="ascii-engine.js?v=2"></script>
+  <script src="scenes.js?v=2"></script>
+  <script src="synth-audio.js?v=2"></script>
+  <script src="terapeuta.js?v=1"></script>
+</body>
+</html>

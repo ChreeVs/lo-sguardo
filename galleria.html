@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="iride">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATELIER ASCII — Arte Animata in Caratteri</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=2" />
+</head>
+<body>
+  <!-- Overlay atmosferico opzionale (CRT scanlines & vignettatura) -->
+  <div class="crt-overlay" id="crt-overlay" aria-hidden="true"></div>
+
+  <!-- Intestazione minimale da galleria -->
+  <header class="hud-top" id="hud-top">
+    <div class="brand-block">
+      <div class="kicker">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span id="scene-index-label">ATELIER ASCII // OPERA 01</span>
+      </div>
+      <h1 class="scene-title" id="scene-title">L'Occhio Vivente</h1>
+      <p class="hud-telemetry" id="hud-telemetry">140×56 CHARS · 60 FPS · SGUARDO INTERATTIVO</p>
+    </div>
+
+    <div class="top-actions">
+      <button class="hud-btn" id="btn-audio-top" type="button" title="Attiva/Disattiva Drone Audio Sci-Fi (Tasto M)">
+        <span class="audio-led" id="audio-led" aria-hidden="true"></span>
+        <span id="audio-label">Drone Sci-Fi: OFF</span>
+      </button>
+      <button class="hud-btn" id="btn-copy" type="button" title="Copia il fotogramma ASCII negli appunti (Tasto K)">
+        <span class="btn-icon">⎘</span>
+        <span id="copy-label">Copia ASCII</span>
+      </button>
+      <button class="hud-btn" id="btn-download" type="button" title="Scarica il fotogramma corrente come file .txt">
+        <span class="btn-icon">↓</span>
+        <span>.TXT</span>
+      </button>
+      <button class="hud-btn hud-btn-accent" id="btn-toggle-panel" type="button" aria-expanded="false" aria-controls="control-panel" title="Apri/Chiudi regolazioni (Tasto C)">
+        <span class="btn-icon">⚙</span>
+        <span>Regolazioni</span>
+      </button>
+      <button class="hud-btn hud-btn-icon-only" id="btn-hide-ui" type="button" title="Modalità contemplazione: nascondi interfaccia (Tasto H)">
+        <span>⛶</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Palcoscenico centrale con vero testo ASCII selezionabile -->
+  <main class="stage" id="stage">
+    <pre id="ascii-output" class="ascii-art" aria-label="Animazione artistica in caratteri ASCII"></pre>
+
+    <!-- Barra rapida Morfologie & Stati d'Animo per L'Occhio Vivente -->
+    <div class="eye-quick-bar" id="eye-quick-bar" aria-label="Morfologia e stato emotivo dell'occhio">
+      <div class="quick-cluster" role="group" aria-label="Morfologia occhio">
+        <span class="cluster-tag">Forma</span>
+        <button type="button" class="quick-chip active" data-morph="human">Umano</button>
+        <button type="button" class="quick-chip" data-morph="reptile">Rettile</button>
+        <button type="button" class="quick-chip" data-morph="bionic">Bionico HUD</button>
+      </div>
+      <div class="dock-divider" aria-hidden="true"></div>
+      <div class="quick-cluster" role="group" aria-label="Stato d'animo">
+        <span class="cluster-tag">Stato</span>
+        <button type="button" class="quick-chip active" data-mood="alert">Vigile</button>
+        <button type="button" class="quick-chip" data-mood="sleepy">Assonnato</button>
+        <button type="button" class="quick-chip" data-mood="alarmed">Allarmato</button>
+        <button type="button" class="quick-chip" data-mood="melancholic">Malinconico</button>
+      </div>
+    </div>
+
+    <!-- Controlli dedicati alla modalità Specchio Live (scena 05) -->
+    <div class="live-media-bar hidden" id="live-media-bar">
+      <button class="hud-btn hud-btn-accent" id="btn-start-webcam" type="button">
+        <span>◉ Attiva Webcam</span>
+      </button>
+      <button class="hud-btn" id="btn-upload-media" type="button">
+        <span>↑ Carica Immagine / Video</span>
+      </button>
+      <span class="live-hint" id="live-status-text">Elaborazione locale nel browser · Nessun dato inviato</span>
+    </div>
+
+    <video id="webcam-video" playsinline muted loop hidden></video>
+    <input type="file" id="media-input" accept="image/*,video/*" hidden />
+  </main>
+
+  <!-- Pulsante discreto per riaprire l'interfaccia quando nascosta -->
+  <button class="restore-ui-btn hidden" id="btn-restore-ui" type="button" title="Mostra interfaccia (Tasto H)">
+    Mostra UI [H]
+  </button>
+
+  <!-- Pannello laterale di controllo fine -->
+  <aside class="control-panel" id="control-panel" aria-label="Controlli motore ASCII">
+    <div class="panel-header">
+      <h2>Parametri Atelier</h2>
+      <button class="panel-close" id="btn-close-panel" type="button" aria-label="Chiudi pannello">✕</button>
+    </div>
+
+    <div class="panel-scroll">
+      <!-- Sezione specifica Occhio -->
+      <section class="control-group" id="eye-controls-section">
+        <div class="group-title">Anatomia &amp; Sguardo</div>
+
+        <div class="segmented-control" role="group" aria-label="Modalità sguardo">
+          <button type="button" class="seg-btn active" data-gaze="cursor">Segui Cursore</button>
+          <button type="button" class="seg-btn" data-gaze="auto">Autonomo</button>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Dilatazione Pupilla</span>
+            <output id="val-pupil">40%</output>
+          </div>
+          <input type="range" id="input-pupil" min="20" max="64" value="40" />
+        </div>
+
+        <div class="slider-row" id="iris-hue-row">
+          <div class="slider-label">
+            <span>Pigmento Iride</span>
+          </div>
+          <div class="swatch-row" id="iris-swatches">
+            <button type="button" class="swatch-chip active" data-iris="cyan" title="Ghiaccio Ciano">Ghiaccio</button>
+            <button type="button" class="swatch-chip" data-iris="hazel" title="Ambra Nocciola">Ambra</button>
+            <button type="button" class="swatch-chip" data-iris="emerald" title="Verde Smeraldo">Smeraldo</button>
+            <button type="button" class="swatch-chip" data-iris="violet" title="Viola Abissale">Viola</button>
+          </div>
+        </div>
+
+        <div class="inline-actions two-col">
+          <button type="button" class="hud-btn full-btn" id="btn-blink-panel">👁 Sbatti [Spazio]</button>
+          <button type="button" class="hud-btn full-btn" id="btn-tear-panel">💧 Lacrima [L]</button>
+        </div>
+      </section>
+
+      <!-- Sintetizzatore Drone Sci-Fi -->
+      <section class="control-group">
+        <div class="group-title">Sintetizzatore Drone Sci-Fi</div>
+        <button type="button" class="hud-btn full-btn" id="btn-audio-panel">
+          <span id="audio-panel-label">🔊 Attiva Drone Sonoro [M]</span>
+        </button>
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Volume Synth</span>
+            <output id="val-volume">55%</output>
+          </div>
+          <input type="range" id="input-volume" min="5" max="100" value="55" />
+        </div>
+      </section>
+
+      <!-- Palette Cromatica -->
+      <section class="control-group">
+        <div class="group-title">Palette &amp; Inchiostro</div>
+        <div class="theme-grid" id="theme-grid">
+          <button type="button" class="theme-card active" data-theme-choice="iride">
+            <span class="theme-dot dot-iride"></span>
+            <span>Iride Colore</span>
+          </button>
+          <button type="button" class="theme-card" data-theme-choice="avorio">
+            <span class="theme-dot dot-avorio"></span>
+            <span>Avorio Notte</span>
+          </button>
+          <button type="button" class="theme-card" data-theme-choice="fosforo">
+            <span class="theme-dot dot-fosforo"></span>
+            <span>Fosforo P1</span>
+          </button>
+          <button type="button" class="theme-card" data-theme-choice="ambra">
+            <span class="theme-dot dot-ambra"></span>
+            <span>Ambra CRT</span>
+          </button>
+          <button type="button" class="theme-card" data-theme-choice="carta">
+            <span class="theme-dot dot-carta"></span>
+            <span>Carta &amp; China</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Set Caratteri & Motore -->
+      <section class="control-group">
+        <div class="group-title">Tipografia &amp; Tratto</div>
+
+        <label class="field-label" for="select-charset">Set di Caratteri</label>
+        <select id="select-charset" class="hud-select">
+          <option value="engraving" selected>Incisione Classica (68 glifi)</option>
+          <option value="editorial">Editoriale Minimal (.:-=+*#%@)</option>
+          <option value="braille">Braille Alta Densità (⠁⠃⠇⠏⠟⠿⣿)</option>
+          <option value="blocks">Blocchi Retrò (░▒▓█)</option>
+          <option value="cyber">Matrice Numerica (·:1742356908)</option>
+        </select>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Densità (Colonne)</span>
+            <output id="val-cols">140</output>
+          </div>
+          <input type="range" id="input-cols" min="72" max="190" step="2" value="140" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Contrasto Luci</span>
+            <output id="val-contrast">1.05</output>
+          </div>
+          <input type="range" id="input-contrast" min="65" max="165" value="105" />
+        </div>
+
+        <label class="toggle-row">
+          <span>Contorni Direzionali (<code>/ \ | - _</code>)</span>
+          <input type="checkbox" id="check-edges" checked />
+        </label>
+
+        <label class="toggle-row">
+          <span>Dithering Bayer (Mezzatinta)</span>
+          <input type="checkbox" id="check-dither" />
+        </label>
+
+        <label class="toggle-row">
+          <span>Scanline &amp; Bagliore CRT</span>
+          <input type="checkbox" id="check-crt" checked />
+        </label>
+
+        <label class="toggle-row">
+          <span>Inverti Luminosità</span>
+          <input type="checkbox" id="check-invert" />
+        </label>
+      </section>
+
+      <section class="control-group shortcuts-note">
+        <div class="group-title">Scorciatoie</div>
+        <p><code>Muovi/Clicca</code> Interagisci · <code>Spazio</code> Battito · <code>L</code> Lacrima · <code>M</code> Audio Sci-Fi · <code>1–5</code> Opere · <code>P</code> Pausa · <code>H</code> UI</p>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Dock inferiore per cambio scena rapido -->
+  <nav class="hud-dock" id="hud-dock" aria-label="Galleria scene ASCII">
+    <div class="dock-scenes">
+      <button type="button" class="scene-pill active" data-scene="eye">
+        <span class="pill-num">01</span>
+        <span>L'Occhio</span>
+      </button>
+      <button type="button" class="scene-pill" data-scene="blackhole">
+        <span class="pill-num">02</span>
+        <span>Singolarità</span>
+      </button>
+      <button type="button" class="scene-pill" data-scene="jellyfish">
+        <span class="pill-num">03</span>
+        <span>Medusa</span>
+      </button>
+      <button type="button" class="scene-pill" data-scene="sculpture">
+        <span class="pill-num">04</span>
+        <span>Scultura 3D</span>
+      </button>
+      <button type="button" class="scene-pill" data-scene="live">
+        <span class="pill-num">05</span>
+        <span>Specchio Live</span>
+      </button>
+    </div>
+
+    <div class="dock-divider" aria-hidden="true"></div>
+
+    <div class="dock-controls">
+      <button type="button" class="dock-action" id="btn-tear-dock" title="Genera una lacrima ASCII (Tasto L)">
+        <span>💧 Lacrima</span>
+      </button>
+      <button type="button" class="dock-action" id="btn-blink-dock" title="Fai sbattere le palpebre (Spazio)">
+        <span>👁 Sbatti</span>
+      </button>
+      <button type="button" class="dock-action" id="btn-pause" title="Pausa / Riprendi animazione (Tasto P)">
+        <span id="pause-label">❚❚</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Misuratore invisibile metriche font monospace -->
+  <pre id="font-probe" aria-hidden="true">MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM</pre>
+
+  <script src="ascii-engine.js?v=2"></script>
+  <script src="scenes.js?v=2"></script>
+  <script src="synth-audio.js?v=2"></script>
+  <script src="app.js?v=2"></script>
+</body>
+</html>

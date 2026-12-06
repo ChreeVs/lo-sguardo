@@ -1,0 +1,1535 @@
+/* ==========================================================================
+   LO SGUARDO — Deckbuilder: fai crollare l'occhio con catene di colore
+   Regole pure su G · interfaccia DOM · guida iniziale · occhio espressivo
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  /* ========================================================================
+     DATI
+     ======================================================================== */
+  const COLORS = ['c', 'a', 'v'];
+  const COL = {
+    c: { name: 'Ciano', sym: 'o' },
+    a: { name: 'Ambra', sym: '^' },
+    v: { name: 'Viola', sym: '*' }
+  };
+
+  const BATTITI = 4;
+  const HAND = 5;
+  // Soglie delle prime sedute (curva dolce); dopo crescono senza fine
+  const TARGETS = [40, 70, 100, 130, 165, 200, 240, 285];
+  function targetFor(n) {
+    if (n <= TARGETS.length) return TARGETS[n - 1];
+    const k = n - TARGETS.length;
+    return Math.round((TARGETS[TARGETS.length - 1] * Math.pow(1.16, k) + 12 * k) / 5) * 5;
+  }
+  // Occhi speciali: alla seduta 8, poi ogni 4 sedute
+  const isBossSeduta = (n) => n >= FEATURES.boss && (n - FEATURES.boss) % 4 === 0;
+
+  // Seduta da cui ogni regola entra in gioco (una novità alla volta)
+  const FEATURES = { gaze: 2, shop: 3, noia: 4, lenses: 5, rabbia: 6, special: 7, boss: 8 };
+
+  const NEWS = {
+    gaze: {
+      title: 'Lo sguardo',
+      text: 'Da ora l\'occhio <b>fissa un colore</b> a ogni battito: lo vedi dal lato verso cui guarda. Le carte di quel colore valgono <b>il doppio</b>.'
+    },
+    shop: {
+      title: 'L\'Ottico',
+      text: 'Ogni seduta vinta ti dà <b>Lacrime</b> (di più se avanzi battiti). Tra una seduta e l\'altra le spendi dall\'Ottico per comprare carte più forti o dimenticarne una debole. Alcune carte hanno un <b>effetto</b> scritto in basso (bordo =====): passaci sopra col mouse per leggerlo.'
+    },
+    noia: {
+      title: 'La noia',
+      text: 'Se un battito fa <b>pochi punti</b>, l\'occhio ride di te e <b>recupera</b> un po\' della barra. Le giocate timide ora costano.'
+    },
+    lenses: {
+      title: 'Le lenti',
+      text: 'L\'Ottico ora vende <b>lenti</b>: bonus permanenti che restano con te per tutta la partita. Puoi portarne al massimo 3. Arrivano anche effetti più forti: Pupilla, Lampo e Bicolore.'
+    },
+    rabbia: {
+      title: 'La rabbia',
+      text: 'Quando l\'occhio è oltre metà barra si <b>arrabbia e socchiude le palpebre</b>: la fila si accorcia a <b>4 carte</b>.'
+    },
+    special: {
+      title: 'Carte speciali',
+      text: 'All\'Ottico compaiono la <b>Lacrima</b> (prende il colore della carta prima e continua la catena) e il <b>Battito</b> (rimescola la mano senza occupare la fila).'
+    },
+    boss: {
+      title: 'Gli occhi speciali',
+      text: 'Dalla seduta 8, e poi ogni 4 sedute, arriva un occhio diverso con una regola tutta sua. Il gioco non finisce: le soglie salgono sempre. Fin dove arrivi?'
+    }
+  };
+
+  const BOSSES = {
+    rettile: { name: 'Occhio di Rettile', morph: 'reptile', iris: 'hazel', desc: 'Le carte di un colore diverso dallo sguardo valgono la metà.' },
+    bionico: { name: 'Occhio Bionico', morph: 'bionic', iris: 'emerald', desc: 'Il moltiplicatore non supera mai x3.' }
+  };
+
+  const LENSES = {
+    lenteC: { name: 'Lente Ciano', desc: 'Le carte (o) Ciano valgono +2.' },
+    lenteA: { name: 'Lente Ambra', desc: 'Le carte (^) Ambra valgono +2.' },
+    lenteV: { name: 'Lente Viola', desc: 'Le carte (*) Viola valgono +2.' },
+    monocolo: { name: 'Monocolo', desc: 'La prima carta di ogni battito vale il doppio.' },
+    spessa: { name: 'Lente spessa', desc: 'Lo sguardo triplica invece di raddoppiare.' },
+    prisma: { name: 'Prisma', desc: 'Una catena di 5 carte dà +40 punti.' },
+    sole: { name: 'Occhiali da sole', desc: 'La noia non ti toglie più punti.' },
+    bifocale: { name: 'Bifocale', desc: '+1 battito in ogni seduta.' },
+    graffiata: { name: 'Lente graffiata', desc: 'Le carte da 1 e 2 valgono 4.' }
+  };
+
+  const SPECIALS = {
+    lacrima: { name: 'LACRIMA', value: 3, note: 'Prende il colore della carta prima', price: 4 },
+    battito: { name: 'BATTITO', value: 0, note: 'Rimescola la mano. Non va in fila', price: 3 }
+  };
+
+  // Effetti stampati su carte colorate: continuano le catene come le carte normali.
+  // label: 9 caratteri esatti, e' la riga in basso della carta ASCII.
+  const EFFECTS = {
+    eco:      { label: '  ~ECO~  ', name: 'Eco', desc: 'Aggiunge anche i punti della carta prima.', from: 3, price: 2 },
+    ciglio:   { label: ' CIGLIO+ ', name: 'Ciglio', desc: 'Pesca 2 carte quando la giochi.', from: 3, price: 2 },
+    slancio:  { label: ' SLANCIO ', name: 'Slancio', desc: 'Conta come se la catena fosse 1 piu\' lunga.', from: 3, price: 2 },
+    pupilla:  { label: 'PUPILLA2x', name: 'Pupilla', desc: 'La carta giocata dopo vale il doppio.', from: 5, price: 3 },
+    lampo:    { label: ' LAMPO!  ', name: 'Lampo', desc: 'L\'occhio guarda subito questo colore.', from: 5, price: 3 },
+    bicolore: { label: 'BICOLORE ', name: 'Bicolore', desc: 'Ha due colori: continua la catena di entrambi.', from: 5, price: 3 }
+  };
+
+  /* ========================================================================
+     REGOLE
+     ======================================================================== */
+  let uid = 1;
+  const mk = (color, value, kind = 'normal', fx = null, color2 = null) => ({ uid: uid++, color, value, kind, fx, color2 });
+
+  const R = {
+    fxHandler: null,
+    fx(kind, ...args) { if (R.fxHandler) R.fxHandler(kind, ...args); },
+
+    has(G, f) { return G.seduta >= FEATURES[f]; },
+    lens(G, id) { return G.lenses.includes(id); },
+    progress(G) { return G.target ? G.score / G.target : 0; },
+    rowMax(G) { return R.has(G, 'rabbia') && R.progress(G) >= 0.5 ? 4 : 5; },
+
+    newRun() {
+      const deck = [];
+      for (const c of COLORS) for (let v = 1; v <= 4; v++) deck.push(mk(c, v));
+      const G = {
+        seduta: 0, target: 0, score: 0, battiti: 0, beatPts: 0,
+        deck, drawPile: [], hand: [], row: [], discard: [],
+        lacrime: 0, lenses: [], gaze: null, boss: null,
+        mode: 'play', shop: null, removedThisShop: false,
+        lastGain: 0, stats: { cards: 0, best: 0, total: 0 }
+      };
+      R.startSeduta(G, 1);
+      return G;
+    },
+
+    startSeduta(G, n) {
+      G.seduta = n;
+      G.target = targetFor(n);
+      G.score = 0;
+      G.beatPts = 0;
+      G.battiti = BATTITI + (R.lens(G, 'bifocale') ? 1 : 0);
+      G.boss = isBossSeduta(n) ? pick(Object.keys(BOSSES)) : null;
+      G.drawPile = shuffle(G.deck.slice());
+      G.hand = [];
+      G.row = [];
+      G.discard = [];
+      G.mode = 'play';
+      R.drawTo(G, HAND);
+      R.rollGaze(G);
+    },
+
+    rollGaze(G) {
+      G.gaze = R.has(G, 'gaze') ? pick(COLORS) : null;
+    },
+
+    drawTo(G, n) {
+      while (G.hand.length < n) {
+        if (!G.drawPile.length) {
+          if (!G.discard.length) break;
+          G.drawPile = shuffle(G.discard);
+          G.discard = [];
+        }
+        G.hand.push(G.drawPile.pop());
+      }
+    },
+
+    // Catene: per ogni carta della fila, lunghezza della catena e colori che la tengono viva.
+    // Una carta Bicolore ha due colori; la Lacrima vale come qualsiasi colore.
+    colorsOf(card) {
+      if (card.kind === 'lacrima') return null;
+      return card.color2 ? [card.color, card.color2] : [card.color];
+    },
+    chains(row) {
+      const out = [];
+      let cur = null; // colori che possono continuare la catena (null = qualsiasi)
+      let chain = 0;
+      for (const card of row) {
+        const own = R.colorsOf(card);
+        if (own === null) {
+          chain = chain === 0 ? 1 : chain + 1;
+        } else {
+          const meet = chain === 0 ? [] : cur === null ? own : own.filter((c) => cur.includes(c));
+          if (meet.length) { chain++; cur = meet; } else { chain = 1; cur = own; }
+        }
+        const colors = cur ? cur.slice() : COLORS.slice();
+        out.push({ chain, colors, color: colors[0] });
+      }
+      return out;
+    },
+
+    valueOf(G, card, colors) {
+      let v = card.value;
+      if (R.lens(G, 'graffiata') && card.kind === 'normal' && v <= 2) v = 4;
+      const LENS_OF = { c: 'lenteC', a: 'lenteA', v: 'lenteV' };
+      if (colors.some((c) => R.lens(G, LENS_OF[c]))) v += 2;
+      return v;
+    },
+
+    pointsAt(G, row, i) {
+      const info = R.chains(row)[i];
+      const card = row[i];
+      let mult = info.chain;
+      if (card.fx === 'slancio') mult += 1;
+      if (G.boss === 'bionico') mult = Math.min(mult, 3);
+      const inGaze = !!G.gaze && info.colors.includes(G.gaze);
+      let pts = R.valueOf(G, card, info.colors) * mult;
+      if (inGaze) pts *= R.lens(G, 'spessa') ? 3 : 2;
+      if (G.boss === 'rettile' && !inGaze) pts = Math.floor(pts / 2);
+      if (i > 0 && row[i - 1].fx === 'pupilla') pts *= 2;
+      if (i === 0 && R.lens(G, 'monocolo')) pts *= 2;
+      if (info.chain === 5 && R.lens(G, 'prisma')) pts += 40;
+      if (card.fx === 'eco' && i > 0) pts += R.pointsAt(G, row, i - 1).pts;
+      return { pts, mult, color: inGaze ? G.gaze : info.color };
+    },
+
+    preview(G, card) {
+      if (card.kind === 'battito') return null;
+      const row = G.row.concat([card]);
+      return R.pointsAt(G, row, row.length - 1);
+    },
+
+    canPlay(G, i) {
+      const card = G.hand[i];
+      if (G.mode !== 'play' || !card) return false;
+      return card.kind === 'battito' || G.row.length < R.rowMax(G);
+    },
+
+    playCard(G, i) {
+      if (!R.canPlay(G, i)) return null;
+      const card = G.hand.splice(i, 1)[0];
+      G.stats.cards++;
+      if (card.kind === 'battito') {
+        G.discard.push(card, ...G.hand);
+        G.hand = [];
+        R.drawTo(G, HAND);
+        R.fx('battito');
+        return { kind: 'battito', pts: 0 };
+      }
+      G.row.push(card);
+      const r = R.pointsAt(G, G.row, G.row.length - 1);
+      G.score += r.pts;
+      G.beatPts += r.pts;
+      G.lastGain = r.pts;
+      G.stats.best = Math.max(G.stats.best, r.pts);
+      G.stats.total += r.pts;
+      if (card.fx === 'ciglio') {
+        for (let k = 0; k < 2 && G.hand.length < 9; k++) {
+          if (!G.drawPile.length) { G.drawPile = shuffle(G.discard); G.discard = []; }
+          if (G.drawPile.length) G.hand.push(G.drawPile.pop());
+        }
+      }
+      if (card.fx === 'lampo' && R.has(G, 'gaze')) G.gaze = card.color;
+      R.fx('card', r, card);
+      if (G.score >= G.target) R.win(G);
+      return { kind: 'card', pts: r.pts, mult: r.mult };
+    },
+
+    rowFull(G) { return G.mode === 'play' && G.row.length >= R.rowMax(G); },
+
+    endBattito(G) {
+      if (G.mode !== 'play') return false;
+      if (R.has(G, 'noia') && G.beatPts < G.target * 0.12 && !R.lens(G, 'sole')) {
+        const loss = Math.min(G.score, Math.round(G.target * 0.08));
+        if (loss > 0) {
+          G.score -= loss;
+          R.fx('noia', loss);
+        }
+      }
+      G.discard.push(...G.row);
+      G.row = [];
+      G.beatPts = 0;
+      G.battiti--;
+      if (G.battiti <= 0) {
+        G.mode = 'lost';
+        R.fx('lost');
+        return true;
+      }
+      R.drawTo(G, HAND);
+      R.rollGaze(G);
+      R.fx('newBeat');
+      return true;
+    },
+
+    win(G) {
+      G.mode = 'won';
+      G.reward = 5 + G.seduta + 2 * (G.battiti - 1);
+      G.lacrime += G.reward;
+      R.fx('crollo');
+    },
+
+    afterWin(G) {
+      if (G.mode !== 'won') return;
+      G.discard.push(...G.row);
+      G.row = [];
+      if (G.seduta + 1 >= FEATURES.shop) {
+        G.mode = 'shop';
+        R.makeShop(G);
+      } else {
+        R.startSeduta(G, G.seduta + 1);
+      }
+    },
+
+    makeShop(G) {
+      const next = G.seduta + 1;
+      const items = [];
+      const fxPool = Object.keys(EFFECTS).filter((k) => next >= EFFECTS[k].from);
+      for (let i = 0; i < 4; i++) {
+        const v = pick([2, 3, 3, 4, 4, 5, 5, 6]);
+        const card = mk(pick(COLORS), v);
+        let price = Math.max(2, v - 1);
+        // Almeno una carta con effetto per negozio, poi a caso
+        if (fxPool.length && (i === 0 || Math.random() < 0.35)) {
+          const f = pick(fxPool);
+          card.fx = f;
+          if (f === 'bicolore') card.color2 = pick(COLORS.filter((c) => c !== card.color));
+          price += EFFECTS[f].price;
+        }
+        items.push({ type: 'card', card, price });
+      }
+      if (next >= FEATURES.special) {
+        for (const k of shuffle(Object.keys(SPECIALS)).slice(0, 2)) {
+          items.push({ type: 'card', card: mk(null, SPECIALS[k].value, k), price: SPECIALS[k].price });
+        }
+      }
+      if (next >= FEATURES.lenses && G.lenses.length < 3) {
+        const free = shuffle(Object.keys(LENSES).filter((id) => !G.lenses.includes(id))).slice(0, 2);
+        for (const id of free) items.push({ type: 'lens', lens: id, price: 6 });
+      }
+      G.shop = items;
+      G.removedThisShop = false;
+    },
+
+    buy(G, idx) {
+      const it = G.shop && G.shop[idx];
+      if (!it || it.sold || G.lacrime < it.price) return false;
+      if (it.type === 'lens' && G.lenses.length >= 3) return false;
+      G.lacrime -= it.price;
+      it.sold = true;
+      if (it.type === 'card') G.deck.push(it.card);
+      else G.lenses.push(it.lens);
+      return true;
+    },
+
+    removeCard(G, cardUid) {
+      if (G.removedThisShop || G.lacrime < 2 || G.deck.length <= 8) return false;
+      const i = G.deck.findIndex((c) => c.uid === cardUid);
+      if (i < 0) return false;
+      G.deck.splice(i, 1);
+      G.lacrime -= 2;
+      G.removedThisShop = true;
+      return true;
+    },
+
+    leaveShop(G) {
+      if (G.mode !== 'shop') return;
+      R.startSeduta(G, G.seduta + 1);
+    }
+  };
+
+  /* ========================================================================
+     SIMULAZIONE (bilanciamento): Sguardo.simulate(500)
+     ======================================================================== */
+  function bestOrder(G) {
+    // Raggruppa per colore (lo sguardo per primo), ogni gruppo in ordine crescente
+    const groups = {};
+    const lac = [];
+    G.hand.forEach((c, i) => {
+      if (c.kind === 'lacrima') lac.push(i);
+      else if (c.kind === 'normal') (groups[c.color] = groups[c.color] || []).push(i);
+    });
+    const keys = Object.keys(groups).sort((x, y) => {
+      const sx = groups[x].reduce((s, i) => s + G.hand[i].value, 0) + (x === G.gaze ? 50 : 0);
+      const sy = groups[y].reduce((s, i) => s + G.hand[i].value, 0) + (y === G.gaze ? 50 : 0);
+      return sy - sx;
+    });
+    const order = [];
+    keys.forEach((k, gi) => {
+      const g = groups[k].sort((p, q) => G.hand[p].value - G.hand[q].value);
+      if (gi === 0) { order.push(...g.slice(0, 1), ...lac, ...g.slice(1)); } else order.push(...g);
+    });
+    if (!keys.length) order.push(...lac);
+    return order.map((i) => G.hand[i].uid);
+  }
+
+  function simulate(runs = 300) {
+    const save = R.fxHandler;
+    R.fxHandler = null;
+    const res = { runs, avg: 0, best: 0, reached: {}, errors: [] };
+    for (let r = 0; r < runs; r++) {
+      const G = R.newRun();
+      try {
+        let guard = 0;
+        while (G.mode !== 'lost' && G.seduta < 60 && guard++ < 40000) {
+          if (G.mode === 'won') { R.afterWin(G); continue; }
+          if (G.mode === 'shop') {
+            const order = G.shop.map((_, i) => i).sort((a, b) => (G.shop[b].type === 'lens') - (G.shop[a].type === 'lens') || (G.shop[b].card ? G.shop[b].card.value : 0) - (G.shop[a].card ? G.shop[a].card.value : 0));
+            const low = G.deck.filter((c) => c.kind === 'normal').sort((x, y) => x.value - y.value)[0];
+            if (low && low.value <= 2) R.removeCard(G, low.uid);
+            for (const i of order) R.buy(G, i);
+            R.leaveShop(G);
+            continue;
+          }
+          const b = G.hand.findIndex((c) => c.kind === 'battito');
+          if (b >= 0 && Math.random() < 0.5) R.playCard(G, b);
+          for (const id of bestOrder(G)) {
+            if (G.mode !== 'play' || R.rowFull(G)) break;
+            const i = G.hand.findIndex((c) => c.uid === id);
+            if (i >= 0) R.playCard(G, i);
+          }
+          if (G.mode === 'play') R.endBattito(G);
+          if (!Number.isFinite(G.score)) throw new Error('punteggio non valido');
+        }
+        if (guard >= 40000) throw new Error('bloccata in ' + G.mode);
+      } catch (e) { res.errors.push(String(e.message || e)); }
+      res.reached[G.seduta] = (res.reached[G.seduta] || 0) + 1;
+      res.avg += G.seduta / runs;
+      res.best = Math.max(res.best, G.seduta);
+    }
+    R.fxHandler = save;
+    return res;
+  }
+
+  /* ========================================================================
+     OCCHIO ESPRESSIVO
+     ======================================================================== */
+  const A = window.AsciiAtelier || {};
+  const hasEye = !!(A.AsciiEngine && A.Scenes && A.Scenes.EyeScene);
+
+  // open: apertura · droop: palpebra sup. bassa · tilt: + triste / − arrabbiato · men: occhio lucido · raise: palpebra inf. che sorride
+  const EXPR = {
+    // red = capillari rossi nel bianco dell'occhio (0-1)
+    neutro:     { open: 1.0,  droop: 0.0,   tilt: 0.0,   men: 0, raise: 0.0,   red: 0,    mood: 'alert',       pupil: 0.40, label: 'TI OSSERVA' },
+    allegro:    { open: 0.88, droop: 0.04,  tilt: 0.03,  men: 0, raise: 0.21,  red: 0,    mood: 'alert',       pupil: 0.52, label: 'È ALLEGRO' },
+    ride:       { open: 0.52, droop: 0.08,  tilt: 0.04,  men: 0.4, raise: 0.3, red: 0.05, mood: 'alert',       pupil: 0.55, label: 'RIDE DI TE' },
+    nervoso:    { open: 1.26, droop: -0.08, tilt: -0.04, men: 0, raise: 0.0,   red: 0.15, mood: 'alarmed',     pupil: 0.30, label: 'È NERVOSO' },
+    arrabbiato: { open: 0.74, droop: 0.14,  tilt: -0.2,  men: 0, raise: 0.08,  red: 0.45, mood: 'alarmed',     pupil: 0.22, label: 'È ARRABBIATO' },
+    furia:      { open: 0.62, droop: 0.17,  tilt: -0.25, men: 0, raise: 0.1,   red: 0.8,  mood: 'alarmed',     pupil: 0.17, label: 'È FURIOSO' },
+    piange:     { open: 0.82, droop: 0.09,  tilt: 0.18,  men: 1, raise: 0.04,  red: 0.4,  mood: 'melancholic', pupil: 0.48, label: 'PIANGE' },
+    crollo:     { open: 0.14, droop: 0.22,  tilt: 0.12,  men: 1, raise: 0.0,   red: 0.5,  mood: 'sleepy',      pupil: 0.50, label: 'È CROLLATO' }
+  };
+
+  // Sopracciglio per espressione: lift = altezza, arch = arco, tilt = + interno alto (triste) / − interno basso (rabbia),
+  // tent = picco interno del pianto, thick = spessore, twitch = tremito
+  const BROW = {
+    neutro:     { lift: 0.0,   arch: 0.06,  tilt: 0.0,   tent: 0.0,  thick: 0.10, twitch: 0 },
+    allegro:    { lift: 0.05,  arch: 0.11,  tilt: -0.01, tent: 0.0,  thick: 0.07, twitch: 0 },
+    ride:       { lift: 0.03,  arch: 0.13,  tilt: -0.02, tent: 0.0,  thick: 0.07, twitch: 0.006 },
+    nervoso:    { lift: 0.11,  arch: 0.05,  tilt: 0.03,  tent: 0.02, thick: 0.08, twitch: 0.008 },
+    arrabbiato: { lift: -0.07, arch: 0.0,   tilt: -0.13, tent: 0.0,  thick: 0.10, twitch: 0.004 },
+    furia:      { lift: -0.11, arch: -0.02, tilt: -0.18, tent: 0.0,  thick: 0.11, twitch: 0.01 },
+    piange:     { lift: 0.03,  arch: -0.03, tilt: 0.1,   tent: 0.07, thick: 0.08, twitch: 0.004 },
+    crollo:     { lift: -0.12, arch: 0.02,  tilt: 0.06,  tent: 0.02, thick: 0.08, twitch: 0 }
+  };
+
+  let ExpressiveEye = null;
+  if (hasEye) {
+    ExpressiveEye = class extends A.Scenes.EyeScene {
+      constructor() {
+        super();
+        this.expr = 'neutro';
+        this.mix = { open: 1, droop: 0, tilt: 0, men: 0, raise: 0, red: 0 };
+        this.brow = Object.assign({}, BROW.neutro);
+      }
+      update(dt, t, pointer, config) {
+        super.update(dt, t, pointer, config);
+        const e = EXPR[this.expr] || EXPR.neutro;
+        const k = 1 - Math.exp(-6 * dt);
+        for (const key of Object.keys(this.mix)) this.mix[key] += (e[key] - this.mix[key]) * k;
+        this.lidOpenMult = this.mix.open;
+        this.lidDroopTop = this.mix.droop;
+        this.lidSadTilt = this.mix.tilt;
+        this.meniscusBoost = this.mix.men;
+        this.lidLowerRaise = this.mix.raise;
+        // Il sopracciglio si muove un po' più svelto delle palpebre: è il primo a reagire
+        const bt = BROW[this.expr] || BROW.neutro;
+        const kb = 1 - Math.exp(-9 * dt);
+        for (const key of Object.keys(this.brow)) this.brow[key] += (bt[key] - this.brow[key]) * kb;
+        this.browTime = t;
+      }
+      render(engine, t, pointer, config) {
+        super.render(engine, t, pointer, config);
+        this.drawVeins(engine);
+        this.drawBrow(engine);
+      }
+      // Capillari: venature rosse che partono dagli angoli del bianco dell'occhio.
+      // Ricolorano i caratteri della sclera (palette 5-7) con il rosso dei capillari (15).
+      drawVeins(engine) {
+        const red = this.mix.red;
+        if (red < 0.02) return;
+        const cols = engine.cols;
+        const rows = engine.rows;
+        const pal = engine.pal;
+        const cx = cols / 2;
+        for (let r = 0; r < rows; r++) {
+          const off = r * cols;
+          for (let c = 0; c < cols; c++) {
+            const p = pal[off + c];
+            if (p < 5 || p > 7) continue;
+            const side = Math.abs(c - cx) / cx; // 0 al centro, 1 agli angoli
+            const vein = Math.abs(Math.sin(c * 0.37 + Math.sin(r * 0.83 + c * 0.06) * 2.4 + (c > cx ? 1.7 : 0)));
+            if (vein < red * 0.32 * (0.25 + side * 1.4)) pal[off + c] = 15;
+          }
+        }
+      }
+      // Sopracciglio in caratteri sopra l'occhio: altezza, arco, inclinazione e "tenda"
+      // (il centro-interno che si alza nel pianto) cambiano con l'espressione.
+      drawBrow(engine) {
+        const br = this.brow;
+        const cols = engine.cols;
+        const rows = engine.rows;
+        const worldHalfW = (cols * engine.cellAspect) / rows;
+        const fitScale = Math.min(1.0, worldHalfW / 1.24);
+        const eyeHalfW = 0.96;
+        const blink = this.getBlinkAmount();
+        const twitch = br.twitch * Math.sin((this.browTime || 0) * 31);
+        const yAt = (x) => 0.56 + br.lift + br.arch * (1 - x * x) + br.tilt * (-x)
+          + br.tent * Math.exp(-Math.pow((x + 0.38) / 0.3, 2)) + this.gy * 0.1 - blink * 0.035 + twitch;
+        const toCol = (u) => Math.round((u * fitScale / (2 * worldHalfW) + 0.5) * cols - 0.5);
+        const toRow = (y) => Math.round((0.5 - (y * fitScale) / 2) * rows - 0.5);
+        const c0 = toCol(-0.93 * eyeHalfW);
+        const c1 = toCol(0.9 * eyeHalfW);
+        const rowsPerUnit = (rows * fitScale) / 2;
+        for (let c = c0; c <= c1; c++) {
+          const u = (((c + 0.5) / cols) - 0.5) * 2 * worldHalfW / fitScale;
+          const x = u / eyeHalfW;
+          const y = yAt(x);
+          const dy = (yAt(x + 0.04) - yAt(x - 0.04)) / 0.08; // pendenza nel mondo
+          const slope = dy * (rowsPerUnit / ((cols / (2 * worldHalfW / fitScale)) / eyeHalfW)); // righe per colonna
+          const r = toRow(y);
+          // Lato interno (sinistra) più folto, coda esterna sottile
+          const thick = br.thick * (1 - 0.55 * (x + 1) / 2);
+          const n = Math.max(1, Math.round(thick * rowsPerUnit));
+          let top;
+          if (slope > 0.45) top = '/';
+          else if (slope < -0.45) top = '\\';
+          else top = Math.abs(slope) < 0.15 && c % 5 !== 0 ? '~' : '-';
+          // Alone vuoto sopra e sotto: stacca il sopracciglio dalla trama della pelle
+          engine.stampChar(c, r - 1, ' ', 0);
+          engine.stampChar(c, r + n, ' ', 0);
+          engine.stampChar(c, r, top, 4);
+          for (let k = 1; k < n; k++) engine.stampChar(c, r + k, k === n - 1 ? '"' : '#', 3);
+        }
+      }
+    };
+  }
+
+  /* ========================================================================
+     INTERFACCIA — tutto in caratteri ASCII
+     ======================================================================== */
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    stats: $('s-stats'), mood: $('s-mood'), bar: $('s-bar'), rules: $('s-rules'),
+    stage: $('eye-stage'), eyeWrap: $('eye-wrap'), eyeOut: $('eye-out'), floatEye: $('float-eye'), speech: $('speech'),
+    row: $('row'), rowInfo: $('row-info'), hand: $('hand'), piles: $('s-piles'), end: $('btn-end'),
+    modal: $('modal'), box: $('modal-box'), tut: $('tut'), tutText: $('tut-text'), tutNext: $('tut-next'), tutArrow: $('tut-arrow'),
+    probe: $('font-probe'), btnAudio: $('btn-audio')
+  };
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('sguardo_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('sguardo_' + k, JSON.stringify(v)); } catch (e) { /* niente */ } }
+  };
+
+  let G = null;
+  let busy = false;
+  let modal = null;
+  let reaction = null; // { expr, until }
+  let holdModal = false; // lascia vedere l'occhio crollare prima della finestra
+
+  const engine = hasEye ? new A.AsciiEngine() : null;
+  const eye = hasEye ? new ExpressiveEye() : null;
+  const synth = A.EyeSynth ? new A.EyeSynth() : null;
+  const eyeConfig = { eyeMorph: 'human', eyeMood: 'alert', gazeMode: 'cursor', pupilSize: 0.4 };
+  const pointer = { nx: 0, ny: 0, active: false, lastMove: -10 };
+  const mouse = { nx: 0, ny: 0 };
+  let simTime = 0;
+  // Impostazioni dell'occhio (salvate nel browser)
+  const EYE_DEFAULTS = { zoom: 1.5, detail: 'alto', charset: 'engraving', theme: 'iride', iris: 'cyan', edges: true, dither: false };
+  const eyeSet = Object.assign({}, EYE_DEFAULTS, store.get('eye', {}));
+  const EYE_OPTS = {
+    detail: [['normale', 'normale'], ['alto', 'alto'], ['massimo', 'massimo']],
+    charset: [['engraving', 'incisione'], ['editorial', 'editoriale'], ['braille', 'braille'], ['blocks', 'blocchi'], ['cyber', 'cifre']],
+    theme: [['iride', 'a colori'], ['avorio', 'avorio'], ['fosforo', 'fosforo'], ['ambra', 'ambra']],
+    iris: [['cyan', 'ghiaccio'], ['hazel', 'nocciola'], ['emerald', 'smeraldo'], ['violet', 'viola']]
+  };
+  function saveEye() {
+    store.set('eye', eyeSet);
+    applyLook();
+    layoutEye(true);
+    update();
+  }
+
+  if (eye && synth) {
+    eye.onBlink = () => synth.playBlinkSound(eyeConfig.eyeMorph);
+    eye.onTearDetach = () => synth.playTearDropSound();
+  }
+
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  /* ---- Emozione di base dell'occhio in base alla barra ---- */
+  function baseExpr() {
+    if (!G) return 'neutro';
+    if (G.mode === 'won' || G.mode === 'victory') return 'crollo';
+    if (G.mode !== 'play') return 'neutro';
+    const p = R.progress(G);
+    if (p < 0.3) return 'allegro';
+    if (p < 0.55) return 'nervoso';
+    if (p < 0.82) return 'arrabbiato';
+    return 'piange';
+  }
+  function currentExpr() {
+    if (reaction && reaction.until > simTime && G && G.mode === 'play') return reaction.expr;
+    return baseExpr();
+  }
+  function react(expr, secs) { reaction = { expr, until: simTime + secs }; }
+
+  /* ========================================================================
+     L'OCCHIO PARLA
+     ======================================================================== */
+  // Frasi a livelli: 0 = intatto (fiero, sprezzante) ... 4 = a pezzi (supplica).
+  // Il livello dipende da quanto danno ha preso l'occhio in questa seduta.
+  const LINES = {
+    start: [
+      'Di solito sono io che guardo. Vediamo chi cede.',
+      'Ho visto tante cose. Tu sarai solo un\'altra.',
+      'Non mi chiudo. Chiudersi e\' da deboli. Credo.',
+      'Mi hanno sempre detto che sono lo specchio dell\'anima. La mia sta benissimo.',
+      'Guardami pure. Io so chi sono.',
+      'Ogni seduta penso: oggi nessuno mi vedra\' davvero.'
+    ],
+    first: ['Allora? Gioca una carta. Io intanto ti studio.'],
+    weak: [
+      ['Tutto qui? E io che mi ero preparato.', 'Mi guardi, ma non mi vedi. Come tutti.', 'Lo sapevo. Nessuno arriva fin qui.', 'Che sollievo essere cosi\' difficile da toccare.', 'Ahah. Sono fatto di cose piu\' dure.'],
+      ['Vedi? Ho ancora il controllo. Me lo ripeto.', 'Per un attimo ho avuto paura. Solo un attimo.', 'Bene. Posso tornare a fingere di stare bene.'],
+      ['Respiro. Non sapevo di trattenere il fiato.', 'Forse ti stai stancando di me. Anche io, a volte.', 'Una tregua. Strano quanto la desideravo.'],
+      ['Grazie. Non so nemmeno perche\' ti ringrazio.', 'Piano... ho bisogno di ricordarmi chi ero.', 'Ogni carta piccola e\' un respiro in piu\'.'],
+      ['Se continui cosi\', forse resto intero.', 'Non ho piu\' niente da nascondere. Lo vedi?', 'Resisto ancora... ma per cosa?']
+    ],
+    mid: [
+      ['Hm. Mi hai sfiorato. Non succedeva da tanto.', 'Interessante. Non pensavo di avere un punto debole.', 'Ehi. Chi ti ha detto dove guardare?'],
+      ['Questo l\'ho sentito. E non mi piace sentire.', 'Perche\' insisti proprio li\'?', 'Comincio a chiedermi cosa vedi in me.'],
+      ['Fa male. E il male mi ricorda che sono vivo.', 'Ogni colore che giochi e\' un ricordo che torna.', 'Smetti di frugare dentro di me.'],
+      ['Non ricordo piu\' come si fa a non sentire niente.', 'Mi stai togliendo i miei muri. Uno alla volta.', 'E se sotto non ci fosse niente?'],
+      ['Ancora... e ancora... ti prego.', 'Non c\'e\' piu\' niente da colpire. Solo me.', 'Ho finito le difese. Ho finito le scuse.']
+    ],
+    strong: [
+      ['EHI! Nessuno mi aveva mai guardato cosi\'.', 'Colpo fortunato. Deve esserlo. Vero?', 'Ok. Era il riscaldamento. Lo era per me.'],
+      ['Come fai a sapere dove fa male?!', 'Questo... questo non doveva arrivare cosi\' a fondo.', 'Mi hai visto. Non dovevi vedermi.'],
+      ['SMETTILA! Non voglio ricordare!', 'Mi fa male la pupilla. E qualcos\'altro.', 'Perche\' tutti vogliono vedermi piangere?'],
+      ['BASTA! Mi stai guardando dentro!', 'Non vedo piu\' niente. Forse non ho mai visto.', 'Ho passato la vita a fissare gli altri per non guardarmi.'],
+      ['Ecco... e\' questo che c\'era dietro?', 'Mi rompo... e non e\' cosi\' terribile.', 'Fa male... ma per la prima volta e\' vero.']
+    ],
+    beat: [
+      ['Guardo il {c}. Lo scelgo io. Scelgo sempre io.', 'Sbatto le palpebre. Per abitudine, non per paura.', 'Mi piace la mia iride. Mi ricorda che sono qualcuno.', 'Il {c}. Mi da\' sicurezza, non chiedermi perche\'.'],
+      ['Guardo il {c}. Almeno quello lo controllo.', 'Un graffio. Ho imparato a non farli vedere.', 'Ancora qui. Perche\' resti? Cosa cerchi?'],
+      ['Guardo il {c}. Era il colore di qualcosa, una volta.', 'Ogni battito pesa di piu\'. Non era cosi\' prima.', 'Mi chiedo da quanto tempo non chiudo gli occhi.'],
+      ['Il {c}... fisso il {c} per non pensare.', 'Respira, occhio. Ti hanno insegnato a respirare?', 'Se mi chiudo, mi dimentichi?'],
+      ['Non riesco a smettere di guardare il {c}. Ne\' te.', 'Un altro battito. Forse l\'ultimo. Forse va bene.', 'Ho sempre avuto paura di essere visto. Eccomi.']
+    ],
+    noia: [
+      ['Che noia. Pensavo saresti stato diverso.', 'Zzz... anche la noia e\' un modo di difendersi.', 'Mi annoi. Ed e\' piu\' comodo cosi\'.'],
+      ['Una pausa. La uso per rimettere a posto le difese.', 'Ti stanchi presto. Io non mi stanco mai. Credo.'],
+      ['Una pausa... la prendo, anche se non dovrei averne bisogno.', 'Mi ricompongo. Sono bravo a ricompormi.'],
+      ['Grazie del silenzio. Mi ricorda com\'ero.', 'Respiro. Mi rimetto i pezzi in fila.'],
+      ['Mi riprendo un pochino... solo un pochino.', 'Anche un minuto di buio e\' una carezza.']
+    ],
+    tier: [
+      ['Tutto sotto controllo. Come sempre.'],
+      ['Mi hai graffiato. Strano: non ricordavo di avere la pelle.', 'Un segno. Il primo da tanto tempo.'],
+      ['Adesso fa male. E non so piu\' se e\' colpa tua.', 'Basta giochi. Mi stai costringendo a sentire.'],
+      ['Non sto piangendo. E\' solo... un ricordo che esce.', 'Ho qualcosa nell\'occhio. Forse sono io.'],
+      ['Va bene. Sto per crollare. Guardami, almeno.', 'Non ho piu\' niente da mostrarti. Ne\' da nascondere.']
+    ],
+    rabbia: ['Stringo le palpebre. Se vedo meno, sento meno. Quattro carte.'],
+    win: ['...mi hai visto. Davvero. Non succedeva da anni.', 'Chiudo gli occhi. Per la prima volta, non per difesa.', 'Grazie. Non so perche\' lo dico.', 'Piango. Ed e\' strano quanto mi senta leggero.'],
+    lost: [
+      ['Lo sapevo. Nessuno mi vede davvero. E va bene cosi\'.', 'Il mio sguardo regge. Il mio sguardo regge sempre.', 'Torna quando avrai imparato a guardare.'],
+      ['Lo sapevo. Nessuno mi vede davvero.', 'Ho retto. Come sempre. Perche\' non mi sento meglio?'],
+      ['Ho vinto. Allora perche\' tremo?', 'Ci sei andato vicino a qualcosa. Non so a cosa.'],
+      ['Per un pelo... ancora un battito e mi avresti visto.', 'Ce l\'ho fatta. Credo. Non tornare. Oppure si\'.'],
+      ['Per un pelo... ero quasi pronto a lasciarmi vedere.', 'Mi rialzo. Ma qualcosa resta incrinato. Lo sai.']
+    ],
+    boss: [
+      (b) => (b === 'rettile'
+        ? 'Sangue freddo. Ho smesso di sentire tanto tempo fa. Fuori dal mio sguardo non esisti.'
+        : 'Mi hanno sostituito i pezzi che facevano male. Moltiplicatore limitato a x3. Anche il dolore.')
+    ],
+    shop: ['L\'Ottico. Vai pure a comprarti occhi migliori.', 'Ti aspetto. Ho tempo. Ho sempre tempo per aspettare.']
+  };
+
+  // Livello di danno: 0 intatto, 1 graffiato, 2 ferito, 3 grave, 4 a pezzi
+  function tier() {
+    if (!G || !G.target) return 0;
+    const p = R.progress(G);
+    return p < 0.2 ? 0 : p < 0.45 ? 1 : p < 0.7 ? 2 : p < 0.88 ? 3 : 4;
+  }
+
+  const speech = { text: '', shown: 0, until: 0, cool: 0, last: '' };
+  function say(kind, arg, force) {
+    if (!force && simTime < speech.cool) return;
+    let pool = LINES[kind];
+    if (!pool) return;
+    if (Array.isArray(pool[0])) pool = pool[Math.min(tier(), pool.length - 1)];
+    const color = G && G.gaze ? COL[G.gaze].name.toLowerCase() : null;
+    pool = pool.filter((t) => typeof t !== 'string' || !t.includes('{c}') || color);
+    if (!pool.length) return;
+    let t = pick(pool);
+    if (t === speech.text && pool.length > 1) t = pick(pool.filter((x) => x !== t));
+    if (typeof t === 'function') t = t(arg);
+    t = t.replace(/\{c\}/g, color || '');
+    speech.text = t;
+    speech.shown = 0;
+    speech.until = simTime + 1.6 + t.length * 0.055;
+    speech.cool = simTime + 0.25;
+  }
+
+  function wrapText(t, w) {
+    const words = t.split(' ');
+    const lines = [];
+    let cur = '';
+    for (const wd of words) {
+      if ((cur + ' ' + wd).trim().length > w) { lines.push(cur.trim()); cur = wd; } else cur += ' ' + wd;
+    }
+    if (cur.trim()) lines.push(cur.trim());
+    return lines;
+  }
+
+  function renderSpeech() {
+    const visible = speech.text && simTime < speech.until;
+    const key = visible ? `${speech.text}|${Math.floor(speech.shown)}` : '';
+    if (key === speech.last) return;
+    speech.last = key;
+    if (!visible) { el.speech.textContent = ''; el.speech.classList.add('hidden'); return; }
+    const lines = wrapText(speech.text, 32);
+    const w = Math.max(...lines.map((l) => l.length));
+    let left = Math.floor(speech.shown);
+    const body = lines.map((l) => {
+      const part = l.slice(0, Math.max(0, left));
+      left -= l.length + 1;
+      return ' | ' + part.padEnd(w) + ' |';
+    });
+    const out = [
+      ' .' + '-'.repeat(w + 2) + '.',
+      ...body,
+      " '--." + '-'.repeat(Math.max(0, w - 1)) + "'",
+      '   /',
+      '  /'
+    ];
+    el.speech.textContent = out.join('\n');
+    el.speech.classList.remove('hidden');
+  }
+
+  /* ========================================================================
+     DISEGNI ASCII (carte, barre, lenti)
+     ======================================================================== */
+  const DIGITS = {
+    0: ['###', '# #', '# #', '# #', '###'],
+    1: [' # ', '## ', ' # ', ' # ', '###'],
+    2: ['###', '  #', '###', '#  ', '###'],
+    3: ['###', '  #', ' ##', '  #', '###'],
+    4: ['# #', '# #', '###', '  #', '  #'],
+    5: ['###', '#  ', '###', '  #', '###'],
+    6: ['###', '#  ', '###', '# #', '###'],
+    7: ['###', '  #', ' # ', ' # ', ' # '],
+    8: ['###', '# #', '###', '# #', '###'],
+    9: ['###', '# #', '###', '  #', '###']
+  };
+
+  function cardColor(card) { return card.kind === 'normal' ? card.color : 'x'; }
+  function cardSym(card) { return card.kind === 'normal' ? COL[card.color].sym : card.kind === 'lacrima' ? '~' : '@'; }
+
+  function cardArt(card) {
+    const s = cardSym(card);
+    const s2 = card.color2 ? COL[card.color2].sym : s;
+    // Le carte con effetto hanno un bordo diverso: +=========+
+    const top = card.fx ? '+=========+' : '+---------+';
+    let mid;
+    if (card.kind === 'battito') {
+      mid = ['         ', '   .-.   ', '  ( @ )  ', "   '-'   ", '  < ! >  '];
+    } else {
+      mid = DIGITS[card.value % 10].map((d) => `   ${d}   `);
+    }
+    let foot;
+    if (card.kind === 'lacrima') foot = '~LACRIMA~';
+    else if (card.kind === 'battito') foot = '~BATTITO~';
+    else if (card.fx) foot = EFFECTS[card.fx].label;
+    else foot = `${s}       ${s}`;
+    return [top, `|${s}       ${s2}|`, ...mid.map((m) => `|${m}|`), `|${foot}|`, top].join('\n');
+  }
+
+  function cardDesc(card) {
+    if (card.kind !== 'normal') return SPECIALS[card.kind].note;
+    return card.fx ? `${EFFECTS[card.fx].name}: ${EFFECTS[card.fx].desc}` : '';
+  }
+
+  function cardHtml(card, opts = {}) {
+    const cls = ['card', 'k-' + cardColor(card)].concat(card.color2 ? ['bi'] : [], card.fx ? ['fx'] : [], opts.cls || []).join(' ');
+    const bi = card.color2 ? ` style="--c1:var(--k-${card.color});--c2:var(--k-${card.color2})"` : '';
+    const desc = cardDesc(card);
+    const note = opts.note === true ? desc : opts.note;
+    const style = opts.style ? ` style="${opts.style}"` : '';
+    return `<div class="${cls}"${style} ${opts.data || ''} title="${esc(desc)}">${opts.preview !== undefined ? `<div class="pv">${esc(opts.preview)}</div>` : ''}<pre${bi}>${esc(cardArt(card))}</pre>${note ? `<div class="note">${esc(note)}</div>` : ''}</div>`;
+  }
+
+  function slotArt(card, mult, n, locked) {
+    if (locked) return ['+-----+', '|/////|', '|/////|', '|/////|', '+-----+'].join('\n');
+    if (!card) return ['.  .  .', '.     .', `.  ${n}  .`, '.     .', '.  .  .'].join('\n');
+    const s = cardSym(card);
+    const v = card.kind === 'lacrima' ? '~' : String(card.value);
+    return ['+-----+', `|${s}   ${s}|`, `|  ${v.padEnd(3)}|`, `|${('x' + mult).padStart(4)} |`, '+-----+'].join('\n');
+  }
+
+  function barHtml(p, w = 38) {
+    const filled = Math.round(clamp(p, 0, 1) * w);
+    let html = '[';
+    for (let i = 0; i < w; i++) {
+      const t = i / w;
+      const k = t < 0.3 ? 'k-c' : t < 0.55 ? 'k-a' : t < 0.82 ? 'k-o' : 'k-r';
+      html += i < filled ? `<b class="${k}">#</b>` : '<i>.</i>';
+    }
+    return html + ']';
+  }
+
+  const LENS_ART = ['  .-----.  ', ' /       \\ ', '|  (   )  |', ' \\       / ', "  '-----'  "].join('\n');
+
+  /* ---- Cornici ASCII per pannelli e finestre (si adattano da sole) ---- */
+  const H_LINE = '-'.repeat(400);
+  const H_DBL = '='.repeat(400);
+  const V_LINE = '|\n'.repeat(200);
+  function frameify(root) {
+    (root || document).querySelectorAll('.af').forEach((n) => {
+      if (n.querySelector(':scope > .af-t')) return;
+      const dbl = n.classList.contains('af-dbl');
+      const h = dbl ? H_DBL : H_LINE;
+      n.insertAdjacentHTML('beforeend',
+        `<span class="af-t" aria-hidden="true">${h}</span><span class="af-b" aria-hidden="true">${h}</span>` +
+        `<span class="af-l" aria-hidden="true">${V_LINE}</span><span class="af-r" aria-hidden="true">${V_LINE}</span>` +
+        '<span class="af-c c1" aria-hidden="true">+</span><span class="af-c c2" aria-hidden="true">+</span>' +
+        '<span class="af-c c3" aria-hidden="true">+</span><span class="af-c c4" aria-hidden="true">+</span>');
+    });
+  }
+
+  /* ========================================================================
+     RENDER
+     ======================================================================== */
+  function render() {
+    renderStats();
+    renderProgress();
+    renderGaze();
+    renderRow();
+    renderHand();
+    renderModal();
+    frameify();
+  }
+
+  function renderStats() {
+    if (!G) { el.stats.innerHTML = ''; return; }
+    const maxB = BATTITI + (R.lens(G, 'bifocale') ? 1 : 0);
+    let beats = '';
+    for (let i = 0; i < maxB; i++) beats += i < G.battiti ? '<b class="k-c">(o)</b>' : '<i>(-)</i>';
+    const rec = store.get('record', 0);
+    const parts = [`seduta <b>${G.seduta}</b>`, `record <b>${Math.max(rec, G.seduta)}</b>`, `<span id="battiti">battiti<br>${beats}</span>`];
+    if (R.has(G, 'shop') || G.lacrime > 0) parts.push(`lacrime <b class="k-c">~${G.lacrime}</b>`);
+    el.stats.innerHTML = parts.map((x) => `<div>${x}</div>`).join('');
+  }
+
+  function renderProgress() {
+    if (!G || G.mode === 'shop') {
+      el.mood.textContent = G ? '-- L\'OCCHIO TI ASPETTA --' : '';
+      el.bar.innerHTML = '';
+      el.rules.innerHTML = '';
+      return;
+    }
+    const e = EXPR[currentExpr()];
+    const who = G.boss ? BOSSES[G.boss].name.toUpperCase() + ' ::' : 'L\'OCCHIO';
+    el.mood.textContent = `-- ${who} ${e.label} --`;
+    el.bar.innerHTML = `${barHtml(R.progress(G))} <b>${G.score}</b>/${G.target}`;
+    const chips = ['[catena: stesso colore = x+1]'];
+    if (R.has(G, 'gaze')) chips.push(`[sguardo x${R.lens(G, 'spessa') ? 3 : 2}]`);
+    if (R.has(G, 'noia')) chips.push(`[noia: battito < ${Math.ceil(G.target * 0.12)}]`);
+    if (R.has(G, 'rabbia')) chips.push(`<span class="${R.rowMax(G) === 4 ? 'k-r' : ''}">[rabbia: fila a 4 oltre meta']</span>`);
+    if (G.boss) chips.push(`<span class="k-o">[${esc(BOSSES[G.boss].desc)}]</span>`);
+    for (const l of G.lenses) chips.push(`<span class="k-c" title="${esc(LENSES[l].desc)}">[(o) ${esc(LENSES[l].name)}]</span>`);
+    el.rules.innerHTML = chips.join(' ');
+  }
+
+  const GAZE_ART = { c: '<< o', a: '^ ^', v: '* >>' };
+  function renderGaze() {
+    const active = !!(G && R.has(G, 'gaze') && G.mode === 'play');
+    for (const c of COLORS) {
+      const m = $('gaze-' + c);
+      m.classList.toggle('hidden', !active);
+      const on = active && G.gaze === c;
+      m.classList.toggle('on', on);
+      m.textContent = `${GAZE_ART[c]} ${COL[c].name.toLowerCase()}${on ? ` x${R.lens(G, 'spessa') ? 3 : 2}` : ''}`;
+    }
+  }
+
+  function renderRow() {
+    if (!G || G.mode !== 'play') { el.row.innerHTML = ''; el.rowInfo.textContent = ''; return; }
+    const max = R.rowMax(G);
+    let html = '';
+    for (let i = 0; i < 5; i++) {
+      const card = G.row[i];
+      if (card) {
+        const r = R.pointsAt(G, G.row, i);
+        html += `<div class="slot k-${cardColor(card)}"><pre>${esc(slotArt(card, r.mult))}</pre><span class="pts">+${r.pts}</span></div>`;
+      } else {
+        html += `<div class="slot ${i >= max ? 'k-r' : 'empty'}"><pre>${esc(slotArt(null, 0, i + 1, i >= max))}</pre><span class="pts"></span></div>`;
+      }
+    }
+    el.row.innerHTML = html;
+    const ch = R.chains(G.row);
+    el.rowInfo.textContent = G.row.length
+      ? `questo battito: +${G.beatPts}  ::  catena x${ch[ch.length - 1].chain}`
+      : 'gioca le carte in fila :: stesso colore di seguito = moltiplicatore piu\' alto';
+  }
+
+  function renderHand() {
+    const playing = G && G.mode === 'play';
+    el.end.disabled = !playing || busy;
+    if (!playing) { el.hand.innerHTML = ''; el.piles.textContent = ''; return; }
+    const tutCards = tut.active ? tut.allowed() : null;
+    el.hand.innerHTML = G.hand.map((c, i) => {
+      const pv = R.preview(G, c);
+      const ok = R.canPlay(G, i) && !busy && (!tutCards || tutCards.includes(c.uid));
+      const cls = [ok ? '' : 'dim', tutCards && tutCards.includes(c.uid) ? 'tut-target' : ''];
+      const preview = pv ? `+${pv.pts}${pv.mult > 1 ? ` x${pv.mult}` : ''}` : (c.kind === 'battito' ? 'nuova mano' : '');
+      // Ventaglio: le carte si inclinano verso il centro della mano
+      const off = i - (G.hand.length - 1) / 2;
+      const fan = `--rot:${(off * 4).toFixed(1)}deg;--dy:${(off * off * 3).toFixed(1)}px`;
+      return cardHtml(c, { cls, style: fan, data: `data-hand="${i}"`, preview: `${i + 1}: ${preview}` });
+    }).join('');
+    el.piles.textContent = `pesca  ${G.drawPile.length}\nscarti ${G.discard.length}\ncarte  ${G.deck.length}`;
+  }
+
+  /* ---- Finestre ---- */
+  const TITLE_ART = [
+    "        .-\"\"\"\"\"\"\"-.",
+    "      .'  .-----.  '.",
+    "     /   /  ( )  \\   \\",
+    "     \\   \\       /   /",
+    "      '.  '-----'  .'",
+    "        '-.......-'"
+  ].join('\n');
+
+  function btn(act, label, primary, disabled) {
+    return `<button class="ab ${primary ? 'primary' : ''}" type="button" data-act="${act}" ${disabled ? 'disabled' : ''}>${label}</button>`;
+  }
+
+  /* ---- Classifica: online con Supabase (classifica-config.js), altrimenti locale ---- */
+  const BOARD_CFG = window.SGUARDO_CLASSIFICA || {};
+  const boardOnline = !!(BOARD_CFG.url && BOARD_CFG.key);
+  const BOARD_API = boardOnline ? `${String(BOARD_CFG.url).replace(/\/+$/, '')}/rest/v1/classifica` : '';
+  const BOARD_HEADERS = boardOnline ? { apikey: BOARD_CFG.key, Authorization: `Bearer ${BOARD_CFG.key}` } : {};
+  const board = { list: null, loading: false, sending: false, error: '' };
+
+  function sortBoard(list) {
+    return list.sort((x, y) => y.seduta - x.seduta || y.punti - x.punti || String(x.creato).localeCompare(String(y.creato)));
+  }
+
+  async function boardFetch() {
+    board.loading = true;
+    board.error = '';
+    try {
+      if (boardOnline) {
+        const res = await fetch(`${BOARD_API}?select=nome,seduta,punti,creato&order=seduta.desc,punti.desc,creato.asc&limit=20`, { headers: BOARD_HEADERS });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        board.list = await res.json();
+      } else {
+        board.list = sortBoard(store.get('board', [])).slice(0, 20);
+      }
+    } catch (e) {
+      board.error = 'classifica non raggiungibile, riprova piu\' tardi';
+      board.list = board.list || [];
+    }
+    board.loading = false;
+    renderModal();
+    frameify();
+  }
+
+  async function boardSubmit() {
+    if (!G || G.mode !== 'lost' || G.boardSent || board.sending) return;
+    const input = $('board-name');
+    const nome = (input ? input.value : '').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, 16);
+    if (!nome) { board.error = 'scrivi un nome'; renderModal(); frameify(); return; }
+    store.set('nome', nome);
+    const entry = { nome, seduta: G.seduta, punti: G.stats.total };
+    board.sending = true;
+    board.error = '';
+    renderModal();
+    frameify();
+    try {
+      if (boardOnline) {
+        const res = await fetch(BOARD_API, {
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, BOARD_HEADERS),
+          body: JSON.stringify(entry)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+      } else {
+        const local = store.get('board', []);
+        local.push(Object.assign({ creato: new Date().toISOString() }, entry));
+        store.set('board', sortBoard(local).slice(0, 50));
+      }
+      G.boardSent = true;
+    } catch (e) {
+      board.error = 'invio non riuscito, riprova';
+    }
+    board.sending = false;
+    await boardFetch();
+  }
+
+  function boardTable() {
+    if (board.loading && !board.list) return '<pre class="board">caricamento...</pre>';
+    const list = board.list || [];
+    if (!list.length) return '<pre class="board">ancora nessun punteggio. sii il primo.</pre>';
+    const head = ' #   NOME              SEDUTA      PUNTI';
+    const lines = list.map((e, i) => {
+      const n = String(i + 1).padStart(2) + '.';
+      return `${n}  ${String(e.nome).slice(0, 16).padEnd(16)}  ${String(e.seduta).padStart(6)}  ${String(e.punti).padStart(9)}`;
+    });
+    return `<pre class="board"><b>${head}</b>\n${'-'.repeat(head.length)}\n${esc(lines.join('\n'))}</pre>`;
+  }
+
+  function renderModal() {
+    let kind = modal ? modal.kind : null;
+    if (!kind && !G) kind = 'title';
+    if (!kind && G && !holdModal) {
+      if (G.mode === 'won') kind = 'won';
+      else if (G.mode === 'shop') kind = 'shop';
+      else if (G.mode === 'lost') kind = 'lost';
+      else if (G.mode === 'victory') kind = 'victory';
+    }
+    el.modal.classList.toggle('hidden', !kind);
+    el.modal.classList.toggle('see', kind === 'settings');
+    if (!kind) return;
+    const b = el.box;
+    const sample = [mk('c', 2), mk('c', 3), mk('c', 4)];
+
+    if (kind === 'title') {
+      b.innerHTML = `<pre class="title-art k-c">${esc(TITLE_ART)}</pre>
+        <h2>L O &nbsp; S G U A R D O</h2>
+        <p>Un occhio ti giudica. Gioca le carte in fila, crea <b>catene di colore</b> e fallo crollare.<br>
+        Se giochi poco, ride. Se lo colpisci forte, si arrabbia. Alla fine piange.</p>
+        <div class="row-c">${sample.map((c) => cardHtml(c, { cls: 'static' })).join('')}</div>
+        <p class="muted">2x1 + 3x2 + 4x3 = <b>20 punti</b> :: il moltiplicatore sale a ogni carta dello stesso colore</p>
+        <div class="btn-row">${btn('start', 'Inizia', true)}${store.get('tutDone', false) ? btn('start-tut', 'Rifai la guida') : ''}</div>`;
+    } else if (kind === 'news') {
+      const n = NEWS[modal.feature];
+      b.innerHTML = `<div class="tag-new">*** NOVITA' :: SEDUTA ${G.seduta} ***</div><h2>${n.title}</h2><p>${n.text}</p>
+        ${G.boss && modal.feature === 'boss' ? `<p><b>${BOSSES[G.boss].name}:</b> ${BOSSES[G.boss].desc}</p>` : ''}
+        <div class="btn-row">${btn('close-news', 'Ho capito', true)}</div>`;
+    } else if (kind === 'won') {
+      b.innerHTML = `<h2>L'occhio crolla</h2>
+        <p>Seduta ${G.seduta} superata con ${G.battiti - 1} battiti di avanzo.<br>Guadagni <b class="k-c">~${G.reward} lacrime</b>.</p>
+        <div class="btn-row">${btn('continue', G.seduta + 1 >= FEATURES.shop ? 'Vai dall\'Ottico' : 'Prossima seduta', true)}</div>`;
+    } else if (kind === 'shop') {
+      const items = G.shop.map((it, i) => {
+        const can = !it.sold && G.lacrime >= it.price && !(it.type === 'lens' && G.lenses.length >= 3);
+        const body = it.type === 'card'
+          ? cardHtml(it.card, { cls: 'static', note: true })
+          : `<div class="lens"><pre class="k-c">${esc(LENS_ART)}</pre><b>${LENSES[it.lens].name}</b><div class="note">${LENSES[it.lens].desc}</div></div>`;
+        return `<div class="shop-item ${it.sold ? 'sold' : ''}">${body}
+          <button class="ab" type="button" data-buy="${i}" ${can ? '' : 'disabled'}>${it.sold ? 'preso' : `~${it.price}`}</button></div>`;
+      }).join('');
+      const canRemove = !G.removedThisShop && G.lacrime >= 2 && G.deck.length > 8;
+      b.innerHTML = `<h2>L'Ottico</h2>
+        <p>Hai <b class="k-c">~${G.lacrime} lacrime</b> :: prossima soglia <b>${targetFor(G.seduta + 1)}</b> punti</p>
+        <div class="row-c">${items}</div>
+        <div class="btn-row">${btn('remove', 'Dimenticane una (~2)', false, !canRemove)}${btn('leave', 'Prossima seduta', true)}</div>`;
+    } else if (kind === 'remove') {
+      b.innerHTML = `<h2>Dimentica una carta</h2><p class="muted">Togliere le carte basse rende le catene piu' forti.</p>
+        <div class="row-c">${G.deck.slice().sort((x, y) => x.value - y.value).map((c) => cardHtml(c, { cls: 'static pick', note: true, data: `data-remove="${c.uid}"` })).join('')}</div>
+        <div class="btn-row">${btn('back', 'Indietro')}</div>`;
+    } else if (kind === 'deck') {
+      b.innerHTML = `<h2>Il tuo mazzo</h2><p class="muted">${G.deck.length} carte</p>
+        <div class="row-c">${G.deck.slice().sort((x, y) => (x.color || 'z').localeCompare(y.color || 'z') || x.value - y.value).map((c) => cardHtml(c, { cls: 'static', note: true })).join('')}</div>
+        <div class="btn-row">${btn('back', 'Chiudi')}</div>`;
+    } else if (kind === 'lost') {
+      const typed = $('board-name') ? $('board-name').value : store.get('nome', '');
+      const form = G.boardSent
+        ? `<p class="k-c">punteggio inviato${boardOnline ? '' : ' (classifica locale)'}</p>`
+        : `<div class="board-form">nome: <input id="board-name" maxlength="16" autocomplete="off" spellcheck="false" value="${esc(typed)}" />
+           ${btn('board-send', board.sending ? 'invio...' : 'invia alla classifica', true, board.sending)}</div>`;
+      b.innerHTML = `<h2>L'occhio ti ha retto lo sguardo</h2>
+        <p>Sei arrivato alla seduta <b>${G.seduta}</b>, a ${G.target - G.score} punti dalla soglia. Record: <b>${store.get('record', 0)}</b>.<br>
+        <span class="muted">punti totali ${G.stats.total} :: carte giocate ${G.stats.cards} :: miglior carta +${G.stats.best}</span></p>
+        ${form}
+        ${board.error ? `<p class="k-r">${esc(board.error)}</p>` : ''}
+        ${G.boardSent ? boardTable() : ''}
+        <div class="btn-row">${btn('restart', 'Nuova partita', true)}</div>`;
+    } else if (kind === 'board') {
+      b.innerHTML = `<h2>Classifica</h2>
+        <p class="muted">${boardOnline ? 'online :: tutti i giocatori' : 'locale :: solo questo browser (la classifica online non e\' ancora configurata)'}</p>
+        ${board.error ? `<p class="k-r">${esc(board.error)}</p>` : ''}
+        ${boardTable()}
+        <div class="btn-row">${btn('board-refresh', 'aggiorna')}${btn('back', 'Chiudi', true)}</div>`;
+    } else if (kind === 'settings') {
+      const opt = (key, list) => list.map(([v, label]) =>
+        `<button class="ab ${eyeSet[key] === v ? 'primary' : ''}" type="button" data-set="${key}" data-val="${v}">${eyeSet[key] === v ? '(o)' : '( )'} ${label}</button>`).join(' ');
+      const tog = (key, label) => `<button class="ab ${eyeSet[key] ? 'primary' : ''}" type="button" data-set="${key}">${eyeSet[key] ? '[x]' : '[ ]'} ${label}</button>`;
+      b.innerHTML = `<h2>Occhio</h2><div class="set-grid">
+        <span>dimensione</span><div><button class="ab" type="button" data-set="zoom" data-val="-0.1">-</button> <b>${eyeSet.zoom.toFixed(1)}x</b> <button class="ab" type="button" data-set="zoom" data-val="0.1">+</button></div>
+        <span>dettaglio</span><div>${opt('detail', EYE_OPTS.detail)}</div>
+        <span>caratteri</span><div>${opt('charset', EYE_OPTS.charset)}</div>
+        <span>colori</span><div>${opt('theme', EYE_OPTS.theme)}</div>
+        <span>iride</span><div>${opt('iris', EYE_OPTS.iris)}${eyeSet.theme !== 'iride' ? ' <i>(solo a colori)</i>' : ''}</div>
+        <span>tratto</span><div>${tog('edges', 'contorni')} ${tog('dither', 'mezzatinta')}</div>
+      </div>
+      <div class="btn-row"><button class="ab" type="button" data-set="reset">ripristina</button>${btn('back', 'Chiudi', true)}</div>`;
+    } else if (kind === 'guide') {
+      const s = G ? G.seduta : 1;
+      const line = (f, html) => (s >= FEATURES[f] ? `<p>${html}</p>` : `<p class="locked">seduta ${FEATURES[f]}: si sblocca piu' avanti.</p>`);
+      b.innerHTML = `<h2>Guida</h2><div class="guide">
+        <h3>&gt; La regola base</h3>
+        <p>Ogni carta ha un <b>colore</b> e un <b>numero</b>. Giocale in fila (massimo 5 per battito). Ogni carta vale <b>numero x catena</b>: la catena e' quante carte dello stesso colore hai messo di seguito.</p>
+        <pre class="example"><span class="k-c">o2 o3 o4</span> -> 2x1 + 3x2 + 4x3 = 20
+<span class="k-c">o2</span> <span class="k-a">^3</span> <span class="k-c">o4</span> -> 2 + 3 + 4       = 9</pre>
+        <p>Hai <b>4 battiti</b> per seduta. <b>Chiudi lo sguardo</b> passa al battito dopo: le carte che non giochi restano in mano.</p>
+        <h3>&gt; Lo sguardo</h3>${line('gaze', 'L\'occhio fissa un colore: quelle carte valgono il doppio.')}
+        <h3>&gt; L'Ottico</h3>${line('shop', 'Spendi le lacrime per comprare carte o dimenticarne una.')}
+        <h3>&gt; La noia</h3>${line('noia', 'Un battito con meno del 12% della soglia fa ridere l\'occhio: recupera l\'8% della barra.')}
+        <h3>&gt; Le lenti</h3>${line('lenses', 'Bonus permanenti, massimo 3.')}
+        <h3>&gt; La rabbia</h3>${line('rabbia', 'Oltre meta\' barra la fila si accorcia a 4 carte.')}
+        <h3>&gt; Carte con effetto</h3>${line('shop', Object.values(EFFECTS).map((e) => `<b>${e.name}</b>: ${e.desc}`).join('<br>'))}
+        <h3>&gt; Carte speciali</h3>${line('special', 'Lacrima: continua qualsiasi catena. Battito: nuova mano, non occupa la fila.')}
+        <h3>&gt; Gli occhi speciali</h3>${line('boss', 'Seduta 8, 12, 16...: un occhio con una regola speciale.')}
+        <h3>&gt; Senza fine</h3><p>Le sedute non finiscono: la soglia cresce ogni volta. Conta fin dove arrivi (record).</p>
+        <p class="muted">tasti :: 1-5 gioca una carta :: spazio chiude lo sguardo :: m suono</p>
+      </div><div class="btn-row">${btn('back', 'Chiudi', true)}</div>`;
+    }
+  }
+
+  /* ---- Guida iniziale passo passo ---- */
+  const tut = {
+    active: false,
+    step: 0,
+    steps: [
+      { text: 'Questo occhio ti giudica. Devi farlo <b>crollare</b>: riempi questa barra prima che finiscano i <b>4 battiti</b>.', target: '#progress', button: true, say: 'first' },
+      { text: 'Gioca una carta: <b>clicca quella evidenziata</b>.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.color === 'c' && c.value === 1).map((c) => c.uid) },
+      { text: 'Vale il suo numero: <b>1 punto</b>. Guarda l\'occhio: <b>ride</b> e ti prende in giro.', target: '#eye-stage', button: true },
+      { text: 'Ora gioca un\'altra carta <b>dello stesso colore</b> (o): la catena sale e il moltiplicatore diventa <b>x2</b>.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.color === 'c').map((c) => c.uid) },
+      { text: 'Il numero sopra ogni carta e\' quanto vale <b>se la giochi adesso</b>. Continua la catena ciano!', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.color === 'c').map((c) => c.uid) },
+      { text: 'La catena cresce: x3, x4, x5. Piu\' e\' lunga, piu\' l\'occhio <b>si arrabbia</b>. Gioca cio\' che vuoi, poi premi <b>Chiudi lo sguardo</b>. Le carte che non giochi restano in mano.', target: '#btn-end', wait: 'beat' },
+      { text: 'Nuova mano, nuovo battito. Cerca le catene e fallo crollare. Ogni seduta aggiunge <b>una regola nuova</b>: te la spiego quando arriva.', target: '#battiti', button: true }
+    ],
+    start() { this.active = true; this.step = 0; },
+    cur() { return this.steps[this.step]; },
+    allowed() {
+      const s = this.cur();
+      if (!s) return null;
+      if (s.button) return [];
+      return s.cards ? s.cards(G) : null;
+    },
+    advance() {
+      this.step++;
+      if (this.step >= this.steps.length) {
+        this.active = false;
+        store.set('tutDone', true);
+      } else if (this.cur().say) say(this.cur().say, null, true);
+      update();
+    },
+    on(evt) {
+      if (!this.active) return;
+      const s = this.cur();
+      if (s && s.wait === evt) this.advance();
+    }
+  };
+
+  function renderTut() {
+    document.querySelectorAll('.tut-hl').forEach((n) => n.classList.remove('tut-hl'));
+    if (!tut.active || modal || !G || G.mode !== 'play') { el.tut.classList.add('hidden'); return; }
+    const s = tut.cur();
+    const target = document.querySelector(s.target);
+    el.tutText.innerHTML = s.text;
+    el.tutNext.classList.toggle('hidden', !s.button);
+    el.tut.classList.remove('hidden');
+    frameify(el.tut.parentNode);
+    if (!target) return;
+    if (s.target !== '#hand') target.classList.add('tut-hl');
+    const r = target.getBoundingClientRect();
+    const tw = el.tut.offsetWidth;
+    const th = el.tut.offsetHeight;
+    const below = r.top + r.height / 2 < window.innerHeight / 2;
+    const x = clamp(r.left + r.width / 2 - tw / 2, 8, window.innerWidth - tw - 8);
+    let y = below ? r.bottom + 18 : r.top - th - 18;
+    if (s.target === '#eye-stage') y = r.top + r.height * 0.66;
+    el.tut.style.left = `${x}px`;
+    el.tut.style.top = `${clamp(y, 6, window.innerHeight - th - 6)}px`;
+    el.tutArrow.textContent = below ? '^' : 'v';
+    el.tutArrow.className = below ? 'up' : 'down';
+    el.tutArrow.style.left = `${clamp(r.left + r.width / 2 - x, 14, tw - 14)}px`;
+  }
+
+  /* ---- Effetti delle regole sull'interfaccia ---- */
+  const pending = [];
+  R.fxHandler = (kind, ...args) => pending.push([kind, args]);
+
+  function floatText(text, cls, x = 50, y = 45) {
+    const f = document.createElement('div');
+    f.className = 'float ' + (cls || '');
+    f.textContent = text;
+    f.style.left = `${x + (Math.random() * 10 - 5)}%`;
+    f.style.top = `${y + (Math.random() * 8 - 4)}%`;
+    el.floatEye.appendChild(f);
+    setTimeout(() => f.remove(), 1250);
+  }
+  // Zoom improvviso sull'occhio: l'espressione di dolore si vede da vicino
+  function punch() {
+    el.eyeOut.classList.remove('punch');
+    void el.eyeOut.offsetWidth;
+    el.eyeOut.classList.add('punch');
+  }
+  function shake() {
+    el.stage.classList.remove('shake');
+    void el.stage.offsetWidth;
+    el.stage.classList.add('shake');
+  }
+
+  let lastRowMax = 5;
+  let lastTier = 0;
+  function flushFx() {
+    while (pending.length) {
+      const [kind, args] = pending.shift();
+      if (kind === 'card') {
+        const [r] = args;
+        const share = r.pts / G.target;
+        floatText(`+${r.pts}`, r.color ? `k-${r.color}` : '', 50, 40);
+        if (share < 0.05 && r.mult <= 1) {
+          react('ride', 1.3);
+          say('weak');
+        } else if (share >= 0.16) {
+          react('furia', 1.1);
+          shake();
+          punch();
+          say('strong', null, true);
+          if (eye) eye.triggerBlink(false, true);
+          if (eye && R.progress(G) > 0.6) eye.triggerTear();
+        } else if (share >= 0.08 || r.mult >= 3) {
+          react('arrabbiato', 0.9);
+          say('mid');
+          if (eye) eye.triggerBlink(false, false);
+        }
+      } else if (kind === 'noia') {
+        floatText(`zzz -${args[0]}`, 'k-a', 50, 30);
+        react('ride', 1.8);
+        say('noia', null, true);
+      } else if (kind === 'crollo') {
+        if (eye) { eye.triggerTear(); eye.triggerTear(); eye.triggerBlink(true, true); }
+        shake();
+        punch();
+        reaction = null;
+        say('win', null, true);
+      } else if (kind === 'lost') {
+        say('lost', null, true);
+        if (G.seduta > store.get('record', 0)) store.set('record', G.seduta);
+      } else if (kind === 'newBeat') {
+        if (eye) eye.triggerBlink(false, false);
+        if (Math.random() < 0.7) say('beat');
+      } else if (kind === 'battito') {
+        if (eye) eye.triggerBlink(true, false);
+      }
+    }
+    // Commenti sui cambi di stato
+    if (G && G.mode === 'play') {
+      const t = tier();
+      if (t > lastTier) say('tier', null, true);
+      lastTier = t;
+      const rm = R.rowMax(G);
+      if (rm < lastRowMax) say('rabbia', null, true);
+      lastRowMax = rm;
+    }
+  }
+
+  function update() {
+    render();
+    layoutEye();
+    flushFx();
+    renderTut();
+  }
+
+  /* ---- Azioni ---- */
+  // Le novità dell'Ottico si spiegano quando entri nel negozio, le altre a inizio seduta
+  const SHOP_FEATURES = ['shop', 'lenses', 'special'];
+  function maybeNews() {
+    if (!G) return;
+    const seen = store.get('seen', []);
+    const inShop = G.mode === 'shop';
+    const at = inShop ? G.seduta + 1 : G.seduta;
+    for (const [f, n] of Object.entries(FEATURES)) {
+      if (n === at && SHOP_FEATURES.includes(f) === inShop && !seen.includes(f)) {
+        modal = { kind: 'news', feature: f };
+        return;
+      }
+    }
+    if (!inShop && G.boss) modal = { kind: 'news', feature: 'boss' };
+  }
+
+  function applyLook() {
+    const b = G && G.boss ? BOSSES[G.boss] : null;
+    eyeConfig.eyeMorph = b ? b.morph : 'human';
+    document.documentElement.setAttribute('data-iris', b ? b.iris : eyeSet.iris);
+    document.documentElement.setAttribute('data-theme', eyeSet.theme);
+  }
+
+  function onSedutaStart() {
+    lastRowMax = 5;
+    lastTier = 0;
+    if (G.boss) say('boss', G.boss, true);
+    else say('start', null, true);
+  }
+
+  function startGame(withTut) {
+    G = R.newRun();
+    modal = null;
+    reaction = null;
+    if (withTut) {
+      // Prima mano preparata per la guida
+      const want = [['c', 1], ['c', 2], ['a', 3], ['c', 4], ['v', 2]];
+      const all = G.drawPile.concat(G.hand);
+      const hand = want.map(([c, v]) => all.find((k) => k.color === c && k.value === v));
+      G.hand = hand;
+      G.drawPile = shuffle(all.filter((k) => !hand.includes(k)));
+      tut.start();
+    } else tut.active = false;
+    applyLook();
+    onSedutaStart();
+    update();
+  }
+
+  function holdFor(ms) {
+    holdModal = true;
+    busy = true;
+    setTimeout(() => { holdModal = false; busy = false; update(); }, ms);
+  }
+
+  function play(i) {
+    if (!G || busy || modal || !R.canPlay(G, i)) return;
+    const allowed = tut.active ? tut.allowed() : null;
+    if (allowed && !allowed.includes(G.hand[i].uid)) return;
+    const res = R.playCard(G, i);
+    if (G.mode !== 'play') holdFor(1900);
+    update();
+    if (res && res.kind === 'card') tut.on('card');
+    if (R.rowFull(G)) {
+      busy = true;
+      setTimeout(() => { busy = false; closeBeat(); }, 700);
+    }
+  }
+
+  function closeBeat() {
+    if (!G || G.mode !== 'play' || modal || busy) return;
+    if (tut.active && tut.cur().wait !== 'beat') return;
+    R.endBattito(G);
+    if (G.mode !== 'play') holdFor(1600);
+    update();
+    tut.on('beat');
+  }
+
+  function nextPhase(fn) {
+    fn();
+    applyLook();
+    maybeNews();
+    if (G.mode === 'play') onSedutaStart();
+    else if (G.mode === 'shop') say('shop', null, true);
+    update();
+  }
+
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-hand],[data-act],[data-buy],[data-remove],[data-set]');
+    if (!t || t.disabled) return;
+    if (t.dataset.hand !== undefined) return play(+t.dataset.hand);
+    if (t.dataset.buy !== undefined) { R.buy(G, +t.dataset.buy); return update(); }
+    if (t.dataset.set) {
+      const k = t.dataset.set;
+      const v = t.dataset.val;
+      if (k === 'zoom') eyeSet.zoom = Math.round(clamp(eyeSet.zoom + +v, 1, 2.2) * 10) / 10;
+      else if (k === 'edges' || k === 'dither') eyeSet[k] = !eyeSet[k];
+      else if (k === 'reset') Object.assign(eyeSet, EYE_DEFAULTS);
+      else eyeSet[k] = v;
+      return saveEye();
+    }
+    if (t.dataset.remove !== undefined) { R.removeCard(G, +t.dataset.remove); modal = null; return update(); }
+    const a = t.dataset.act;
+    if (a === 'start') startGame(!store.get('tutDone', false));
+    else if (a === 'start-tut') startGame(true);
+    else if (a === 'continue') nextPhase(() => R.afterWin(G));
+    else if (a === 'leave') nextPhase(() => R.leaveShop(G));
+    else if (a === 'close-news') {
+      const seen = store.get('seen', []);
+      if (!seen.includes(modal.feature)) { seen.push(modal.feature); store.set('seen', seen); }
+      const wasBoss = modal.feature === 'boss';
+      modal = null;
+      if (!wasBoss && G.boss) modal = { kind: 'news', feature: 'boss' };
+      update();
+    } else if (a === 'remove') { modal = { kind: 'remove' }; update(); }
+    else if (a === 'back') { modal = null; update(); }
+    else if (a === 'board-send') boardSubmit();
+    else if (a === 'board-refresh') boardFetch();
+    else if (a === 'restart') { G = null; modal = null; tut.active = false; speech.text = ''; applyLook(); update(); }
+  });
+
+  el.end.addEventListener('click', () => closeBeat());
+  el.tutNext.addEventListener('click', () => tut.advance());
+  $('btn-deck').addEventListener('click', () => { if (G) { modal = { kind: 'deck' }; update(); } });
+  $('btn-guide').addEventListener('click', () => { modal = { kind: 'guide' }; update(); });
+  $('btn-board').addEventListener('click', () => { modal = { kind: 'board' }; update(); boardFetch(); });
+  $('btn-eye').addEventListener('click', () => { modal = modal && modal.kind === 'settings' ? null : { kind: 'settings' }; update(); });
+
+  async function toggleAudio() {
+    if (!synth) return;
+    const on = await synth.toggle();
+    el.btnAudio.textContent = on ? 'suono:on' : 'suono:off';
+    el.btnAudio.classList.toggle('primary', on);
+  }
+  el.btnAudio.addEventListener('click', toggleAudio);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // Mentre scrivi il nome i tasti del gioco non devono scattare
+    if (e.target && e.target.tagName === 'INPUT') {
+      if (e.key === 'Enter') boardSubmit();
+      return;
+    }
+    const k = e.key.toLowerCase();
+    if (k === 'm') return toggleAudio();
+    if (k === 'escape' && modal && ['deck', 'guide', 'remove', 'settings', 'board'].includes(modal.kind)) { modal = null; return update(); }
+    if (modal) return;
+    if (k === ' ') { e.preventDefault(); closeBeat(); }
+    else if (/^[1-9]$/.test(k)) play(+k - 1);
+  });
+  window.addEventListener('resize', () => renderTut());
+
+  /* ---- Occhio: impaginazione e ciclo ---- */
+  const metrics = { charW: 0.6, lineH: 1.06, cellAspect: 0.566 };
+  // Area libera dove centrare l'occhio: tra colonna laterale, barra in alto e fila di carte.
+  // L'occhio riempie tutto lo schermo e passa sotto i pannelli semitrasparenti.
+  const freeRect = { cx: 0, cy: 0, w: 0, h: 0 };
+  const DETAIL = { normale: 13, alto: 9.5, massimo: 7 }; // grandezza dei caratteri cercata (px)
+  let lastLayoutKey = '';
+  function layoutEye(force) {
+    if (!engine) return;
+    const r = el.probe.getBoundingClientRect();
+    const len = el.probe.textContent.length || 40;
+    if (r.width > 0 && r.height > 0) {
+      metrics.charW = r.width / len / 20;
+      metrics.lineH = r.height / 20;
+      metrics.cellAspect = metrics.charW / metrics.lineH;
+    }
+    const side = document.querySelector('.s-side').getBoundingClientRect();
+    const prog = $('progress').getBoundingClientRect();
+    const rowTop = document.querySelector('.s-bottom').getBoundingClientRect().top;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const padL = side.right;
+    const padT = prog.bottom;
+    const padB = Math.max(0, vh - rowTop);
+    const key = [vw, vh, padL, padT, padB, eyeSet.zoom, eyeSet.detail].map((v) => Math.round(+v || 0)).join('|') + eyeSet.detail;
+    if (key === lastLayoutKey && !force) return;
+    lastLayoutKey = key;
+    el.eyeWrap.style.padding = `${padT}px 0 ${padB}px ${padL}px`;
+    const W = Math.max(200, vw - padL);
+    const H = Math.max(120, vh - padT - padB);
+    Object.assign(freeRect, { cx: padL + W / 2, cy: padT + H / 2, w: W, h: H });
+    const z = clamp(eyeSet.zoom, 1, 2.2);
+    const aspect = clamp(W / H, 0.72, 3.4);
+    // Dettaglio: piu' colonne = caratteri piu' piccoli = occhio piu' definito
+    const target = DETAIL[eyeSet.detail] || DETAIL.alto;
+    const cols = clamp(Math.round((z * W) / (metrics.charW * target)), 70, 240);
+    const rows = clamp(Math.round((cols * metrics.cellAspect) / aspect), 18, 150);
+    const fs = Math.max(3, Math.min(W / (cols * metrics.charW), H / (rows * metrics.lineH)) * z);
+    el.eyeOut.style.fontSize = fs.toFixed(2) + 'px';
+    engine.resize(cols, rows, metrics.cellAspect);
+    renderTut();
+  }
+
+  window.addEventListener('pointermove', (e) => {
+    mouse.nx = clamp((e.clientX - freeRect.cx) / (window.innerWidth * 0.45), -1, 1);
+    mouse.ny = clamp((e.clientY - freeRect.cy) / (window.innerHeight * 0.5), -1, 1);
+  }, { passive: true });
+
+  const GAZE_DIR = { c: [-0.95, 0], a: [0, -0.95], v: [0.95, 0] };
+  function steerGaze(exprName) {
+    let nx = mouse.nx;
+    let ny = mouse.ny;
+    if (G && G.mode === 'play' && G.gaze) [nx, ny] = GAZE_DIR[G.gaze];
+    if (exprName === 'ride') ny += 0.12 * Math.sin(simTime * 22);
+    if (exprName === 'crollo') { nx = 0; ny = 0.6; }
+    pointer.nx = nx;
+    pointer.ny = ny;
+    pointer.active = true;
+    pointer.lastMove = simTime;
+  }
+
+  let last = performance.now();
+  let lastExpr = '';
+  function frame(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+    last = now;
+    simTime += dt;
+    if (speech.text && speech.shown < speech.text.length) speech.shown += dt * 38;
+    renderSpeech();
+    if (eye) {
+      const ex = currentExpr();
+      const e = EXPR[ex];
+      eye.expr = ex;
+      el.eyeOut.classList.toggle('glow', ex === 'allegro' || ex === 'ride');
+      eyeConfig.eyeMood = e.mood;
+      eyeConfig.pupilSize = e.pupil;
+      steerGaze(ex);
+      eye.update(dt, simTime, pointer, eyeConfig);
+      if (ex === 'piange' && Math.random() < dt * 0.5) eye.triggerTear();
+      engine.clearOverrides();
+      eye.render(engine, simTime, pointer, eyeConfig);
+      const colored = eyeSet.theme === 'iride';
+      const out = engine.render({ charset: eyeSet.charset, contrast: 1.05, edges: eyeSet.edges, dither: eyeSet.dither, ditherStrength: 9, invert: false, colored });
+      if (colored) el.eyeOut.innerHTML = out.html; else el.eyeOut.textContent = out.plain;
+      if (synth && synth.enabled) synth.updateFromEye(eye.getAudioState(eyeConfig));
+      if (ex !== lastExpr) { lastExpr = ex; renderProgress(); }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener('resize', layoutEye);
+  if (window.ResizeObserver) new ResizeObserver(() => layoutEye()).observe(el.eyeWrap);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutEye);
+  applyLook();
+  layoutEye();
+  update();
+  requestAnimationFrame(frame);
+
+  window.Sguardo = { R, TARGETS, targetFor, simulate, store, react, say, speech, get G() { return G; } };
+})();

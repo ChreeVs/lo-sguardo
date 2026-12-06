@@ -405,3 +405,13 @@ body.flash::after {
 .gift b { color: #ffd27a; }
 .gift span { color: var(--ink); font-size: 12px; }
 .gift:hover { background: rgba(255, 210, 122, 0.1); }
+
+/* ---------- Fila preparata: si puo' riprendere, poi colpisce tutta insieme ---------- */
+.slot.staged { cursor: pointer; }
+.slot.staged:hover pre { background: rgba(255, 92, 108, 0.14); text-decoration: line-through; }
+.slot.staged.fire pre { animation: fire 0.35s ease-out; }
+@keyframes fire { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-10px) scale(1.12); filter: brightness(1.8); } 100% { transform: none; } }
+.s-bar .ghost { color: #ffd27a; opacity: 0.65; text-shadow: none; }
+.s-bar b.ghost { animation: blinkt 0.9s steps(2) infinite; }
+.float-fixed { position: fixed; z-index: 40; font-size: 20px; color: #ffd27a; }
+.s-row-info i { color: var(--dim); }

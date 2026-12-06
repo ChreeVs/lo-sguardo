@@ -17,6 +17,25 @@
   }
 
   /* ========================================================================
+     LINGUA — testi in sguardo-lang.js; t(chiave, valori, riserva)
+     ======================================================================== */
+  const I18N = window.SGUARDO_I18N || { it: { ui: {} }, en: { ui: {} } };
+  let LANG = (() => {
+    try {
+      const v = JSON.parse(localStorage.getItem('sguardo_lang'));
+      if (v === 'it' || v === 'en') return v;
+    } catch (e) { /* niente */ }
+    return /^it/i.test(navigator.language || '') ? 'it' : 'en';
+  })();
+  function t(key, vars, fallback) {
+    const d = (I18N[LANG] && I18N[LANG].ui) || {};
+    let str = d[key];
+    if (str == null) str = I18N.it && I18N.it.ui && I18N.it.ui[key] != null ? I18N.it.ui[key] : (fallback != null ? fallback : key);
+    if (vars) str = str.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
+    return str;
+  }
+
+  /* ========================================================================
      DATI
      ======================================================================== */
   const COLORS = ['c', 'a', 'v'];
@@ -90,8 +109,8 @@
   };
 
   const SPECIALS = {
-    lacrima: { name: 'LACRIMA', value: 3, note: 'Prende il colore della carta prima', price: 4 },
-    battito: { name: 'BATTITO', value: 0, note: 'Rimescola la mano. Non va in fila', price: 3 }
+    lacrima: { name: 'LACRIMA', foot: '~LACRIMA~', value: 3, note: 'Prende il colore della carta prima', price: 4 },
+    battito: { name: 'BATTITO', foot: '~BATTITO~', value: 0, note: 'Rimescola la mano. Non va in fila', price: 3 }
   };
 
   // Effetti stampati su carte colorate: continuano le catene come le carte normali.
@@ -251,24 +270,24 @@
 
     // Spiega da dove vengono i punti di una carta se giocata adesso
     explain(G, card) {
-      if (card.kind === 'battito') return { parts: ['scarta la mano e ne pesca una nuova', 'non occupa la fila'], pts: 0 };
+      if (card.kind === 'battito') return { parts: [t('ex.blink1'), t('ex.blink2')], pts: 0 };
       const row = G.row.concat([card]);
       const i = row.length - 1;
       const info = R.chains(row)[i];
       const parts = [];
       const base = R.valueOf(G, card, info.colors);
-      parts.push(`valore ${base}${base !== card.value ? ` (${card.value}${base > card.value ? ' + lente' : ''})` : ''}`);
+      parts.push(t('ex.value', { v: base }) + (base !== card.value ? t('ex.base', { b: card.value }) : ''));
       let mult = info.chain + (card.fx === 'slancio' ? 1 : 0);
       if (G.boss === 'bionico') mult = Math.min(mult, 3);
-      parts.push(`x${mult} catena${card.fx === 'slancio' ? ' (slancio +1)' : ''}${info.chain === 1 && card.fx !== 'slancio' ? ' (nuova)' : ''}`);
+      parts.push(t('ex.chain', { m: mult }) + (card.fx === 'slancio' ? t('ex.surge') : '') + (info.chain === 1 && card.fx !== 'slancio' ? t('ex.new') : ''));
       const gz = R.gazeFor(G, row);
       const inGaze = !!gz && info.colors.includes(gz);
-      if (inGaze) parts.push(`x${R.lens(G, 'spessa') ? 3 : 2} sguardo${row.some((c) => c.fx === 'lampo') ? ' (lampo)' : ''}`);
-      if (G.boss === 'rettile' && !inGaze) parts.push('/2 fuori dallo sguardo');
-      if (i > 0 && row[i - 1].fx === 'pupilla') parts.push('x2 pupilla');
-      if (i === 0 && R.lens(G, 'monocolo')) parts.push('x2 monocolo');
-      if (info.chain === 5 && R.lens(G, 'prisma')) parts.push('+40 prisma');
-      if (card.fx === 'eco' && i > 0) parts.push(`+${R.pointsAt(G, row, i - 1).pts} eco`);
+      if (inGaze) parts.push(t('ex.gaze', { m: R.lens(G, 'spessa') ? 3 : 2 }) + (row.some((c) => c.fx === 'lampo') ? t('ex.flash') : ''));
+      if (G.boss === 'rettile' && !inGaze) parts.push(t('ex.reptile'));
+      if (i > 0 && row[i - 1].fx === 'pupilla') parts.push(t('ex.pupil'));
+      if (i === 0 && R.lens(G, 'monocolo')) parts.push(t('ex.mono'));
+      if (info.chain === 5 && R.lens(G, 'prisma')) parts.push(t('ex.prism'));
+      if (card.fx === 'eco' && i > 0) parts.push(t('ex.echo', { n: R.pointsAt(G, row, i - 1).pts }));
       return { parts, pts: R.pointsAt(G, row, i).pts };
     },
 
@@ -1065,8 +1084,7 @@
       mid = DIGITS[card.value % 10].map((d) => `   ${d}   `);
     }
     let foot;
-    if (card.kind === 'lacrima') foot = '~LACRIMA~';
-    else if (card.kind === 'battito') foot = '~BATTITO~';
+    if (card.kind !== 'normal') foot = SPECIALS[card.kind].foot;
     else if (card.fx) foot = EFFECTS[card.fx].label;
     else foot = `${s}       ${s}`;
     return [top, `|${s}       ${s2}|`, ...mid.map((m) => `|${m}|`), `|${foot}|`, top].join('\n');
@@ -1146,12 +1164,12 @@
     if (!box) return;
     const show = G && (G.lenses.length || R.has(G, 'lenses'));
     if (!show) { box.innerHTML = ''; return; }
-    let html = '<div class="lens-title">lenti</div>';
+    let html = `<div class="lens-title">${t('lenses.title')}</div>`;
     for (let i = 0; i < 3; i++) {
       const l = G.lenses[i];
       html += l
         ? `<div class="lens-slot on" tabindex="0" data-tip="${esc(LENSES[l].name)}: ${esc(LENSES[l].desc)}"><b>(o)</b> ${esc(LENSES[l].name)}</div>`
-        : '<div class="lens-slot" data-tip="Posto libero: compra una lente dall&#39;Ottico."><i>( )</i> <i>vuoto</i></div>';
+        : `<div class="lens-slot" data-tip="${esc(t('lenses.emptyTip'))}"><i>( )</i> <i>${t('lenses.empty')}</i></div>`;
     }
     box.innerHTML = html;
   }
@@ -1163,27 +1181,31 @@
     let beats = '';
     for (let i = 0; i < maxB; i++) beats += i < G.battiti ? '<b class="k-c">(o)</b>' : '<i>(-)</i>';
     const rec = store.get('record', 0);
-    const parts = [`seduta <b>${G.seduta}</b>`, `record <b>${Math.max(rec, G.seduta)}</b>`, `<span id="battiti">battiti<br>${beats}</span>`];
-    if (R.has(G, 'shop') || G.lacrime > 0) parts.push(`lacrime <b class="k-c">~${G.lacrime}</b>`);
+    const parts = [
+      `${t('stat.session')} <b>${G.seduta}</b>`,
+      `${t('stat.record')} <b>${Math.max(rec, G.seduta)}</b>`,
+      `<span id="battiti">${t('stat.beats')}<br>${beats}</span>`
+    ];
+    if (R.has(G, 'shop') || G.lacrime > 0) parts.push(`${t('stat.tears')} <b class="k-c">~${G.lacrime}</b>`);
     el.stats.innerHTML = parts.map((x) => `<div>${x}</div>`).join('');
   }
 
   function renderProgress() {
     if (!G || G.mode === 'shop') {
-      el.mood.textContent = G ? '-- L\'OCCHIO TI ASPETTA --' : '';
+      el.mood.textContent = G ? t('mood.waiting') : '';
       el.bar.innerHTML = '';
       el.rules.innerHTML = '';
       return;
     }
     const e = EXPR[currentExpr()];
-    const who = G.boss ? BOSSES[G.boss].name.toUpperCase() + ' ::' : 'L\'OCCHIO';
+    const who = G.boss ? BOSSES[G.boss].name.toUpperCase() + ' ::' : t('mood.eye');
     el.mood.textContent = `-- ${who} ${e.label} --`;
     const staged = G.mode === 'play' && G.row.length ? R.rowPoints(G).total : 0;
     el.bar.innerHTML = `${barHtml(R.progress(G), 38, staged / G.target)} <b>${G.score}</b>${staged ? `<b class="ghost"> +${staged}</b>` : ''}/${G.target}`;
-    const chips = ['[catena: stesso colore = x+1]'];
-    if (R.has(G, 'gaze')) chips.push(`[sguardo x${R.lens(G, 'spessa') ? 3 : 2}]`);
-    if (R.has(G, 'noia')) chips.push(`[noia: battito < ${Math.ceil(G.target * 0.12)}]`);
-    if (R.has(G, 'rabbia')) chips.push(`<span class="${R.rowMax(G) === 4 ? 'k-r' : ''}">[rabbia: fila a 4 oltre meta']</span>`);
+    const chips = [t('chip.chain')];
+    if (R.has(G, 'gaze')) chips.push(t('chip.gaze', { n: R.lens(G, 'spessa') ? 3 : 2 }));
+    if (R.has(G, 'noia')) chips.push(t('chip.noia', { n: Math.ceil(G.target * 0.12) }));
+    if (R.has(G, 'rabbia')) chips.push(`<span class="${R.rowMax(G) === 4 ? 'k-r' : ''}">${t('chip.rage')}</span>`);
     if (G.boss) chips.push(`<span class="k-o">[${esc(BOSSES[G.boss].desc)}]</span>`);
     el.rules.innerHTML = chips.join(' ');
   }
@@ -1208,7 +1230,7 @@
       const card = G.row[i];
       if (card) {
         const r = R.pointsAt(G, G.row, i);
-        html += `<div class="slot k-${cardColor(card)} staged" data-row="${i}" title="clicca per rimetterla in mano"><pre>${esc(slotArt(card, r.mult))}</pre><span class="pts">+${r.pts}</span></div>`;
+        html += `<div class="slot k-${cardColor(card)} staged" data-row="${i}" title="${esc(t('row.take'))}"><pre>${esc(slotArt(card, r.mult))}</pre><span class="pts">+${r.pts}</span></div>`;
       } else {
         html += `<div class="slot ${i >= max ? 'k-r' : 'empty'}"><pre>${esc(slotArt(null, 0, i + 1, i >= max))}</pre><span class="pts"></span></div>`;
       }
@@ -1216,17 +1238,14 @@
     el.row.innerHTML = html;
     const ch = R.chains(G.row);
     const tot = R.rowPoints(G).total;
-    el.rowInfo.innerHTML = G.row.length
-      ? `colpo pronto: <b class="k-a">+${tot}</b> :: catena x${ch[ch.length - 1].chain} :: <i>clicca una carta della fila per riprenderla</i>`
-      : 'scegli le carte :: stesso colore di seguito = moltiplicatore piu\' alto :: il colpo parte quando chiudi lo sguardo';
+    el.rowInfo.innerHTML = G.row.length ? t('row.ready', { tot, ch: ch[ch.length - 1].chain }) : t('row.empty');
   }
 
-  const CARD_HINT = 'passa sopra una carta per vedere da dove vengono i punti';
   function cardInfo(i) {
     const box = $('card-info');
     if (!box) return;
     const c = G && G.mode === 'play' ? G.hand[i] : null;
-    if (!c) { box.innerHTML = G && G.mode === 'play' ? `<i>${CARD_HINT}</i>` : ''; return; }
+    if (!c) { box.innerHTML = G && G.mode === 'play' ? `<i>${t('card.hint')}</i>` : ''; return; }
     const ex = R.explain(G, c);
     const name = c.kind !== 'normal' ? SPECIALS[c.kind].name : `${COL[c.color].name}${c.color2 ? '/' + COL[c.color2].name : ''} ${c.value}`;
     const fx = c.fx ? ` <span class="k-a">:: ${EFFECTS[c.fx].name}: ${esc(EFFECTS[c.fx].desc)}</span>` : c.kind !== 'normal' ? ` <span class="k-a">:: ${esc(SPECIALS[c.kind].note)}</span>` : '';
@@ -1242,7 +1261,7 @@
       const pv = R.preview(G, c);
       const ok = R.canPlay(G, i) && !busy && (!tutCards || tutCards.includes(c.uid));
       const cls = [ok ? '' : 'dim', tutCards && tutCards.includes(c.uid) ? 'tut-target' : ''];
-      const preview = pv ? `+${pv.pts}${pv.mult > 1 ? ` x${pv.mult}` : ''}` : (c.kind === 'battito' ? 'nuova mano' : '');
+      const preview = pv ? `+${pv.pts}${pv.mult > 1 ? ` x${pv.mult}` : ''}` : (c.kind === 'battito' ? t('hand.newhand') : '');
       if (pv && pv.mult > 1) cls.push('chain');
       if (pv && G.gaze && pv.color === G.gaze) cls.push('gazed');
       const tag = c.kind !== 'normal' ? SHORT[c.kind] : c.fx ? SHORT[c.fx] : '';
@@ -1252,7 +1271,7 @@
       return cardHtml(c, { cls, style: fan, data: `data-hand="${i}"`, preview: `${i + 1}: ${preview}`, note: tag });
     }).join('');
     cardInfo(-1);
-    el.piles.textContent = `pesca  ${G.drawPile.length}\nscarti ${G.discard.length}\ncarte  ${G.deck.length}`;
+    el.piles.textContent = t('piles', { d: G.drawPile.length, s: G.discard.length, c: G.deck.length });
   }
 
   /* ---- Finestre ---- */
@@ -1296,7 +1315,7 @@
         board.list = sortBoard(store.get('board', [])).slice(0, 20);
       }
     } catch (e) {
-      board.error = 'classifica non raggiungibile, riprova piu\' tardi';
+      board.error = t('board.err');
       board.list = board.list || [];
     }
     board.loading = false;
@@ -1308,7 +1327,7 @@
     if (!G || G.mode !== 'lost' || G.boardSent || board.sending) return;
     const input = $('board-name');
     const nome = (input ? input.value : '').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, 16);
-    if (!nome) { board.error = 'scrivi un nome'; renderModal(); frameify(); return; }
+    if (!nome) { board.error = t('board.noname'); renderModal(); frameify(); return; }
     store.set('nome', nome);
     const entry = { nome, seduta: G.seduta, punti: G.stats.total };
     board.sending = true;
@@ -1330,7 +1349,7 @@
       }
       G.boardSent = true;
     } catch (e) {
-      board.error = 'invio non riuscito, riprova';
+      board.error = t('board.sendErr');
     }
     board.sending = false;
     await boardFetch();
@@ -1358,10 +1377,10 @@
   }
 
   function boardTable() {
-    if (board.loading && !board.list) return '<pre class="board">caricamento...</pre>';
+    if (board.loading && !board.list) return `<pre class="board">${t('board.loading')}</pre>`;
     const list = board.list || [];
-    if (!list.length) return '<pre class="board">ancora nessun punteggio. sii il primo.</pre>';
-    const head = ' #   NOME              SEDUTA      PUNTI';
+    if (!list.length) return `<pre class="board">${t('board.empty')}</pre>`;
+    const head = t('board.head');
     const lines = list.map((e, i) => {
       const n = String(i + 1).padStart(2) + '.';
       return `${n}  ${String(e.nome).slice(0, 16).padEnd(16)}  ${String(e.seduta).padStart(6)}  ${String(e.punti).padStart(9)}`;
@@ -1369,40 +1388,62 @@
     return `<pre class="board"><b>${head}</b>\n${'-'.repeat(head.length)}\n${esc(lines.join('\n'))}</pre>`;
   }
 
+  const LOGO = String.raw`
+ _      ___     ____   ____ _   _    _    ____  ____   ___
+| |    / _ \   / ___| / ___| | | |  / \  |  _ \|  _ \ / _ \
+| |   | | | |  \___ \| |  _| | | | / _ \ | |_) | | | | | | |
+| |___| |_| |   ___) | |_| | |_| |/ ___ \|  _ <| |_| | |_| |
+|_____|\___/   |____/ \____|\___//_/   \_\_| \_\____/ \___/`.replace(/^\n/, '');
+
   function renderModal() {
     let kind = modal ? modal.kind : null;
-    if (!kind && !G) kind = 'title';
+    if (!kind && !G && !cinema) kind = 'title';
     if (!kind && G && !holdModal) {
       if (G.mode === 'won') kind = 'won';
       else if (G.mode === 'shop') kind = 'shop';
       else if (G.mode === 'lost') kind = 'lost';
-      else if (G.mode === 'victory') kind = 'victory';
     }
+    document.body.classList.toggle('title-screen', kind === 'title' && !G);
     el.modal.classList.toggle('hidden', !kind);
     el.modal.classList.toggle('see', kind === 'settings');
+    el.modal.classList.toggle('start', kind === 'title');
     if (!kind) return;
     const b = el.box;
     const sample = [mk('c', 2), mk('c', 3), mk('c', 4)];
+    const help = !store.get('noHelp', false);
 
     if (kind === 'title') {
-      b.innerHTML = `<pre class="title-art k-c">${esc(TITLE_ART)}</pre>
-        <h2>L O &nbsp; S G U A R D O</h2>
-        <p>Un occhio ti giudica. Gioca le carte in fila, crea <b>catene di colore</b> e fallo crollare.<br>
-        Se giochi poco, ride. Se lo colpisci forte, si arrabbia. Alla fine piange.</p>
+      const rec = store.get('record', 0);
+      const open = GIFTS.filter((g) => g.need <= rec).length;
+      const nx = GIFTS.find((g) => g.need > rec);
+      b.innerHTML = `<pre class="logo">${esc(LOGO)}</pre>
+        <p class="tagline">${t('start.tag')}</p>
         <div class="row-c">${sample.map((c) => cardHtml(c, { cls: 'static' })).join('')}</div>
-        <p class="muted">2x1 + 3x2 + 4x3 = <b>20 punti</b> :: il moltiplicatore sale a ogni carta dello stesso colore</p>
-        ${(() => { const rec = store.get('record', 0); const open = GIFTS.filter((g) => g.need <= rec).length; const nx = GIFTS.find((g) => g.need > rec);
-          return rec ? `<p class="muted">record: seduta <b>${rec}</b> :: doni sbloccati ${open}/${GIFTS.length}${nx ? ` :: prossimo alla seduta ${nx.need}` : ''}</p>` : ''; })()}
-        <div class="btn-row">${btn('start', 'Inizia', true)}${store.get('tutDone', false) ? btn('start-tut', 'Rifai la guida') : ''}</div>`;
+        <p class="muted">${t('start.example')}</p>
+        ${rec ? `<p class="muted">${t('start.record', { rec, open, tot: GIFTS.length })}${nx ? t('start.nextGift', { n: nx.need }) : ''}</p>` : ''}
+        <div class="start-menu">
+          ${btn('start', t('start.play'), true)}
+          ${btn('start-tut', t('start.tutorial'))}
+          ${btn('board-open', t('start.board'))}
+          ${btn('cinema', t('start.cinema'))}
+        </div>
+        <div class="start-opts">
+          <span>${t('start.lang')}:</span>
+          <button class="ab ${LANG === 'it' ? 'primary' : ''}" type="button" data-act="lang-it">${LANG === 'it' ? '(o)' : '( )'} italiano</button>
+          <button class="ab ${LANG === 'en' ? 'primary' : ''}" type="button" data-act="lang-en">${LANG === 'en' ? '(o)' : '( )'} english</button>
+          <span class="sep">::</span>
+          <button class="ab ${help ? 'primary' : ''}" type="button" data-act="help-toggle">${help ? '[x]' : '[ ]'} ${t('start.help')}</button>
+        </div>
+        <p class="muted keys">${t('start.keys')}</p>`;
     } else if (kind === 'news') {
       const n = NEWS[modal.feature];
-      b.innerHTML = `<div class="tag-new">*** NOVITA' :: SEDUTA ${G.seduta} ***</div><h2>${n.title}</h2><p>${n.text}</p>
+      b.innerHTML = `<div class="tag-new">${t('news.tag', { n: G.seduta })}</div><h2>${n.title}</h2><p>${n.text}</p>
         ${G.boss && modal.feature === 'boss' ? `<p><b>${BOSSES[G.boss].name}:</b> ${BOSSES[G.boss].desc}</p>` : ''}
-        <div class="btn-row">${btn('close-news', 'Ho capito', true)}</div>`;
+        <div class="btn-row">${btn('close-news', t('news.ok'), true)}${btn('help-off', t('news.hide'))}</div>`;
     } else if (kind === 'won') {
-      b.innerHTML = `<h2>L'occhio crolla</h2>
-        <p>Seduta ${G.seduta} superata con ${G.battiti - 1} battiti di avanzo.<br>Guadagni <b class="k-c">~${G.reward} lacrime</b>.</p>
-        <div class="btn-row">${btn('continue', G.seduta + 1 >= FEATURES.shop ? 'Vai dall\'Ottico' : 'Prossima seduta', true)}</div>`;
+      b.innerHTML = `<h2>${t('won.title')}</h2>
+        <p>${t('won.text', { n: G.seduta, b: G.battiti - 1, r: G.reward })}</p>
+        <div class="btn-row">${btn('continue', G.seduta + 1 >= FEATURES.shop ? t('won.shop') : t('common.next'), true)}</div>`;
     } else if (kind === 'shop') {
       const items = G.shop.map((it, i) => {
         const can = !it.sold && G.lacrime >= it.price && !(it.type === 'lens' && G.lenses.length >= 3);
@@ -1410,89 +1451,89 @@
           ? cardHtml(it.card, { cls: 'static', note: true })
           : `<div class="lens"><pre class="k-c">${esc(LENS_ART)}</pre><b>${LENSES[it.lens].name}</b><div class="note">${LENSES[it.lens].desc}</div></div>`;
         return `<div class="shop-item ${it.sold ? 'sold' : ''}">${body}
-          <button class="ab" type="button" data-buy="${i}" ${can ? '' : 'disabled'}>${it.sold ? 'preso' : `~${it.price}`}</button></div>`;
+          <button class="ab" type="button" data-buy="${i}" ${can ? '' : 'disabled'}>${it.sold ? t('shop.sold') : `~${it.price}`}</button></div>`;
       }).join('');
       const canRemove = !G.removedThisShop && G.lacrime >= 2 && G.deck.length > 8;
-      b.innerHTML = `<h2>L'Ottico</h2>
-        <p>Hai <b class="k-c">~${G.lacrime} lacrime</b> :: prossima soglia <b>${targetFor(G.seduta + 1)}</b> punti</p>
+      b.innerHTML = `<h2>${t('shop.title')}</h2>
+        <p>${t('shop.text', { l: G.lacrime, t: targetFor(G.seduta + 1) })}</p>
         <div class="row-c">${items}</div>
-        <div class="btn-row">${btn('remove', 'Dimenticane una (~2)', false, !canRemove)}${btn('leave', 'Prossima seduta', true)}</div>`;
+        <div class="btn-row">${btn('remove', t('shop.remove'), false, !canRemove)}${btn('leave', t('common.next'), true)}</div>`;
     } else if (kind === 'remove') {
-      b.innerHTML = `<h2>Dimentica una carta</h2><p class="muted">Togliere le carte basse rende le catene piu' forti.</p>
+      b.innerHTML = `<h2>${t('remove.title')}</h2><p class="muted">${t('remove.text')}</p>
         <div class="row-c">${G.deck.slice().sort((x, y) => x.value - y.value).map((c) => cardHtml(c, { cls: 'static pick', note: true, data: `data-remove="${c.uid}"` })).join('')}</div>
-        <div class="btn-row">${btn('back', 'Indietro')}</div>`;
+        <div class="btn-row">${btn('back', t('common.back'))}</div>`;
     } else if (kind === 'deck') {
-      b.innerHTML = `<h2>Il tuo mazzo</h2><p class="muted">${G.deck.length} carte</p>
+      b.innerHTML = `<h2>${t('deck.title')}</h2><p class="muted">${t('deck.count', { n: G.deck.length })}</p>
         <div class="row-c">${G.deck.slice().sort((x, y) => (x.color || 'z').localeCompare(y.color || 'z') || x.value - y.value).map((c) => cardHtml(c, { cls: 'static', note: true })).join('')}</div>
-        <div class="btn-row">${btn('back', 'Chiudi')}</div>`;
+        <div class="btn-row">${btn('back', t('common.close'))}</div>`;
     } else if (kind === 'lost') {
       const typed = $('board-name') ? $('board-name').value : store.get('nome', '');
       const form = G.boardSent
-        ? `<p class="k-c">punteggio inviato${boardOnline ? '' : ' (classifica locale)'}</p>`
-        : `<div class="board-form">nome: <input id="board-name" maxlength="16" autocomplete="off" spellcheck="false" value="${esc(typed)}" />
-           ${btn('board-send', board.sending ? 'invio...' : 'invia alla classifica', true, board.sending)}</div>`;
+        ? `<p class="k-c">${t('lost.sent')}${boardOnline ? '' : t('lost.local')}</p>`
+        : `<div class="board-form">${t('lost.name')} <input id="board-name" maxlength="16" autocomplete="off" spellcheck="false" value="${esc(typed)}" />
+           ${btn('board-send', board.sending ? t('lost.sending') : t('lost.send'), true, board.sending)}</div>`;
       const rec = store.get('record', 0);
       const nextGift = GIFTS.find((g) => g.need > rec);
-      b.innerHTML = `${G.newRecord ? '<div class="tag-new">*** NUOVO RECORD ***</div>' : ''}<h2>L'occhio ti ha retto lo sguardo</h2>
-        <p>Sei arrivato alla seduta <b>${G.seduta}</b>, a <b>${G.target - G.score}</b> punti dalla soglia. Record: <b>${rec}</b>.<br>
-        ${(G.newGifts || []).map((g) => `<span class="k-a">dono sbloccato: <b>${g.name}</b> :: ${g.desc}</span><br>`).join('')}
-        ${nextGift ? `<span class="muted">prossimo dono alla seduta ${nextGift.need}: ${nextGift.name}</span><br>` : ''}
-        <span class="muted">punti totali ${G.stats.total} :: carte giocate ${G.stats.cards} :: miglior carta +${G.stats.best}</span></p>
+      b.innerHTML = `${G.newRecord ? `<div class="tag-new">${t('lost.record')}</div>` : ''}<h2>${t('lost.title')}</h2>
+        <p>${t('lost.text', { s: G.seduta, m: G.target - G.score, r: rec })}<br>
+        ${(G.newGifts || []).map((g) => `<span class="k-a">${t('lost.gift', { name: g.name, desc: g.desc })}</span><br>`).join('')}
+        ${nextGift ? `<span class="muted">${t('lost.nextGift', { n: nextGift.need, name: nextGift.name })}</span><br>` : ''}
+        <span class="muted">${t('lost.stats', { t: G.stats.total, c: G.stats.cards, b: G.stats.best })}</span></p>
         ${form}
         ${board.error ? `<p class="k-r">${esc(board.error)}</p>` : ''}
         ${G.boardSent ? boardTable() : ''}
-        <div class="btn-row">${btn('again', 'Un\'altra [r]', true)}${btn('restart', 'Menu')}</div>`;
+        <div class="btn-row">${btn('again', t('lost.again'), true)}${btn('restart', t('lost.menu'))}</div>`;
     } else if (kind === 'gift') {
       const rec = store.get('record', 0);
       const open = GIFTS.filter((g) => g.need <= rec);
       const next = GIFTS.find((g) => g.need > rec);
-      b.innerHTML = `<h2>Scegli un dono</h2><p class="muted">uno per partita :: sbloccati battendo il record</p>
+      b.innerHTML = `<h2>${t('gift.title')}</h2><p class="muted">${t('gift.sub')}</p>
         <div class="row-c">${open.map((g) => `<button class="gift af" type="button" data-gift="${g.id}"><b>${g.name}</b><br><span>${g.desc}</span></button>`).join('')}</div>
-        ${next ? `<p class="muted">prossimo dono alla seduta ${next.need}: ${next.name}</p>` : ''}
-        <div class="btn-row">${btn('gift-none', 'Nessun dono')}</div>`;
+        ${next ? `<p class="muted">${t('gift.next', { n: next.need, name: next.name })}</p>` : ''}
+        <div class="btn-row">${btn('gift-none', t('gift.none'))}</div>`;
     } else if (kind === 'board') {
-      b.innerHTML = `<h2>Classifica</h2>
-        <p class="muted">${boardOnline ? 'online :: tutti i giocatori' : 'locale :: solo questo browser (la classifica online non e\' ancora configurata)'}</p>
+      b.innerHTML = `<h2>${t('board.title')}</h2>
+        <p class="muted">${boardOnline ? t('board.online') : t('board.localNote')}</p>
         ${board.error ? `<p class="k-r">${esc(board.error)}</p>` : ''}
         ${boardTable()}
-        <div class="btn-row">${btn('board-refresh', 'aggiorna')}${btn('back', 'Chiudi', true)}</div>`;
+        <div class="btn-row">${btn('board-refresh', t('board.refresh'))}${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'settings') {
       const opt = (key, list) => list.map(([v, label]) =>
-        `<button class="ab ${eyeSet[key] === v ? 'primary' : ''}" type="button" data-set="${key}" data-val="${v}">${eyeSet[key] === v ? '(o)' : '( )'} ${label}</button>`).join(' ');
+        `<button class="ab ${eyeSet[key] === v ? 'primary' : ''}" type="button" data-set="${key}" data-val="${v}">${eyeSet[key] === v ? '(o)' : '( )'} ${t(`opt.${key}.${v}`, null, label)}</button>`).join(' ');
       const tog = (key, label) => `<button class="ab ${eyeSet[key] ? 'primary' : ''}" type="button" data-set="${key}">${eyeSet[key] ? '[x]' : '[ ]'} ${label}</button>`;
-      b.innerHTML = `<h2>Occhio</h2><div class="set-grid">
-        <span>dimensione</span><div><button class="ab" type="button" data-set="zoom" data-val="-0.1">-</button> <b>${eyeSet.zoom.toFixed(1)}x</b> <button class="ab" type="button" data-set="zoom" data-val="0.1">+</button></div>
-        <span>dettaglio</span><div>${opt('detail', EYE_OPTS.detail)}</div>
-        <span>caratteri</span><div>${opt('charset', EYE_OPTS.charset)}</div>
-        <span>colori</span><div>${opt('theme', EYE_OPTS.theme)}</div>
-        <span>iride</span><div>${opt('iris', EYE_OPTS.iris)}${eyeSet.theme !== 'iride' ? ' <i>(solo a colori)</i>' : ''}</div>
-        <span>tratto</span><div>${tog('edges', 'contorni')} ${tog('dither', 'mezzatinta')}</div>
-        <span>riflesso</span><div>${opt('glint', EYE_OPTS.glint)}</div>
-        <span>forma</span><div>${opt('morph', EYE_OPTS.morph)}${G && G.boss ? ' <i>(ora comanda il boss)</i>' : ''}</div>
-        ${cinema ? `<span>espressione</span><div>${opt('pose', EYE_OPTS.pose)}</div>
-        <span>sguardo</span><div>${opt('gaze', EYE_OPTS.gaze)}</div>` : '<span>cinema</span><div><i>espressione e sguardo si scelgono in modalita\' cinema</i> ' + btn('cinema', 'apri cinema') + '</div>'}
+      b.innerHTML = `<h2>${t('set.title')}</h2><div class="set-grid">
+        <span>${t('set.size')}</span><div><button class="ab" type="button" data-set="zoom" data-val="-0.1">-</button> <b>${eyeSet.zoom.toFixed(1)}x</b> <button class="ab" type="button" data-set="zoom" data-val="0.1">+</button></div>
+        <span>${t('set.detail')}</span><div>${opt('detail', EYE_OPTS.detail)}</div>
+        <span>${t('set.chars')}</span><div>${opt('charset', EYE_OPTS.charset)}</div>
+        <span>${t('set.colors')}</span><div>${opt('theme', EYE_OPTS.theme)}</div>
+        <span>${t('set.iris')}</span><div>${opt('iris', EYE_OPTS.iris)}${eyeSet.theme !== 'iride' ? ` <i>${t('set.irisNote')}</i>` : ''}</div>
+        <span>${t('set.stroke')}</span><div>${tog('edges', t('set.edges'))} ${tog('dither', t('set.dither'))}</div>
+        <span>${t('set.glint')}</span><div>${opt('glint', EYE_OPTS.glint)}</div>
+        <span>${t('set.morph')}</span><div>${opt('morph', EYE_OPTS.morph)}${G && G.boss ? ` <i>${t('set.bossNote')}</i>` : ''}</div>
+        ${cinema ? `<span>${t('set.pose')}</span><div>${opt('pose', EYE_OPTS.pose)}</div>
+        <span>${t('set.gaze')}</span><div>${opt('gaze', EYE_OPTS.gaze)}</div>` : `<span>${t('set.cinema')}</span><div><i>${t('set.cinemaNote')}</i> ${btn('cinema', t('set.openCinema'))}</div>`}
       </div>
-      <div class="btn-row"><button class="ab" type="button" data-set="reset">ripristina</button>${cinema ? btn('snap', 'scatta JPG') : ''}${btn('back', 'Chiudi', true)}</div>`;
+      <div class="btn-row"><button class="ab" type="button" data-set="reset">${t('set.reset')}</button>${cinema ? btn('snap', t('set.snap')) : ''}${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'guide') {
-      const s = G ? G.seduta : 1;
-      const line = (f, html) => (s >= FEATURES[f] ? `<p>${html}</p>` : `<p class="locked">seduta ${FEATURES[f]}: si sblocca piu' avanti.</p>`);
-      b.innerHTML = `<h2>Guida</h2><div class="guide">
-        <h3>&gt; La regola base</h3>
-        <p>Ogni carta ha un <b>colore</b> e un <b>numero</b>. Giocale in fila (massimo 5 per battito). Ogni carta vale <b>numero x catena</b>: la catena e' quante carte dello stesso colore hai messo di seguito.</p>
+      const sd = G ? G.seduta : 1;
+      const line = (f, html) => (sd >= FEATURES[f] ? `<p>${html}</p>` : `<p class="locked">${t('guide.locked', { n: FEATURES[f] })}</p>`);
+      b.innerHTML = `<h2>${t('guide.title')}</h2><div class="guide">
+        <h3>&gt; ${t('guide.h.base')}</h3>
+        <p>${t('guide.base1')}</p>
         <pre class="example"><span class="k-c">o2 o3 o4</span> -> 2x1 + 3x2 + 4x3 = 20
 <span class="k-c">o2</span> <span class="k-a">^3</span> <span class="k-c">o4</span> -> 2 + 3 + 4       = 9</pre>
-        <p>Le carte scelte vanno nella fila ma <b>non colpiscono subito</b>: puoi cliccarle nella fila per riprenderle. Quando premi <b>Chiudi lo sguardo</b> parte il colpo con tutti i punti della fila. Hai <b>4 battiti</b> per seduta; le carte che non giochi restano in mano.</p>
-        <h3>&gt; Lo sguardo</h3>${line('gaze', 'L\'occhio fissa un colore: quelle carte valgono il doppio.')}
-        <h3>&gt; L'Ottico</h3>${line('shop', 'Spendi le lacrime per comprare carte o dimenticarne una.')}
-        <h3>&gt; La noia</h3>${line('noia', 'Un battito con meno del 12% della soglia fa ridere l\'occhio: recupera l\'8% della barra.')}
-        <h3>&gt; Le lenti</h3>${line('lenses', 'Bonus permanenti, massimo 3.')}
-        <h3>&gt; La rabbia</h3>${line('rabbia', 'Oltre meta\' barra la fila si accorcia a 4 carte.')}
-        <h3>&gt; Carte con effetto</h3>${line('shop', Object.values(EFFECTS).map((e) => `<b>${e.name}</b>: ${e.desc}`).join('<br>'))}
-        <h3>&gt; Carte speciali</h3>${line('special', 'Lacrima: continua qualsiasi catena. Battito: nuova mano, non occupa la fila.')}
-        <h3>&gt; Gli occhi speciali</h3>${line('boss', 'Seduta 8, 12, 16...: un occhio con una regola speciale.')}
-        <h3>&gt; Senza fine</h3><p>Le sedute non finiscono: la soglia cresce ogni volta. Conta fin dove arrivi (record).</p>
-        <p class="muted">tasti :: 1-5 gioca una carta :: spazio chiude lo sguardo :: m suono</p>
-      </div><div class="btn-row">${btn('back', 'Chiudi', true)}</div>`;
+        <p>${t('guide.base2')}</p>
+        <h3>&gt; ${t('guide.h.gaze')}</h3>${line('gaze', t('guide.gaze'))}
+        <h3>&gt; ${t('guide.h.shop')}</h3>${line('shop', t('guide.shop'))}
+        <h3>&gt; ${t('guide.h.noia')}</h3>${line('noia', t('guide.noia'))}
+        <h3>&gt; ${t('guide.h.lenses')}</h3>${line('lenses', t('guide.lenses'))}
+        <h3>&gt; ${t('guide.h.rage')}</h3>${line('rabbia', t('guide.rage'))}
+        <h3>&gt; ${t('guide.h.fx')}</h3>${line('shop', Object.values(EFFECTS).map((e) => `<b>${e.name}</b>: ${e.desc}`).join('<br>'))}
+        <h3>&gt; ${t('guide.h.special')}</h3>${line('special', t('guide.special'))}
+        <h3>&gt; ${t('guide.h.boss')}</h3>${line('boss', t('guide.boss'))}
+        <h3>&gt; ${t('guide.h.endless')}</h3><p>${t('guide.endless')}</p>
+        <p class="muted">${t('guide.keys')}</p>
+      </div><div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     }
   }
 
@@ -1536,7 +1577,7 @@
     if (!tut.active || modal || !G || G.mode !== 'play') { el.tut.classList.add('hidden'); return; }
     const s = tut.cur();
     const target = document.querySelector(s.target);
-    el.tutText.innerHTML = s.text;
+    el.tutText.innerHTML = t('tut.' + tut.step, null, s.text);
     el.tutNext.classList.toggle('hidden', !s.button);
     el.tut.classList.remove('hidden');
     frameify(el.tut.parentNode);
@@ -1554,6 +1595,50 @@
     el.tutArrow.textContent = below ? '^' : 'v';
     el.tutArrow.className = below ? 'up' : 'down';
     el.tutArrow.style.left = `${clamp(r.left + r.width / 2 - x, 14, tw - 14)}px`;
+  }
+
+  let paintSfx = null;
+  /* ---- Cambio lingua: tabelle del gioco e testi fissi della pagina ---- */
+  const IT_DATA = (() => {
+    const keep = (tbl, fields) => {
+      const o = {};
+      for (const k of Object.keys(tbl)) {
+        o[k] = {};
+        for (const f of fields) if (tbl[k][f] !== undefined) o[k][f] = tbl[k][f];
+      }
+      return o;
+    };
+    return {
+      COL: keep(COL, ['name']), NEWS: keep(NEWS, ['title', 'text']), BOSSES: keep(BOSSES, ['name', 'desc']),
+      LENSES: keep(LENSES, ['name', 'desc']), SPECIALS: keep(SPECIALS, ['name', 'note', 'foot']),
+      EFFECTS: keep(EFFECTS, ['label', 'name', 'desc']), EXPR: keep(EXPR, ['label']),
+      GIFTS: Object.fromEntries(GIFTS.map((g) => [g.id, { name: g.name, desc: g.desc }])),
+      SHORT: Object.assign({}, SHORT), LINES: Object.assign({}, LINES)
+    };
+  })();
+  function applyLangData() {
+    const en = LANG === 'en' && I18N.en && I18N.en.data ? I18N.en.data : {};
+    const tables = { COL, NEWS, BOSSES, LENSES, SPECIALS, EFFECTS, EXPR };
+    for (const [name, tbl] of Object.entries(tables)) {
+      const from = en[name] || IT_DATA[name];
+      for (const k of Object.keys(from)) if (tbl[k]) Object.assign(tbl[k], from[k]);
+    }
+    const gifts = en.GIFTS || IT_DATA.GIFTS;
+    GIFTS.forEach((g) => { if (gifts[g.id]) Object.assign(g, gifts[g.id]); });
+    Object.assign(SHORT, en.SHORT || IT_DATA.SHORT);
+    const lines = en.LINES || IT_DATA.LINES;
+    for (const k of Object.keys(lines)) LINES[k] = lines[k];
+    document.documentElement.lang = LANG;
+    document.querySelectorAll('[data-i18n]').forEach((n) => { n.innerHTML = t(n.dataset.i18n); });
+  }
+  function setLang(l) {
+    LANG = l;
+    store.set('lang', l);
+    applyLangData();
+    if (typeof paintSfx === 'function') paintSfx();
+    if (el.btnAudio) el.btnAudio.textContent = synth && synth.enabled ? t('side.droneOn') : t('side.droneOff');
+    lastExpr = '';
+    update();
   }
 
   /* ---- Effetti delle regole sull'interfaccia ---- */
@@ -1685,7 +1770,7 @@
   // Le novità dell'Ottico si spiegano quando entri nel negozio, le altre a inizio seduta
   const SHOP_FEATURES = ['shop', 'lenses', 'special'];
   function maybeNews() {
-    if (!G) return;
+    if (!G || store.get('noHelp', false)) return;
     const seen = store.get('seen', []);
     const inShop = G.mode === 'shop';
     const at = inShop ? G.seduta + 1 : G.seduta;
@@ -1825,7 +1910,7 @@
     }
     if (t.dataset.remove !== undefined) { R.removeCard(G, +t.dataset.remove); modal = null; return update(); }
     const a = t.dataset.act;
-    if (a === 'start') startGame(!store.get('tutDone', false));
+    if (a === 'start') startGame(!store.get('tutDone', false) && !store.get('noHelp', false));
     else if (a === 'start-tut') startGame(true);
     else if (a === 'continue') nextPhase(() => R.afterWin(G));
     else if (a === 'leave') nextPhase(() => R.leaveShop(G));
@@ -1839,6 +1924,17 @@
     } else if (a === 'remove') { modal = { kind: 'remove' }; update(); }
     else if (a === 'back') { modal = null; update(); }
     else if (a === 'again') startGame(false);
+    else if (a === 'lang-it') setLang('it');
+    else if (a === 'lang-en') setLang('en');
+    else if (a === 'help-toggle') { store.set('noHelp', !store.get('noHelp', false)); update(); }
+    else if (a === 'help-off') {
+      store.set('noHelp', true);
+      const seen = store.get('seen', []);
+      if (modal && modal.feature && !seen.includes(modal.feature)) { seen.push(modal.feature); store.set('seen', seen); }
+      modal = null;
+      update();
+    } else if (a === 'board-open') { modal = { kind: 'board' }; update(); boardFetch(); }
+    else if (a === 'tut-hide') { tut.active = false; store.set('tutDone', true); store.set('noHelp', true); update(); }
     else if (a === 'gift-none') { modal = null; update(); }
     else if (a === 'cinema') toggleCinema();
     else if (a === 'cine-exit') toggleCinema(false);
@@ -1869,12 +1965,12 @@
   async function toggleAudio() {
     if (!synth) return;
     const on = await synth.toggle();
-    el.btnAudio.textContent = on ? 'drone:on' : 'drone:off';
+    el.btnAudio.textContent = on ? t('side.droneOn') : t('side.droneOff');
     el.btnAudio.classList.toggle('primary', on);
   }
   el.btnAudio.addEventListener('click', toggleAudio);
   const btnSfx = $('btn-sfx');
-  const paintSfx = () => { btnSfx.textContent = sfx.on ? 'effetti:on' : 'effetti:off'; btnSfx.classList.toggle('primary', sfx.on); };
+  paintSfx = () => { btnSfx.textContent = sfx.on ? t('side.sfxOn') : t('side.sfxOff'); btnSfx.classList.toggle('primary', sfx.on); };
   btnSfx.addEventListener('click', () => { sfx.toggle(); paintSfx(); });
   paintSfx();
 
@@ -1963,6 +2059,7 @@
     }
     if (!modal && e.key.toLowerCase() === 'c' && !(e.target && e.target.tagName === 'INPUT')) return toggleCinema(true);
     if (G && G.mode === 'lost' && !holdModal && e.key.toLowerCase() === 'r' && !(e.target && e.target.tagName === 'INPUT')) return startGame(false);
+    if (!G && !modal && !cinema && e.key === 'Enter') return startGame(!store.get('tutDone', false) && !store.get('noHelp', false));
     // Mentre scrivi il nome i tasti del gioco non devono scattare
     if (e.target && e.target.tagName === 'INPUT') {
       if (e.key === 'Enter') boardSubmit();
@@ -1998,10 +2095,11 @@
     const rowTop = document.querySelector('.s-bottom').getBoundingClientRect().top;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const padL = cinema ? 0 : side.right;
-    const padT = cinema ? 0 : prog.bottom;
-    const padB = cinema ? 0 : Math.max(0, vh - rowTop);
-    const key = [vw, vh, padL, padT, padB, eyeSet.zoom * 10].map((v) => Math.round(+v || 0)).join('|') + eyeSet.detail + cinema;
+    const full = cinema || document.body.classList.contains('title-screen');
+    const padL = full ? 0 : side.right;
+    const padT = full ? 0 : prog.bottom;
+    const padB = full ? 0 : Math.max(0, vh - rowTop);
+    const key = [vw, vh, padL, padT, padB, eyeSet.zoom * 10].map((v) => Math.round(+v || 0)).join('|') + eyeSet.detail + cinema + document.body.classList.contains('title-screen');
     if (key === lastLayoutKey && !force) return;
     lastLayoutKey = key;
     el.eyeWrap.style.padding = `${padT}px 0 ${padB}px ${padL}px`;
@@ -2075,6 +2173,7 @@
   window.addEventListener('resize', layoutEye);
   if (window.ResizeObserver) new ResizeObserver(() => layoutEye()).observe(el.eyeWrap);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutEye);
+  applyLangData();
   applyLook();
   layoutEye();
   update();

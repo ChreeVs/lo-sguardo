@@ -13,6 +13,11 @@ window.SGUARDO_I18N = {
       'side.sfx': 'effetti', 'side.music': 'musica',
       'btn.end': 'chiudi lo<br>sguardo<br><small>[spazio]</small>',
       'cine.snap': 'scatta JPG [j]', 'cine.custom': 'personalizza [o]', 'cine.exit': 'esci [esc]',
+      'dis.button': 'scarta ({n}) [d]', 'dis.confirm': 'scarta {n} carte', 'dis.cancel': 'annulla',
+      'shop.reroll': 'Nuova offerta (~{n})', 'shop.upgrade': 'Migliora una carta (~3)',
+      'up.title': 'Migliora una carta', 'up.text': 'Il numero della carta sale di 1. Una volta per Ottico.',
+      'guide.h.intent': 'Le intenzioni', 'guide.intent': 'A ogni battito l\'occhio annuncia cosa fara\' (sotto la barra): minacce come fila corta, un colore odiato o una carta rubata, oppure occasioni come colpo x1,5 o catena lunga x2.',
+      'guide.h.discard': 'Gli scarti', 'guide.discard': 'Hai 2 scarti per seduta: premi scarta (o D), segna fino a 3 carte e conferma per pescarne di nuove.',
       'tut.next': 'avanti', 'tut.hide': 'non mostrarla piu\'',
 
       'stat.session': 'seduta', 'stat.record': 'record', 'stat.beats': 'battiti', 'stat.tears': 'lacrime',
@@ -106,6 +111,11 @@ window.SGUARDO_I18N = {
       'side.sfx': 'sfx', 'side.music': 'music',
       'btn.end': 'close the<br>gaze<br><small>[space]</small>',
       'cine.snap': 'take JPG [j]', 'cine.custom': 'customize [o]', 'cine.exit': 'exit [esc]',
+      'dis.button': 'discard ({n}) [d]', 'dis.confirm': 'discard {n} cards', 'dis.cancel': 'cancel',
+      'shop.reroll': 'New offer (~{n})', 'shop.upgrade': 'Upgrade a card (~3)',
+      'up.title': 'Upgrade a card', 'up.text': 'The card\'s number goes up by 1. Once per Optician.',
+      'guide.h.intent': 'Intentions', 'guide.intent': 'Every blink the eye announces what it will do (under the bar): threats like a short row, a hated colour or a stolen card, or chances like a x1.5 strike or a long chain x2.',
+      'guide.h.discard': 'Discards', 'guide.discard': 'You get 2 discards per session: press discard (or D), mark up to 3 cards and confirm to draw new ones.',
       'tut.next': 'next', 'tut.hide': 'don\'t show again',
 
       'stat.session': 'session', 'stat.record': 'record', 'stat.beats': 'blinks', 'stat.tears': 'tears',
@@ -202,6 +212,15 @@ window.SGUARDO_I18N = {
     },
 
     data: {
+      INTENTS: {
+        calma: { say: 'I breathe. For now, I let you be.', desc: 'No effect this blink.' },
+        socchiude: { say: 'I narrow my lids. I only see three things at a time.', desc: 'This blink the row holds at most 3 cards.' },
+        odio: { say: '{c} reminds me of something. I cannot stand it.', desc: 'This blink {c} cards are worth half.' },
+        furto: { say: 'I take a memory away from you. I keep it.', desc: 'It took a card from your hand: {card}.' },
+        cieco: { say: 'I look at nothing. I do not want to see.', desc: 'No gaze this blink (a Flash turns it back on).' },
+        lacrime: { say: 'I am about to cry. Hit me now, if you dare.', desc: 'This blink the strike is worth x1.5.' },
+        sfida: { say: 'Show me a real chain. At least four.', desc: 'If the row has a chain of 4 or more, the strike is worth x2.' }
+      },
       COL: { c: { name: 'Cyan' }, a: { name: 'Amber' }, v: { name: 'Violet' } },
       NEWS: {
         gaze: { title: 'The gaze', text: 'From now on the eye <b>stares at a colour</b> every blink: you can tell by where it looks. Cards of that colour are worth <b>double</b>.' },
@@ -210,6 +229,7 @@ window.SGUARDO_I18N = {
         lenses: { title: 'Lenses', text: 'The Optician now sells <b>lenses</b>: permanent bonuses that stay with you for the whole run. You can carry up to 3. Stronger effects arrive too: Pupil, Flash and Two-tone.' },
         rabbia: { title: 'Rage', text: 'Past half the bar the eye <b>gets angry and narrows its lids</b>: the row shrinks to <b>4 cards</b>.' },
         special: { title: 'Special cards', text: 'The Optician now offers the <b>Tear</b> (takes the colour of the card before it and continues the chain) and the <b>Blink</b> (reshuffles your hand without taking a row slot).' },
+        intent: { title: 'Intentions', text: 'From now on, every blink the eye <b>announces what it will do</b>: read it under the bar. Sometimes it is a <b>threat</b> (short row, a colour it hates, a stolen card), sometimes a <b>chance</b> (x1.5 strike, long chain x2). Play accordingly.' },
         boss: { title: 'Special eyes', text: 'From session 8, and then every 4 sessions, a different eye arrives with a rule of its own. The game never ends: thresholds keep rising. How far can you go?' }
       },
       BOSSES: {

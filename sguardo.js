@@ -58,7 +58,19 @@
   const isBossSeduta = (n) => n >= FEATURES.boss && (n - FEATURES.boss) % 4 === 0;
 
   // Seduta da cui ogni regola entra in gioco (una novità alla volta)
-  const FEATURES = { gaze: 2, shop: 3, noia: 4, lenses: 5, rabbia: 6, special: 7, boss: 8 };
+  const FEATURES = { gaze: 2, shop: 3, intent: 3, noia: 4, lenses: 5, rabbia: 6, special: 7, boss: 8 };
+
+  // Intenzioni dell'occhio: a ogni battito annuncia cosa fara' (minacce e occasioni)
+  const INTENTS = {
+    calma: { icon: '. . .', kind: 'neutral', w: 2, say: 'Respiro. Per ora ti lascio fare.', desc: 'Nessun effetto in questo battito.' },
+    socchiude: { icon: '-_-', kind: 'threat', w: 2, say: 'Socchiudo le palpebre. Vedo solo tre cose alla volta.', desc: 'In questo battito la fila ha al massimo 3 carte.' },
+    odio: { icon: '>:(', kind: 'threat', w: 2, say: 'Il colore {c} mi ricorda qualcosa. Non lo sopporto.', desc: 'In questo battito le carte {c} valgono la meta\'.' },
+    furto: { icon: '[x]', kind: 'threat', w: 1.5, say: 'Ti porto via un ricordo. Lo tengo io.', desc: 'Ti ha tolto una carta dalla mano: {card}.' },
+    cieco: { icon: '( )', kind: 'threat', w: 1.5, say: 'Non guardo niente. Non voglio vedere.', desc: 'In questo battito non c\'e\' sguardo (un Lampo lo riaccende).' },
+    lacrime: { icon: 'T_T', kind: 'chance', w: 1.5, say: 'Sto per piangere. Colpiscimi adesso, se hai coraggio.', desc: 'In questo battito il colpo vale x1,5.' },
+    sfida: { icon: '!!', kind: 'chance', w: 1.5, say: 'Fammi vedere una catena vera. Almeno quattro.', desc: 'Se la fila ha una catena di 4 o piu\', il colpo vale x2.' }
+  };
+  const DISCARDS = 2; // scarti per seduta
 
   const NEWS = {
     gaze: {
@@ -84,6 +96,10 @@
     special: {
       title: 'Carte speciali',
       text: 'All\'Ottico compaiono la <b>Lacrima</b> (prende il colore della carta prima e continua la catena) e il <b>Battito</b> (rimescola la mano senza occupare la fila).'
+    },
+    intent: {
+      title: 'Le intenzioni',
+      text: 'Da ora a ogni battito l\'occhio <b>annuncia cosa fara\'</b>: lo leggi sotto la barra. A volte e\' una <b>minaccia</b> (fila corta, un colore che odia, una carta rubata), a volte un\'<b>occasione</b> (colpo x1,5, catena lunga x2). Gioca di conseguenza.'
     },
     boss: {
       title: 'Gli occhi speciali',
@@ -151,7 +167,11 @@
     has(G, f) { return G.seduta >= FEATURES[f]; },
     lens(G, id) { return G.lenses.includes(id); },
     progress(G) { return G.target ? G.score / G.target : 0; },
-    rowMax(G) { return R.has(G, 'rabbia') && R.progress(G) >= 0.5 ? 4 : 5; },
+    rowMax(G) {
+      let m = R.has(G, 'rabbia') && R.progress(G) >= 0.5 ? 4 : 5;
+      if (G.intent && G.intent.id === 'socchiude') m = Math.min(m, 3);
+      return m;
+    },
 
     newRun() {
       const deck = [];
@@ -179,8 +199,48 @@
       G.row = [];
       G.discard = [];
       G.mode = 'play';
+      G.discards = DISCARDS;
       R.drawTo(G, HAND);
       R.rollGaze(G);
+      R.rollIntent(G);
+    },
+
+    // Sceglie l'intenzione dell'occhio per questo battito
+    rollIntent(G) {
+      G.intent = null;
+      if (!R.has(G, 'intent')) return;
+      const pool = Object.keys(INTENTS).filter((id) =>
+        (id !== 'cieco' || R.has(G, 'gaze')) && (id !== 'furto' || G.hand.length > 3));
+      // Le minacce si fanno piu' frequenti con le sedute; all'inizio prevalgono calma e occasioni
+      const threat = clamp(0.35 + G.seduta * 0.07, 0.35, 1.2);
+      const wOf = (id) => INTENTS[id].w * (INTENTS[id].kind === 'threat' ? threat : 1);
+      const total = pool.reduce((a, id) => a + wOf(id), 0);
+      let r = Math.random() * total;
+      let id = pool[pool.length - 1];
+      for (const k of pool) { if (r < wOf(k)) { id = k; break; } r -= wOf(k); }
+      G.intent = { id };
+      if (id === 'odio') G.intent.color = pick(COLORS);
+      if (id === 'furto') {
+        const i = Math.floor(Math.random() * G.hand.length);
+        const card = G.hand.splice(i, 1)[0];
+        G.discard.push(card);
+        G.intent.stolen = card;
+      }
+    },
+
+    // Scarto: fino a 3 carte dalla mano tornano negli scarti e se ne pescano altrettante
+    discardCards(G, uids) {
+      if (G.mode !== 'play' || G.discards <= 0 || !uids.length) return false;
+      const take = G.hand.filter((c) => uids.includes(c.uid)).slice(0, 3);
+      if (!take.length) return false;
+      G.hand = G.hand.filter((c) => !take.includes(c));
+      G.discard.push(...take);
+      for (let k = 0; k < take.length; k++) {
+        if (!G.drawPile.length) { G.drawPile = shuffle(G.discard.filter((c) => !take.includes(c))); G.discard = take.slice(); }
+        if (G.drawPile.length) G.hand.push(G.drawPile.pop());
+      }
+      G.discards--;
+      return true;
     },
 
     rollGaze(G) {
@@ -233,7 +293,7 @@
     // Colore guardato per questa fila: una carta Lampo lo sposta per tutto il battito
     gazeFor(G, row) {
       if (!R.has(G, 'gaze')) return G.gaze;
-      let g = G.gaze;
+      let g = G.intent && G.intent.id === 'cieco' ? null : G.gaze;
       for (const c of row) if (c.fx === 'lampo') g = c.color;
       return g;
     },
@@ -249,6 +309,7 @@
       let pts = R.valueOf(G, card, info.colors) * mult;
       if (inGaze) pts *= R.lens(G, 'spessa') ? 3 : 2;
       if (G.boss === 'rettile' && !inGaze) pts = Math.floor(pts / 2);
+      if (G.intent && G.intent.id === 'odio' && info.colors.length === 1 && info.colors[0] === G.intent.color) pts = Math.floor(pts / 2);
       if (i > 0 && row[i - 1].fx === 'pupilla') pts *= 2;
       if (i === 0 && R.lens(G, 'monocolo')) pts *= 2;
       if (info.chain === 5 && R.lens(G, 'prisma')) pts += 40;
@@ -259,7 +320,12 @@
     // Totale previsto della fila: i danni partono solo quando si chiude lo sguardo
     rowPoints(G, row = G.row) {
       const list = row.map((_, i) => R.pointsAt(G, row, i).pts);
-      return { list, total: list.reduce((a, b) => a + b, 0) };
+      let total = list.reduce((a, b) => a + b, 0);
+      let bonus = 1;
+      if (G.intent && G.intent.id === 'lacrime') bonus = 1.5;
+      if (G.intent && G.intent.id === 'sfida' && row.length && Math.max(...R.chains(row).map((c) => c.chain)) >= 4) bonus = 2;
+      total = Math.round(total * bonus);
+      return { list, total, bonus };
     },
 
     preview(G, card) {
@@ -376,6 +442,7 @@
       }
       R.drawTo(G, Math.min(9, HAND + extraDraw));
       R.rollGaze(G);
+      R.rollIntent(G);
       R.fx('newBeat');
       return true;
     },
@@ -393,7 +460,7 @@
       G.row = [];
       if (G.seduta + 1 >= FEATURES.shop) {
         G.mode = 'shop';
-        R.makeShop(G);
+        R.openShop(G);
       } else {
         R.startSeduta(G, G.seduta + 1);
       }
@@ -426,7 +493,33 @@
         for (const id of free) items.push({ type: 'lens', lens: id, price: 6 });
       }
       G.shop = items;
+    },
+
+    openShop(G) {
+      R.makeShop(G);
       G.removedThisShop = false;
+      G.upgradedThisShop = false;
+      G.rerollCost = 2;
+    },
+
+    // Nuova offerta dell'Ottico: costa sempre un po' di piu'
+    rerollShop(G) {
+      if (G.mode !== 'shop' || G.lacrime < G.rerollCost) return false;
+      G.lacrime -= G.rerollCost;
+      G.rerollCost++;
+      R.makeShop(G);
+      return true;
+    },
+
+    // Migliora una carta: +1 al numero (una volta per Ottico)
+    upgradeCard(G, cardUid) {
+      if (G.upgradedThisShop || G.lacrime < 3) return false;
+      const c = G.deck.find((k) => k.uid === cardUid);
+      if (!c || c.kind !== 'normal' || c.value >= 9) return false;
+      c.value++;
+      G.lacrime -= 3;
+      G.upgradedThisShop = true;
+      return true;
     },
 
     buy(G, idx) {
@@ -968,11 +1061,11 @@
       ['Ecco... e\' questo che c\'era dietro?', 'Mi rompo... e non e\' cosi\' terribile.', 'Fa male... ma per la prima volta e\' vero.']
     ],
     beat: [
-      ['Guardo il {c}. Lo scelgo io. Scelgo sempre io.', 'Sbatto le palpebre. Per abitudine, non per paura.', 'Mi piace la mia iride. Mi ricorda che sono qualcuno.', 'Il {c}. Mi da\' sicurezza, non chiedermi perche\'.'],
-      ['Guardo il {c}. Almeno quello lo controllo.', 'Un graffio. Ho imparato a non farli vedere.', 'Ancora qui. Perche\' resti? Cosa cerchi?'],
-      ['Guardo il {c}. Era il colore di qualcosa, una volta.', 'Ogni battito pesa di piu\'. Non era cosi\' prima.', 'Mi chiedo da quanto tempo non chiudo gli occhi.'],
-      ['Il {c}... fisso il {c} per non pensare.', 'Respira, occhio. Ti hanno insegnato a respirare?', 'Se mi chiudo, mi dimentichi?'],
-      ['Non riesco a smettere di guardare il {c}. Ne\' te.', 'Un altro battito. Forse l\'ultimo. Forse va bene.', 'Ho sempre avuto paura di essere visto. Eccomi.']
+      ['Guardo il colore {c}. Lo scelgo io. Scelgo sempre io.', 'Sbatto le palpebre. Per abitudine, non per paura.', 'Mi piace la mia iride. Mi ricorda che sono qualcuno.', 'Il colore {c}. Mi da\' sicurezza, non chiedermi perche\'.'],
+      ['Guardo il colore {c}. Almeno quello lo controllo.', 'Un graffio. Ho imparato a non farli vedere.', 'Ancora qui. Perche\' resti? Cosa cerchi?'],
+      ['Guardo il colore {c}. Era il colore di qualcosa, una volta.', 'Ogni battito pesa di piu\'. Non era cosi\' prima.', 'Mi chiedo da quanto tempo non chiudo gli occhi.'],
+      ['Il colore {c}... fisso il colore {c} per non pensare.', 'Respira, occhio. Ti hanno insegnato a respirare?', 'Se mi chiudo, mi dimentichi?'],
+      ['Non riesco a smettere di guardare il colore {c}. Ne\' te.', 'Un altro battito. Forse l\'ultimo. Forse va bene.', 'Ho sempre avuto paura di essere visto. Eccomi.']
     ],
     noia: [
       ['Che noia. Pensavo saresti stato diverso.', 'Zzz... anche la noia e\' un modo di difendersi.', 'Mi annoi. Ed e\' piu\' comodo cosi\'.'],
@@ -1028,6 +1121,14 @@
     speech.text = t;
     speech.shown = 0;
     speech.until = simTime + 1.6 + t.length * 0.055;
+    speech.cool = simTime + 0.25;
+  }
+
+  // Fa dire all'occhio una frase precisa (es. la sua intenzione)
+  function sayText(text) {
+    speech.text = text;
+    speech.shown = 0;
+    speech.until = simTime + 1.8 + text.length * 0.055;
     speech.cool = simTime + 0.25;
   }
 
@@ -1204,7 +1305,24 @@
     el.stats.innerHTML = parts.map((x) => `<div>${x}</div>`).join('');
   }
 
+  function intentText(G, field) {
+    const it = G && G.intent ? INTENTS[G.intent.id] : null;
+    if (!it) return '';
+    const card = G.intent.stolen;
+    const cardName = card ? (card.kind !== 'normal' ? SPECIALS[card.kind].name : `${COL[card.color].name} ${card.value}`) : '';
+    return it[field].replace(/\{c\}/g, G.intent.color ? COL[G.intent.color].name.toLowerCase() : '').replace(/\{card\}/g, cardName);
+  }
+  function renderIntent() {
+    const box = $('s-intent');
+    if (!box) return;
+    if (!G || G.mode !== 'play' || !G.intent) { box.innerHTML = ''; box.className = 's-intent'; return; }
+    const it = INTENTS[G.intent.id];
+    box.className = `s-intent ${it.kind}`;
+    box.innerHTML = `<b class="ico">${esc(it.icon)}</b> <span class="say">&quot;${esc(intentText(G, 'say'))}&quot;</span> <i>::</i> <span class="desc">${esc(intentText(G, 'desc'))}</span>`;
+  }
+
   function renderProgress() {
+    renderIntent();
     if (!G || G.mode === 'shop') {
       el.mood.textContent = G ? t('mood.waiting') : '';
       el.bar.innerHTML = '';
@@ -1268,7 +1386,8 @@
 
   function renderHand() {
     const playing = G && G.mode === 'play';
-    el.end.disabled = !playing || busy;
+    el.end.disabled = !playing || busy || discardMode;
+    renderDiscard();
     if (!playing) { el.hand.innerHTML = ''; el.piles.textContent = ''; return; }
     const tutCards = tut.active ? tut.allowed() : null;
     el.hand.innerHTML = G.hand.map((c, i) => {
@@ -1277,6 +1396,7 @@
       const cls = [ok ? '' : 'dim', tutCards && tutCards.includes(c.uid) ? 'tut-target' : ''];
       const preview = pv ? `+${pv.pts}${pv.mult > 1 ? ` x${pv.mult}` : ''}` : (c.kind === 'battito' ? t('hand.newhand') : '');
       if (pv && pv.mult > 1) cls.push('chain');
+      if (discardMode) { cls.length = 0; cls.push(marked.includes(c.uid) ? 'marked' : 'markable'); }
       if (pv && G.gaze && pv.color === G.gaze) cls.push('gazed');
       const tag = c.kind !== 'normal' ? SHORT[c.kind] : c.fx ? SHORT[c.fx] : '';
       // Ventaglio: le carte si inclinano verso il centro della mano. Con tante carte
@@ -1517,7 +1637,12 @@
       b.innerHTML = `<h2>${t('shop.title')}</h2>
         <p>${t('shop.text', { l: G.lacrime, t: targetFor(G.seduta + 1) })}</p>
         <div class="row-c">${items}</div>
-        <div class="btn-row">${btn('remove', t('shop.remove'), false, !canRemove)}${btn('leave', t('common.next'), true)}</div>`;
+        <div class="btn-row">${btn('reroll', t('shop.reroll', { n: G.rerollCost }), false, G.lacrime < G.rerollCost)}${btn('upgrade', t('shop.upgrade'), false, G.upgradedThisShop || G.lacrime < 3)}${btn('remove', t('shop.remove'), false, !canRemove)}${btn('leave', t('common.next'), true)}</div>`;
+    } else if (kind === 'upgrade') {
+      const ups = G.deck.filter((c) => c.kind === 'normal' && c.value < 9).sort((x, y) => y.value - x.value);
+      b.innerHTML = `<h2>${t('up.title')}</h2><p class="muted">${t('up.text')}</p>
+        <div class="row-c">${ups.map((c) => cardHtml(c, { cls: 'static pick', note: true, preview: `${c.value} -> ${c.value + 1}`, data: `data-upgrade="${c.uid}"` })).join('')}</div>
+        <div class="btn-row">${btn('back', t('common.back'))}</div>`;
     } else if (kind === 'remove') {
       b.innerHTML = `<h2>${t('remove.title')}</h2><p class="muted">${t('remove.text')}</p>
         <div class="row-c">${G.deck.slice().sort((x, y) => x.value - y.value).map((c) => cardHtml(c, { cls: 'static pick', note: true, data: `data-remove="${c.uid}"` })).join('')}</div>
@@ -1585,6 +1710,8 @@
         <p>${t('guide.base2')}</p>
         <h3>&gt; ${t('guide.h.gaze')}</h3>${line('gaze', t('guide.gaze'))}
         <h3>&gt; ${t('guide.h.shop')}</h3>${line('shop', t('guide.shop'))}
+        <h3>&gt; ${t('guide.h.intent')}</h3>${line('intent', t('guide.intent'))}
+        <h3>&gt; ${t('guide.h.discard')}</h3><p>${t('guide.discard')}</p>
         <h3>&gt; ${t('guide.h.noia')}</h3>${line('noia', t('guide.noia'))}
         <h3>&gt; ${t('guide.h.lenses')}</h3>${line('lenses', t('guide.lenses'))}
         <h3>&gt; ${t('guide.h.rage')}</h3>${line('rabbia', t('guide.rage'))}
@@ -1669,7 +1796,7 @@
       return o;
     };
     return {
-      COL: keep(COL, ['name']), NEWS: keep(NEWS, ['title', 'text']), BOSSES: keep(BOSSES, ['name', 'desc']),
+      COL: keep(COL, ['name']), NEWS: keep(NEWS, ['title', 'text']), INTENTS: keep(INTENTS, ['say', 'desc']), BOSSES: keep(BOSSES, ['name', 'desc']),
       LENSES: keep(LENSES, ['name', 'desc']), SPECIALS: keep(SPECIALS, ['name', 'note', 'foot']),
       EFFECTS: keep(EFFECTS, ['label', 'name', 'desc']), EXPR: keep(EXPR, ['label']),
       GIFTS: Object.fromEntries(GIFTS.map((g) => [g.id, { name: g.name, desc: g.desc }])),
@@ -1678,7 +1805,7 @@
   })();
   function applyLangData() {
     const en = LANG === 'en' && I18N.en && I18N.en.data ? I18N.en.data : {};
-    const tables = { COL, NEWS, BOSSES, LENSES, SPECIALS, EFFECTS, EXPR };
+    const tables = { COL, NEWS, BOSSES, LENSES, SPECIALS, EFFECTS, EXPR, INTENTS };
     for (const [name, tbl] of Object.entries(tables)) {
       const from = en[name] || IT_DATA[name];
       for (const k of Object.keys(from)) if (tbl[k]) Object.assign(tbl[k], from[k]);
@@ -1821,7 +1948,8 @@
       } else if (kind === 'newBeat') {
         sfx.newBeat();
         if (eye) eye.triggerBlink(false, false);
-        if (Math.random() < 0.7) say('beat');
+        if (G.intent && G.intent.id !== 'calma') sayText(intentText(G, 'say'));
+        else if (Math.random() < 0.7) say('beat');
       } else if (kind === 'battito') {
         if (eye) eye.triggerBlink(true, false);
       }
@@ -1873,10 +2001,17 @@
     lastTier = 0;
     if (G.boss) say('boss', G.boss, true);
     else say('start', null, true);
+    // l'intenzione del primo battito arriva dopo il saluto
+    if (G.intent && G.intent.id !== 'calma') {
+      const run = G;
+      setTimeout(() => { if (G === run && G.mode === 'play') sayText(intentText(G, 'say')); }, 2600);
+    }
   }
 
   function startGame(withTut) {
     endDefeat();
+    discardMode = false;
+    marked = [];
     G = R.newRun();
     track('inizio');
     modal = null;
@@ -1904,7 +2039,36 @@
     setTimeout(() => { holdModal = false; busy = false; update(); }, ms);
   }
 
+  // Scarto: si segnano fino a 3 carte in mano, poi si conferma
+  let discardMode = false;
+  let marked = [];
+  function renderDiscard() {
+    const box = $('discard-box');
+    if (!box) return;
+    const playing = G && G.mode === 'play';
+    if (!playing) { box.innerHTML = ''; return; }
+    const can = G.discards > 0 && !busy && !tut.active;
+    box.innerHTML = discardMode
+      ? `${btn('discard-ok', t('dis.confirm', { n: marked.length }), true, !marked.length)}${btn('discard-cancel', t('dis.cancel'))}`
+      : btn('discard', t('dis.button', { n: G.discards }), false, !can);
+  }
+  function toggleMark(i) {
+    const c = G.hand[i];
+    if (!c) return;
+    if (marked.includes(c.uid)) marked = marked.filter((u) => u !== c.uid);
+    else if (marked.length < 3) marked.push(c.uid);
+    sfx.hover(c.value);
+    update();
+  }
+  function confirmDiscard() {
+    if (R.discardCards(G, marked)) sfx.shuffle();
+    discardMode = false;
+    marked = [];
+    update();
+  }
+
   function play(i) {
+    if (discardMode && G && G.mode === 'play' && !busy && !modal) return toggleMark(i);
     if (!G || busy || modal || !R.canPlay(G, i)) return;
     const allowed = tut.active ? tut.allowed() : null;
     if (allowed && !allowed.includes(G.hand[i].uid)) return;
@@ -1971,7 +2135,7 @@
   }
 
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-hand],[data-act],[data-buy],[data-remove],[data-set],[data-gift],[data-row]');
+    const t = e.target.closest('[data-hand],[data-act],[data-buy],[data-remove],[data-set],[data-gift],[data-row],[data-upgrade]');
     if (!t || t.disabled) return;
     if (t.dataset.act || t.dataset.set || t.dataset.gift) sfx.ui();
     if (t.dataset.gift) { R.applyGift(G, t.dataset.gift); modal = null; return update(); }
@@ -1987,6 +2151,7 @@
       else eyeSet[k] = v;
       return saveEye();
     }
+    if (t.dataset.upgrade !== undefined) { if (R.upgradeCard(G, +t.dataset.upgrade)) sfx.coin(); modal = null; return update(); }
     if (t.dataset.remove !== undefined) { R.removeCard(G, +t.dataset.remove); modal = null; return update(); }
     const a = t.dataset.act;
     if (a === 'start') startGame(!store.get('tutDone', false) && !store.get('noHelp', false));
@@ -2003,6 +2168,11 @@
     } else if (a === 'remove') { modal = { kind: 'remove' }; update(); }
     else if (a === 'back') { modal = null; update(); }
     else if (a === 'again') startGame(false);
+    else if (a === 'discard') { discardMode = true; marked = []; update(); }
+    else if (a === 'discard-cancel') { discardMode = false; marked = []; update(); }
+    else if (a === 'discard-ok') confirmDiscard();
+    else if (a === 'reroll') { if (R.rerollShop(G)) sfx.shuffle(); update(); }
+    else if (a === 'upgrade') { modal = { kind: 'upgrade' }; update(); }
     else if (a === 'sfx-toggle') { sfx.toggle(); renderAudio(); }
     else if (a === 'sfx-vol') { sfx.setVolume(Math.round((sfx.volume + +t.dataset.val) * 6) / 6); renderAudio(); }
     else if (a === 'music-toggle') toggleAudio();
@@ -2204,7 +2374,11 @@
     if (k === 'm') return toggleAudio();
     if (k === 'escape' && modal && ['deck', 'guide', 'remove', 'settings', 'board'].includes(modal.kind)) { modal = null; return update(); }
     if (modal) return;
-    if (k === ' ') { e.preventDefault(); closeBeat(); }
+    if (k === ' ') { e.preventDefault(); if (!discardMode) closeBeat(); }
+    else if (k === 'd' && G && G.mode === 'play' && !tut.active) {
+      if (discardMode) { if (marked.length) confirmDiscard(); else { discardMode = false; update(); } }
+      else if (G.discards > 0) { discardMode = true; marked = []; update(); }
+    }
     else if (/^[1-9]$/.test(k)) play(+k - 1);
   });
   window.addEventListener('resize', () => renderTut());

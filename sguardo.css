@@ -586,3 +586,24 @@ body.counting .cine-bar, body.counting .s-modal { display: none !important; }
   80% { opacity: 1; }
   100% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
 }
+
+/* ---------- Intenzione dell'occhio ---------- */
+.s-intent { min-height: 1.4em; margin-top: 2px; text-align: center; max-width: 100ch; line-height: 1.4; }
+.s-intent:empty { display: none; }
+.s-intent .ico { font-weight: 700; }
+.s-intent .say { color: var(--paper); font-style: italic; }
+.s-intent.threat .ico, .s-intent.threat .desc { color: var(--k-r); }
+.s-intent.chance .ico, .s-intent.chance .desc { color: #7dffa8; }
+.s-intent.neutral .ico, .s-intent.neutral .desc { color: var(--dim); }
+.s-intent.threat, .s-intent.chance { animation: intentIn 0.6s ease; }
+@keyframes intentIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Scarto ---------- */
+.s-right { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-bottom: 1.5em; }
+.s-right .s-end { margin-bottom: 0; }
+.discard-box { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.s-hand .card.markable pre { opacity: 0.85; }
+.s-hand .card.marked pre { background: rgba(255, 92, 108, 0.22) !important; outline: 1px dashed var(--k-r); }
+.s-hand .card.marked .pv { color: var(--k-r); }
+/* Intenzione e regole leggibili sopra l'occhio */
+.s-intent:not(:empty), .s-rules:not(:empty) { background: rgba(5, 6, 10, 0.82); padding: 1px 1.5ch; }

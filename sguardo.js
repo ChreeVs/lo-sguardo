@@ -681,224 +681,12 @@
      ======================================================================== */
   const A = window.AsciiAtelier || {};
   const hasEye = !!(A.AsciiEngine && A.Scenes && A.Scenes.EyeScene);
-
-  // open: apertura · droop: palpebra sup. bassa · tilt: + triste / − arrabbiato · men: occhio lucido · raise: palpebra inf. che sorride
-  const EXPR = {
-    // red = capillari rossi nel bianco dell'occhio (0-1)
-    neutro:     { open: 1.0,  droop: 0.0,   tilt: 0.0,   men: 0, raise: 0.0,   red: 0,    mood: 'alert',       pupil: 0.40, label: 'TI OSSERVA' },
-    allegro:    { open: 0.88, droop: 0.04,  tilt: 0.03,  men: 0, raise: 0.21,  red: 0,    mood: 'alert',       pupil: 0.52, label: 'È ALLEGRO' },
-    ride:       { open: 0.52, droop: 0.08,  tilt: 0.04,  men: 0.4, raise: 0.3, red: 0.05, mood: 'alert',       pupil: 0.55, label: 'RIDE DI TE' },
-    nervoso:    { open: 1.26, droop: -0.08, tilt: -0.04, men: 0, raise: 0.0,   red: 0.15, mood: 'alarmed',     pupil: 0.30, label: 'È NERVOSO' },
-    arrabbiato: { open: 0.74, droop: 0.14,  tilt: -0.2,  men: 0, raise: 0.08,  red: 0.45, mood: 'alarmed',     pupil: 0.22, label: 'È ARRABBIATO' },
-    furia:      { open: 0.62, droop: 0.17,  tilt: -0.25, men: 0, raise: 0.1,   red: 0.8,  mood: 'alarmed',     pupil: 0.17, label: 'È FURIOSO' },
-    piange:     { open: 0.82, droop: 0.09,  tilt: 0.18,  men: 1, raise: 0.04,  red: 0.4,  mood: 'melancholic', pupil: 0.48, label: 'PIANGE' },
-    fissa:      { open: 1.08, droop: 0.04,  tilt: -0.06, men: 0.2, raise: 0.05, red: 0,  mood: 'alert',       pupil: 0.26, label: 'TI FISSA' },
-    sbadiglio:  { open: 0.38, droop: 0.16,  tilt: 0.04,  men: 0.3, raise: 0.0, red: 0,    mood: 'sleepy',      pupil: 0.44, label: 'SBADIGLIA' },
-    crollo:     { open: 0.14, droop: 0.22,  tilt: 0.12,  men: 1, raise: 0.0,   red: 0.5,  mood: 'sleepy',      pupil: 0.50, label: 'È CROLLATO' }
-  };
-
-  // Sopracciglio per espressione: lift = altezza, arch = arco, tilt = + interno alto (triste) / − interno basso (rabbia),
-  // tent = picco interno del pianto, thick = spessore, twitch = tremito
-  // Quanto resta del riflesso sulla cornea (1 = come nella galleria)
-  const GLINT = { spento: 0.25, tenue: 0.55, medio: 0.78, forte: 1 };
-
-  const BROW = {
-    neutro:     { lift: 0.0,   arch: 0.06,  tilt: 0.0,   tent: 0.0,  thick: 0.10, twitch: 0 },
-    allegro:    { lift: 0.05,  arch: 0.11,  tilt: -0.01, tent: 0.0,  thick: 0.07, twitch: 0 },
-    ride:       { lift: 0.03,  arch: 0.13,  tilt: -0.02, tent: 0.0,  thick: 0.07, twitch: 0.006 },
-    nervoso:    { lift: 0.11,  arch: 0.05,  tilt: 0.03,  tent: 0.02, thick: 0.08, twitch: 0.008 },
-    arrabbiato: { lift: -0.07, arch: 0.0,   tilt: -0.13, tent: 0.0,  thick: 0.10, twitch: 0.004 },
-    furia:      { lift: -0.11, arch: -0.02, tilt: -0.18, tent: 0.0,  thick: 0.11, twitch: 0.01 },
-    piange:     { lift: 0.03,  arch: -0.03, tilt: 0.1,   tent: 0.07, thick: 0.08, twitch: 0.004 },
-    fissa:      { lift: -0.03, arch: 0.03,  tilt: -0.05, tent: 0.0,  thick: 0.09, twitch: 0 },
-    sbadiglio:  { lift: 0.08,  arch: 0.08,  tilt: 0.02,  tent: 0.02, thick: 0.08, twitch: 0 },
-    crollo:     { lift: -0.12, arch: 0.02,  tilt: 0.06,  tent: 0.02, thick: 0.08, twitch: 0 }
-  };
-
-  let ExpressiveEye = null;
-  if (hasEye) {
-    ExpressiveEye = class extends A.Scenes.EyeScene {
-      constructor() {
-        super();
-        this.expr = 'neutro';
-        this.mix = { open: 1, droop: 0, tilt: 0, men: 0, raise: 0, red: 0 };
-        this.brow = Object.assign({}, BROW.neutro);
-      }
-      update(dt, t, pointer, config) {
-        if (this.noBlink) this.nextBlinkAt = t + 60;
-        super.update(dt, t, pointer, config);
-        const e = EXPR[this.expr] || EXPR.neutro;
-        const k = 1 - Math.exp(-6 * dt);
-        for (const key of Object.keys(this.mix)) this.mix[key] += (e[key] - this.mix[key]) * k;
-        this.lidOpenMult = this.mix.open;
-        this.lidDroopTop = this.mix.droop;
-        this.lidSadTilt = this.mix.tilt;
-        this.meniscusBoost = this.mix.men;
-        this.lidLowerRaise = this.mix.raise;
-        // Il sopracciglio si muove un po' più svelto delle palpebre: è il primo a reagire
-        const bt = BROW[this.expr] || BROW.neutro;
-        const kb = 1 - Math.exp(-9 * dt);
-        for (const key of Object.keys(this.brow)) this.brow[key] += (bt[key] - this.brow[key]) * kb;
-        this.browTime = t;
-      }
-      render(engine, t, pointer, config) {
-        super.render(engine, t, pointer, config);
-        this.softenGlint(engine);
-        this.drawVeins(engine);
-        this.drawCracks(engine);
-        this.drawBursts(engine, t);
-        this.drawBrow(engine);
-      }
-      // Riflesso sulla cornea: nel motore originale e' un blocco di caratteri pieni
-      // bianchissimi. Qui lo si attenua (impostazione "riflesso").
-      softenGlint(engine) {
-        const k = GLINT[eyeSet.glint] ?? GLINT.tenue;
-        if (k >= 1) return;
-        const lum = engine.lum;
-        const pal = engine.pal;
-        for (let i = 0; i < pal.length; i++) {
-          if (pal[i] === 14) {
-            lum[i] *= k;
-            pal[i] = k > 0.5 ? 13 : 11;
-          } else if (pal[i] === 13 && k < 0.5) {
-            lum[i] *= 0.6 + k * 0.4;
-          }
-        }
-      }
-      // Coordinate mondo -> cella, come nel render dell'occhio
-      cellMap(engine) {
-        const cols = engine.cols;
-        const rows = engine.rows;
-        const worldHalfW = (cols * engine.cellAspect) / rows;
-        const fit = Math.min(1.0, worldHalfW / 1.24);
-        return {
-          col: (u) => Math.round((u * fit / (2 * worldHalfW) + 0.5) * cols - 0.5),
-          row: (y) => Math.round((0.5 - (y * fit) / 2) * rows - 0.5)
-        };
-      }
-      addBurst(power) {
-        this.bursts = this.bursts || [];
-        this.bursts.push({ t0: this.browTime || 0, power: clamp(power, 0.05, 1) });
-      }
-      // Onda d'urto: anelli di caratteri che partono dall'iride e si allargano
-      drawBursts(engine, t) {
-        if (!this.bursts || !this.bursts.length) return;
-        const m = this.cellMap(engine);
-        this.bursts = this.bursts.filter((b) => t - b.t0 < 0.75);
-        for (const b of this.bursts) {
-          const age = (t - b.t0) / 0.75;
-          const rings = b.power > 0.5 ? 2 : 1;
-          for (let k = 0; k < rings; k++) {
-            const a = age - k * 0.18;
-            if (a < 0) continue;
-            const rad = 0.25 + a * (0.9 + b.power * 1.1);
-            const ch = a < 0.25 ? '#' : a < 0.5 ? '*' : a < 0.75 ? '+' : '.';
-            const pal = b.power > 0.6 ? 15 : b.power > 0.3 ? 12 : 11;
-            const n = Math.round(40 + rad * 70);
-            for (let j = 0; j < n; j++) {
-              const th = (j / n) * Math.PI * 2;
-              engine.stampChar(m.col(Math.cos(th) * rad * 1.25), m.row(Math.sin(th) * rad * 0.8), ch, pal);
-            }
-          }
-        }
-      }
-      // Crepe: piu' l'occhio e' danneggiato, piu' crepe scure attraversano il bianco
-      drawCracks(engine) {
-        const dmg = clamp(this.damage || 0, 0, 1);
-        const count = Math.floor(dmg * 8);
-        if (!count) return;
-        const m = this.cellMap(engine);
-        let seed = (this.crackSeed || 1) * 9301 + 49297;
-        const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-        for (let k = 0; k < count; k++) {
-          const th = rnd() * Math.PI * 2;
-          let x = Math.cos(th) * 0.92;
-          let y = Math.sin(th) * 0.42;
-          const len = 0.25 + rnd() * 0.3;
-          let dirx = -Math.cos(th);
-          let diry = -Math.sin(th) * 0.6;
-          for (let d = 0; d < len; d += 0.025) {
-            dirx += (rnd() - 0.5) * 0.5;
-            diry += (rnd() - 0.5) * 0.5;
-            const l = Math.hypot(dirx, diry) || 1;
-            dirx /= l;
-            diry /= l;
-            x += dirx * 0.025;
-            y += diry * 0.025;
-            const slope = diry / (Math.abs(dirx) + 1e-3);
-            const ch = Math.abs(slope) < 0.35 ? '_' : Math.abs(slope) > 2.5 ? '|' : slope > 0 ? '/' : '\\';
-            const c = m.col(x);
-            const r = m.row(y);
-            const idx = r * engine.cols + c;
-            // solo sul bianco dell'occhio (palette 5-7) o sulla rete dei capillari
-            if (r >= 0 && r < engine.rows && c >= 0 && c < engine.cols) {
-              const p = engine.pal[idx];
-              if ((p >= 5 && p <= 7) || p === 15) engine.stampChar(c, r, ch, 1);
-            }
-          }
-        }
-      }
-      // Capillari: venature rosse che partono dagli angoli del bianco dell'occhio.
-      // Ricolorano i caratteri della sclera (palette 5-7) con il rosso dei capillari (15).
-      drawVeins(engine) {
-        const red = this.mix.red;
-        if (red < 0.02) return;
-        const cols = engine.cols;
-        const rows = engine.rows;
-        const pal = engine.pal;
-        const cx = cols / 2;
-        for (let r = 0; r < rows; r++) {
-          const off = r * cols;
-          for (let c = 0; c < cols; c++) {
-            const p = pal[off + c];
-            if (p < 5 || p > 7) continue;
-            const side = Math.abs(c - cx) / cx; // 0 al centro, 1 agli angoli
-            const vein = Math.abs(Math.sin(c * 0.37 + Math.sin(r * 0.83 + c * 0.06) * 2.4 + (c > cx ? 1.7 : 0)));
-            if (vein < red * 0.32 * (0.25 + side * 1.4)) pal[off + c] = 15;
-          }
-        }
-      }
-      // Sopracciglio in caratteri sopra l'occhio: altezza, arco, inclinazione e "tenda"
-      // (il centro-interno che si alza nel pianto) cambiano con l'espressione.
-      drawBrow(engine) {
-        const br = this.brow;
-        const cols = engine.cols;
-        const rows = engine.rows;
-        const worldHalfW = (cols * engine.cellAspect) / rows;
-        const fitScale = Math.min(1.0, worldHalfW / 1.24);
-        const eyeHalfW = 0.96;
-        const blink = this.getBlinkAmount();
-        const twitch = br.twitch * Math.sin((this.browTime || 0) * 31);
-        const yAt = (x) => 0.56 + br.lift + br.arch * (1 - x * x) + br.tilt * (-x)
-          + br.tent * Math.exp(-Math.pow((x + 0.38) / 0.3, 2)) + this.gy * 0.1 - blink * 0.035 + twitch;
-        const toCol = (u) => Math.round((u * fitScale / (2 * worldHalfW) + 0.5) * cols - 0.5);
-        const toRow = (y) => Math.round((0.5 - (y * fitScale) / 2) * rows - 0.5);
-        const c0 = toCol(-0.93 * eyeHalfW);
-        const c1 = toCol(0.9 * eyeHalfW);
-        const rowsPerUnit = (rows * fitScale) / 2;
-        for (let c = c0; c <= c1; c++) {
-          const u = (((c + 0.5) / cols) - 0.5) * 2 * worldHalfW / fitScale;
-          const x = u / eyeHalfW;
-          const y = yAt(x);
-          const dy = (yAt(x + 0.04) - yAt(x - 0.04)) / 0.08; // pendenza nel mondo
-          const slope = dy * (rowsPerUnit / ((cols / (2 * worldHalfW / fitScale)) / eyeHalfW)); // righe per colonna
-          const r = toRow(y);
-          // Lato interno (sinistra) più folto, coda esterna sottile
-          const thick = br.thick * (1 - 0.55 * (x + 1) / 2);
-          const n = Math.max(1, Math.round(thick * rowsPerUnit));
-          let top;
-          if (slope > 0.45) top = '/';
-          else if (slope < -0.45) top = '\\';
-          else top = Math.abs(slope) < 0.15 && c % 5 !== 0 ? '~' : '-';
-          // Alone vuoto sopra e sotto: stacca il sopracciglio dalla trama della pelle
-          engine.stampChar(c, r - 1, ' ', 0);
-          engine.stampChar(c, r + n, ' ', 0);
-          engine.stampChar(c, r, top, 4);
-          for (let k = 1; k < n; k++) engine.stampChar(c, r + k, k === n - 1 ? '"' : '#', 3);
-        }
-      }
-    };
-  }
+  // Espressioni e sopracciglio dell'occhio stanno in eye-expressive.js (condiviso con gli sfondi)
+  const XP = A.Expressive || {};
+  const EXPR = XP.EXPR;
+  const BROW = XP.BROW;
+  const GLINT = XP.GLINT;
+  const ExpressiveEye = hasEye ? XP.ExpressiveEye : null;
 
   /* ========================================================================
      INTERFACCIA — tutto in caratteri ASCII
@@ -1814,6 +1602,11 @@
         <span>${t('set.gaze')}</span><div>${opt('gaze', EYE_OPTS.gaze)}</div>` : `<span>${t('set.cinema')}</span><div><i>${t('set.cinemaNote')}</i> ${btn('cinema', t('set.openCinema'))}</div>`}
       </div>
       <div class="btn-row"><button class="ab" type="button" data-set="reset">${t('set.reset')}</button>${cinema ? btn('snap', t('set.snap')) : ''}${btn('back', t('common.close'), true)}</div>`;
+    } else if (kind === 'wallpaper') {
+      b.innerHTML = `<h2>${t('wall.title')}</h2><div class="guide"><p>${t('wall.text')}</p>
+        <p>${t('wall.link')}</p>
+        <p><input class="wall-url" id="wall-url" readonly value="${esc(wallpaperUrl())}" /> ${btn('wall-copy', t('wall.copy'))}</p></div>
+        <div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'catalog') {
       const ex = (k) => `<div class="cat-ex">${esc(EXAMPLES[k])}</div>`;
       const fxCards = Object.keys(EFFECTS).map((k, n) => {
@@ -2405,6 +2198,13 @@
     else if (a === 'cine-exit') toggleCinema(false);
     else if (a === 'cine-set') { modal = modal && modal.kind === 'settings' ? null : { kind: 'settings' }; update(); }
     else if (a === 'snap') snapCountdown();
+    else if (a === 'gif') countdown(recordGif);
+    else if (a === 'wallpaper') exportWallpaper();
+    else if (a === 'wall-copy') {
+      const inp = $('wall-url');
+      if (inp) { inp.select(); (navigator.clipboard ? navigator.clipboard.writeText(inp.value) : Promise.resolve()).catch(() => document.execCommand('copy')); }
+      t.textContent = 'ok';
+    }
     else if (a === 'board-send') boardSubmit();
     else if (a === 'board-refresh') boardFetch();
     else if (a === 'restart') {
@@ -2475,28 +2275,30 @@
   }
 
   // Disegna i caratteri dell'occhio (con i loro colori) su una tela e la scarica come JPG
-  function snapshot() {
-    if (!engine || !engine.lastPlainText) return;
+  // Disegna i caratteri dell'occhio (con i loro colori) su una tela larga circa widthPx
+  function drawEyeCanvas(widthPx, signature, canvas) {
     const cols = engine.cols;
     const rows = engine.rows;
     const lines = engine.lastPlainText.split('\n');
-    const fsPx = clamp(2600 / (cols * metrics.charW), 10, 30);
+    const fsPx = clamp(widthPx / (cols * metrics.charW), 4, 30);
     const cw = fsPx * metrics.charW;
     const lh = fsPx * metrics.lineH;
-    const pad = Math.round(fsPx * 2);
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.ceil(cols * cw + pad * 2);
-    canvas.height = Math.ceil(rows * lh + pad * 3);
-    const ctx = canvas.getContext('2d');
+    const pad = signature ? Math.round(fsPx * 2) : Math.round(fsPx);
+    canvas = canvas || document.createElement('canvas');
+    const W = Math.ceil(cols * cw + pad * 2);
+    const H = Math.ceil(rows * lh + pad * (signature ? 3 : 2));
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    const ctx = canvas.getContext('2d', { willReadFrequently: !signature });
     const css = getComputedStyle(document.documentElement);
     const bg = css.getPropertyValue('--bg-primary').trim() || '#05060a';
     ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, W, H);
     ctx.font = `500 ${fsPx}px 'JetBrains Mono', 'Cascadia Mono', Consolas, monospace`;
     ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
     const colored = eyeSet.theme === 'iride';
     const palette = [];
-    for (let i = 0; i < 16; i++) palette.push(css.getPropertyValue('--p' + i).trim() || '#ddd');
+    for (let k = 0; k < 16; k++) palette.push(css.getPropertyValue('--p' + k).trim() || '#ddd');
     const mono = css.getPropertyValue('--ascii-color').trim() || '#dde5f0';
     for (let r = 0; r < rows; r++) {
       const line = lines[r] || '';
@@ -2507,20 +2309,31 @@
         ctx.fillText(ch, pad + c * cw, pad + r * lh);
       }
     }
-    ctx.font = `500 ${Math.round(fsPx * 0.9)}px 'JetBrains Mono', Consolas, monospace`;
-    ctx.fillStyle = '#5d6779';
-    ctx.textAlign = 'right';
-    ctx.fillText('LO SGUARDO :: chreevs.github.io/lo-sguardo', canvas.width - pad, canvas.height - pad * 0.9);
-    canvas.toBlob((blob) => {
-      if (!blob) return;
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `lo-sguardo-occhio-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.jpg`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    }, 'image/jpeg', 0.92);
+    if (signature) {
+      ctx.font = `500 ${Math.round(fsPx * 0.9)}px 'JetBrains Mono', Consolas, monospace`;
+      ctx.fillStyle = '#5d6779';
+      ctx.textAlign = 'right';
+      ctx.fillText('LO SGUARDO :: chreevs.github.io/lo-sguardo', W - pad, H - pad * 0.9);
+    }
+    return canvas;
+  }
+
+  function download(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+  }
+  const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+
+  // Disegna i caratteri dell'occhio (con i loro colori) su una tela e la scarica come JPG
+  function snapshot() {
+    if (!engine || !engine.lastPlainText) return;
+    const canvas = drawEyeCanvas(2600, true);
+    canvas.toBlob((blob) => { if (blob) download(blob, `lo-sguardo-occhio-${stamp()}.jpg`); }, 'image/jpeg', 0.92);
     sfx.snap();
     // Lampo da macchina fotografica
     document.body.classList.remove('flash');
@@ -2532,7 +2345,8 @@
   // Conto alla rovescia prima della foto: la barra e le finestre spariscono e c'e'
   // il tempo di spostare il mouse (l'occhio lo segue) prima dello scatto.
   let counting = false;
-  function snapCountdown() {
+  function snapCountdown() { countdown(snapshot); }
+  function countdown(done) {
     if (counting) return;
     counting = true;
     modal = null;
@@ -2553,12 +2367,137 @@
     setTimeout(() => show(1), 2000);
     setTimeout(() => {
       box.remove();
-      snapshot();
-      setTimeout(() => {
+      done(() => {
         document.body.classList.remove('counting');
         counting = false;
-      }, 500);
+      });
+      if (done.length === 0) setTimeout(() => { document.body.classList.remove('counting'); counting = false; }, 500);
     }, 3000);
+  }
+
+  // GIF: 4 secondi di occhio vivo, 12,5 fotogrammi al secondo
+  function statusBox(text) {
+    let box = $('rec-status');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'rec-status';
+      document.body.appendChild(box);
+    }
+    box.innerHTML = text;
+    return box;
+  }
+  function recordGif(finish) {
+    const X = window.SguardoExport;
+    if (!X || !engine.lastPlainText) { finish(); return; }
+    const css = getComputedStyle(document.documentElement);
+    const bgHex = (css.getPropertyValue('--bg-primary').trim() || '#05060a').replace('#', '');
+    const bg = [0, 2, 4].map((k) => parseInt(bgHex.slice(k, k + 2), 16) || 5);
+    const q = X.makeQuantizer(bg);
+    const frames = [];
+    const canvas = document.createElement('canvas');
+    const TOTAL = 50;
+    const STEP = 80;
+    let w = 0;
+    let h = 0;
+    sfx.snap();
+    const grab = () => {
+      drawEyeCanvas(720, false, canvas);
+      w = canvas.width;
+      h = canvas.height;
+      frames.push(q.frame(canvas.getContext('2d').getImageData(0, 0, w, h)));
+      statusBox(`<b class="k-r">( o ) ${t('gif.rec', { s: ((TOTAL - frames.length) * STEP / 1000).toFixed(1) })}</b>`);
+      if (frames.length < TOTAL) setTimeout(grab, STEP);
+      else encode();
+    };
+    const encode = async () => {
+      const box = statusBox(t('gif.encoding', { p: 0 }));
+      const blob = await X.encodeGIF(w, h, frames, q.pal, STEP / 10, (p) => { box.innerHTML = t('gif.encoding', { p: Math.round(p * 100) }); });
+      box.remove();
+      download(blob, `lo-sguardo-${stamp()}.gif`);
+      sfx.coin();
+      finish();
+    };
+    grab();
+  }
+
+  // Sfondo animato: pacchetto per Wallpaper Engine (index.html autonomo + project.json + anteprima)
+  function wallpaperSettings() {
+    const keys = ['zoom', 'detail', 'charset', 'theme', 'iris', 'edges', 'dither', 'morph', 'pose', 'gaze', 'glint'];
+    const o = {};
+    for (const k of keys) o[k] = eyeSet[k];
+    return o;
+  }
+  function wallpaperUrl() {
+    const base = location.href.replace(/[^/]*([?#].*)?$/, '') + 'wallpaper.html';
+    const st = wallpaperSettings();
+    return base + '#' + Object.keys(st).map((k) => `${k}=${encodeURIComponent(st[k])}`).join('&');
+  }
+  async function exportWallpaper() {
+    const X = window.SguardoExport;
+    if (!X) return;
+    statusBox(t('wall.building'));
+    try {
+      const get = async (f) => { const r = await fetch(f, { cache: 'no-store' }); if (!r.ok) throw new Error(f); return r.text(); };
+      const [css, ascii, scenesJs, expr, wall] = await Promise.all(['style.css', 'ascii-engine.js', 'scenes.js', 'eye-expressive.js', 'wallpaper.js'].map(get));
+      const st = wallpaperSettings();
+      const html = `<!DOCTYPE html>
+<html lang="${LANG}" data-theme="${st.theme}" data-iris="${st.iris}">
+<head>
+<meta charset="UTF-8" />
+<title>Lo Sguardo</title>
+<style>
+${css}
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-primary, #05060a); cursor: none; }
+.wall { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+#font-probe { position: fixed; left: -9999px; top: -9999px; font-size: 20px; visibility: hidden; }
+</style>
+</head>
+<body>
+<div class="wall"><pre id="eye-out" class="ascii-art"></pre></div>
+<pre id="font-probe" class="ascii-art" aria-hidden="true">MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM</pre>
+<script>window.WALLPAPER_SETTINGS = ${JSON.stringify(st)};</script>
+<script>${ascii}</script>
+<script>${scenesJs}</script>
+<script>${expr}</script>
+<script>${wall}</script>
+</body>
+</html>`;
+      const combo = (key, list, labelFor) => list.map(([v, label]) => ({ label: labelFor ? labelFor(v, label) : t(`opt.${key}.${v}`, null, label), value: v }));
+      const project = {
+        file: 'index.html',
+        preview: 'preview.jpg',
+        title: 'Lo Sguardo',
+        description: t('wall.desc'),
+        type: 'web',
+        general: {
+          properties: {
+            pose: { order: 0, text: t('set.pose'), type: 'combo', value: st.pose, options: combo('pose', EYE_OPTS.pose, (v, l) => (v === 'auto' ? t('wall.cycle') : t(`opt.pose.${v}`, null, l))) },
+            gaze: { order: 1, text: t('set.gaze'), type: 'combo', value: st.gaze, options: combo('gaze', EYE_OPTS.gaze) },
+            iris: { order: 2, text: t('set.iris'), type: 'combo', value: st.iris, options: combo('iris', EYE_OPTS.iris) },
+            theme: { order: 3, text: t('set.colors'), type: 'combo', value: st.theme, options: combo('theme', EYE_OPTS.theme) },
+            charset: { order: 4, text: t('set.chars'), type: 'combo', value: st.charset, options: combo('charset', EYE_OPTS.charset) },
+            morph: { order: 5, text: t('set.morph'), type: 'combo', value: st.morph, options: combo('morph', EYE_OPTS.morph) },
+            zoom: { order: 6, text: t('set.size'), type: 'slider', value: st.zoom, min: 1, max: 2.2, fraction: true, precision: 1 }
+          }
+        }
+      };
+      const preview = await new Promise((res) => drawEyeCanvas(640, false).toBlob((b) => res(b), 'image/jpeg', 0.85));
+      const previewBytes = new Uint8Array(await preview.arrayBuffer());
+      const dir = 'lo-sguardo-wallpaper/';
+      const zip = X.makeZip([
+        { name: dir + 'index.html', data: html },
+        { name: dir + 'project.json', data: JSON.stringify(project, null, 2) },
+        { name: dir + 'preview.jpg', data: previewBytes }
+      ]);
+      download(zip, 'lo-sguardo-wallpaper.zip');
+      sfx.coin();
+      $('rec-status').remove();
+      modal = { kind: 'wallpaper' };
+      update();
+    } catch (e) {
+      statusBox(`<span class="k-r">${t('wall.error')}</span>`);
+      setTimeout(() => { const b = $('rec-status'); if (b) b.remove(); }, 3000);
+    }
   }
 
   window.addEventListener('pointermove', () => {
@@ -2573,6 +2512,8 @@
       if (ck === 'escape') { if (modal) { modal = null; update(); } else toggleCinema(false); }
       else if (ck === 'c') toggleCinema(false);
       else if (ck === 'j' || ck === 'f') snapCountdown();
+      else if (ck === 'g') countdown(recordGif);
+      else if (ck === 'w') exportWallpaper();
       else if (ck === 'o') { modal = modal ? null : { kind: 'settings' }; update(); }
       else if (ck === 'm') toggleAudio();
       return;
@@ -2587,7 +2528,7 @@
     }
     const k = e.key.toLowerCase();
     if (k === 'm') return toggleAudio();
-    if (k === 'escape' && modal && ['deck', 'guide', 'remove', 'settings', 'board', 'catalog'].includes(modal.kind)) { modal = null; return update(); }
+    if (k === 'escape' && modal && ['deck', 'guide', 'remove', 'settings', 'board', 'catalog', 'wallpaper'].includes(modal.kind)) { modal = null; return update(); }
     if (modal) return;
     if (k === ' ') { e.preventDefault(); if (!discardMode) closeBeat(); }
     else if (k === 'd' && G && G.mode === 'play' && !tut.active) {
@@ -2677,6 +2618,7 @@
       const ex = currentExpr();
       const e = EXPR[ex];
       eye.expr = ex;
+      eye.glint = eyeSet.glint;
       el.eyeOut.classList.toggle('glow', ex === 'allegro' || ex === 'ride');
       eyeConfig.eyeMood = e.mood;
       eyeConfig.pupilSize = e.pupil;

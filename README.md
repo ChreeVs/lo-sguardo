@@ -20,9 +20,16 @@ Senza configurazione il gioco usa una classifica locale nel browser.
 ## Statistiche delle partite (facoltative)
 Incolla `supabase-partite.sql` nello SQL Editor e premi **Run**: il gioco registra in forma anonima ogni partita iniziata, ogni seduta vinta e ogni fine partita (tabella `partite`, riepilogo per giorno nella vista `partite_riepilogo`). Le righe non sono leggibili dal gioco, solo dalla dashboard. In locale (localhost) non viene inviato nulla.
 
+## Modalita' cinema, GIF e sfondi animati
+Nel gioco premi **C**: occhio a tutto schermo, personalizzabile. **J** scatta un JPG, **G** registra una GIF di 4 secondi, **W** scarica un pacchetto per **Wallpaper Engine** (zip con `index.html` autonomo e `project.json`).
+`wallpaper.html` e' lo sfondo animato come pagina web (va bene anche per Lively Wallpaper), es. `wallpaper.html#pose=piange&iris=violet&gaze=auto`.
+
 ## File
 - `sguardo.html`, `sguardo.js`, `sguardo.css`: il gioco
-- `ascii-engine.js`, `scenes.js`, `synth-audio.js`, `style.css`: motore ASCII, occhio animato e suono
+- `ascii-engine.js`, `scenes.js`, `eye-expressive.js`, `synth-audio.js`, `style.css`: motore ASCII, occhio animato ed espressivo, suono
+- `sguardo-lang.js`: testi in italiano e inglese
+- `export-tools.js`: GIF e ZIP senza librerie esterne
+- `wallpaper.html`, `wallpaper.js`: lo sfondo animato
 - `galleria.html` + `app.js`: la galleria ASCII originale
 - `terapeuta.html/js/css`: il primo prototipo, Il Terapeuta
 

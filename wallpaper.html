@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="iride">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lo Sguardo — Sfondo animato</title>
+  <link rel="stylesheet" href="style.css?v=3" />
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-primary, #05060a); cursor: none; }
+    .wall { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    #font-probe { position: fixed; left: -9999px; top: -9999px; font-size: 20px; visibility: hidden; }
+  </style>
+</head>
+<body>
+  <div class="wall"><pre id="eye-out" class="ascii-art"></pre></div>
+  <pre id="font-probe" class="ascii-art" aria-hidden="true">MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM</pre>
+  <script src="ascii-engine.js?v=4"></script>
+  <script src="scenes.js?v=3"></script>
+  <script src="eye-expressive.js?v=1"></script>
+  <script src="wallpaper.js?v=1"></script>
+</body>
+</html>

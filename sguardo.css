@@ -697,3 +697,11 @@ body.fatal .s-modal { background: rgba(3, 4, 7, 0.5); animation: fadein-modal 0.
 .cat-text { line-height: 1.5; }
 .cat-ex { color: #7dffa8; margin-top: 3px; font-size: 12px; }
 .cat-lens { margin: 0.25em 0; }
+
+/* ---------- Registrazione GIF e preparazione dello sfondo ---------- */
+#rec-status {
+  position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 65;
+  padding: 4px 2ch; background: rgba(5, 6, 10, 0.9); border: 1px dashed var(--frame); pointer-events: none;
+}
+#rec-status b { animation: blinkt 0.8s steps(2) infinite; }
+.wall-url { width: 60ch; max-width: 70vw; font: inherit; color: var(--k-c); background: #0c0f16; border: 1px dashed var(--frame); padding: 2px 1ch; }

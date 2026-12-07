@@ -1698,7 +1698,9 @@
       if (boardOnline) {
         const byHit = board.view === 'colpo';
         const order = byHit ? 'colpo.desc,creato.asc' : 'seduta.desc,punti.desc,creato.asc';
-        let res = await fetch(`${BOARD_API}?select=nome,seduta,punti,colpo,creato&order=${order}&limit=20`, { headers: BOARD_HEADERS });
+        // con livello e occhio (dopo supabase-livello.sql); se la tabella non li ha, senza
+        let res = await fetch(`${BOARD_API}?select=nome,seduta,punti,colpo,livello,occhio,creato&order=${order}&limit=20`, { headers: BOARD_HEADERS });
+        if (!res.ok) res = await fetch(`${BOARD_API}?select=nome,seduta,punti,colpo,creato&order=${order}&limit=20`, { headers: BOARD_HEADERS });
         if (!res.ok && !byHit) {
           // tabella senza la colonna "colpo": si legge la classifica classica
           boardHasColpo = false;
@@ -1725,7 +1727,7 @@
   async function boardPost(nome, quiet) {
     if (!G || G.boardSent) return false;
     G.boardSent = true;
-    const entry = { nome, seduta: G.seduta, punti: G.stats.total, colpo: G.stats.bestHit || 0 };
+    const entry = { nome, seduta: G.seduta, punti: G.stats.total, colpo: G.stats.bestHit || 0, livello: G.level || 1, occhio: G.eye || 'occhio' };
     try {
       if (boardOnline) {
         const send = (body) => fetch(BOARD_API, {
@@ -1735,12 +1737,10 @@
           body: JSON.stringify(body)
         });
         let res = await send(entry);
-        if (!res.ok) {
-          // la tabella non ha ancora la colonna "colpo": si salva senza
-          const plain = Object.assign({}, entry);
-          delete plain.colpo;
-          res = await send(plain);
-        }
+        // la tabella non ha ancora le colonne nuove: si salva senza, un passo alla volta
+        const plain = Object.assign({}, entry);
+        if (!res.ok) { delete plain.livello; delete plain.occhio; res = await send(plain); }
+        if (!res.ok) { delete plain.colpo; res = await send(plain); }
         if (!res.ok) throw new Error('HTTP ' + res.status);
       } else {
         const local = store.get('board', []);
@@ -1801,12 +1801,19 @@
     if (!list.length) return `<pre class="board">${t('board.empty')}</pre>`;
     const byHit = board.view === 'colpo';
     const head = byHit ? t('board.headHit') : t('board.head');
+    // livello e occhio: "S3 ANT" (vuoto per Sguardo 1 con l'occhio normale)
+    const tag = (e) => {
+      const lv = e.livello > 1 ? 'S' + e.livello : '  ';
+      const oc = e.occhio && e.occhio !== 'occhio' && EYES[e.occhio] ? e.occhio.slice(0, 3).toUpperCase() : '';
+      return `${lv} ${oc}`.trimEnd();
+    };
     const lines = list.map((e, i) => {
       const n = String(i + 1).padStart(2) + '.';
-      if (byHit) return `${n}  ${String(e.nome).slice(0, 16).padEnd(16)}  ${String(e.colpo || 0).padStart(9)}  ${String(e.seduta).padStart(6)}`;
-      return `${n}  ${String(e.nome).slice(0, 16).padEnd(16)}  ${String(e.seduta).padStart(6)}  ${String(e.punti).padStart(9)}`;
+      if (byHit) return `${n}  ${String(e.nome).slice(0, 16).padEnd(16)}  ${String(e.colpo || 0).padStart(9)}  ${String(e.seduta).padStart(6)}  ${tag(e)}`;
+      return `${n}  ${String(e.nome).slice(0, 16).padEnd(16)}  ${String(e.seduta).padStart(6)}  ${String(e.punti).padStart(9)}  ${tag(e)}`;
     });
-    return `<pre class="board"><b>${head}</b>\n${'-'.repeat(head.length)}\n${esc(lines.join('\n'))}</pre>`;
+    return `<pre class="board"><b>${head}</b>\n${'-'.repeat(head.length)}\n${esc(lines.join('\n'))}</pre>
+      <p class="muted board-legend">${t('board.legend')}</p>`;
   }
 
   const LOGO = String.raw`

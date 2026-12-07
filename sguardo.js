@@ -141,17 +141,30 @@
   // Effetti stampati su carte colorate: continuano le catene come le carte normali.
   // label: 9 caratteri esatti, e' la riga in basso della carta ASCII.
   const SHORT = {
-    eco: 'ripete la carta prima', ciglio: '+2 carte dopo', slancio: 'catena +1',
+    eco: 'ripete la carta prima', ciglio: '+2 carte dopo', slancio: 'vale 2 anelli',
     pupilla: 'la prossima vale x2', lampo: 'sposta lo sguardo qui', bicolore: 'vale per 2 colori',
     lacrima: 'continua ogni catena', battito: 'nuova mano'
   };
   const EFFECTS = {
     eco:      { label: '  ~ECO~  ', name: 'Eco', desc: 'Aggiunge anche i punti della carta prima.', from: 3, price: 2 },
     ciglio:   { label: ' CIGLIO+ ', name: 'Ciglio', desc: 'Al prossimo battito peschi 2 carte in piu\'.', from: 3, price: 2 },
-    slancio:  { label: ' SLANCIO ', name: 'Slancio', desc: 'Conta come se la catena fosse 1 piu\' lunga.', from: 3, price: 2 },
+    slancio:  { label: ' SLANCIO ', name: 'Slancio', desc: 'Conta come 2 anelli di catena: lei e tutte le carte dopo nella stessa catena salgono di 1.', from: 3, price: 2 },
     pupilla:  { label: 'PUPILLA2x', name: 'Pupilla', desc: 'La carta giocata dopo vale il doppio.', from: 5, price: 3 },
     lampo:    { label: ' LAMPO!  ', name: 'Lampo', desc: 'In questo battito l\'occhio guarda il colore di questa carta.', from: 5, price: 3 },
     bicolore: { label: 'BICOLORE ', name: 'Bicolore', desc: 'Ha due colori: continua la catena di entrambi.', from: 5, price: 3 }
+  };
+
+  // Esempi pratici per la scheda della carta e il catalogo
+  const EXAMPLES = {
+    base: 'o2 o3 o4  ->  2x1 + 3x2 + 4x3 = 20',
+    eco: 'o3 o4(Eco)  ->  4x2 = 8, piu\' i 3 punti della carta prima = 11',
+    ciglio: 'Giocala in un battito: in quello dopo peschi 7 carte invece di 5.',
+    slancio: 'o2(Slancio) o3 o4  ->  2x2 + 3x3 + 4x4 = 29  (senza Slancio: 20). Meglio all\'inizio!',
+    pupilla: '^3(Pupilla) ^4  ->  3 + 4x2x2 = 19',
+    lampo: 'L\'occhio guarda il viola: una Lampo ciano fa valere x2 tutte le ciano del battito.',
+    bicolore: '[o/^]2 ^3 ^4  ->  2 + 3x2 + 4x3 = 20  (oppure continua una catena ciano)',
+    lacrima: 'o3 ~ o4  ->  3 + 3x2 + 4x3 = 21  (la Lacrima tiene viva la catena)',
+    battito: 'Non va nella fila: butta la mano e ne pesca 5 nuove.'
   };
 
   // Doni iniziali: si sbloccano battendo il record (seduta raggiunta) e se ne sceglie uno a partita
@@ -315,6 +328,8 @@
           const meet = chain === 0 ? [] : cur === null ? own : own.filter((c) => cur.includes(c));
           if (meet.length) { chain++; cur = meet; } else { chain = 1; cur = own; }
         }
+        // Slancio conta come due anelli: alza lei e tutte le carte dopo nella stessa catena
+        if (card.fx === 'slancio') chain++;
         const colors = cur ? cur.slice() : COLORS.slice();
         out.push({ chain, colors, color: colors[0] });
       }
@@ -342,7 +357,6 @@
       const card = row[i];
       const gaze = R.gazeFor(G, row);
       let mult = info.chain;
-      if (card.fx === 'slancio') mult += 1;
       if (G.boss === 'bionico') mult = Math.min(mult, 3);
       const inGaze = (G.event && G.event.id === 'eclisse') || (!!gaze && info.colors.includes(gaze));
       let pts = R.valueOf(G, card, info.colors) * mult;
@@ -351,7 +365,7 @@
       if (G.intent && G.intent.id === 'odio' && info.colors.length === 1 && info.colors[0] === G.intent.color) pts = Math.floor(pts / 2);
       if (i > 0 && row[i - 1].fx === 'pupilla') pts *= 2;
       if (i === 0 && R.lens(G, 'monocolo')) pts *= 2;
-      if (info.chain === 5 && R.lens(G, 'prisma')) pts += 40;
+      if (info.chain >= 5 && R.lens(G, 'prisma') && (i === 0 || R.chains(row)[i - 1].chain < 5)) pts += 40; // una volta, quando la catena arriva a 5
       if (card.fx === 'eco' && i > 0) pts += R.pointsAt(G, row, i - 1).pts;
       return { pts, mult, color: inGaze ? gaze : info.color };
     },
@@ -382,16 +396,16 @@
       const parts = [];
       const base = R.valueOf(G, card, info.colors);
       parts.push(t('ex.value', { v: base }) + (base !== card.value ? t('ex.base', { b: card.value }) : ''));
-      let mult = info.chain + (card.fx === 'slancio' ? 1 : 0);
+      let mult = info.chain;
       if (G.boss === 'bionico') mult = Math.min(mult, 3);
-      parts.push(t('ex.chain', { m: mult }) + (card.fx === 'slancio' ? t('ex.surge') : '') + (info.chain === 1 && card.fx !== 'slancio' ? t('ex.new') : ''));
+      parts.push(t('ex.chain', { m: mult }) + (card.fx === 'slancio' ? t('ex.surge') : '') + (info.chain === 1 ? t('ex.new') : ''));
       const gz = R.gazeFor(G, row);
       const inGaze = (G.event && G.event.id === 'eclisse') || (!!gz && info.colors.includes(gz));
       if (inGaze) parts.push(t('ex.gaze', { m: R.lens(G, 'spessa') ? 3 : 2 }) + (row.some((c) => c.fx === 'lampo') ? t('ex.flash') : ''));
       if (G.boss === 'rettile' && !inGaze) parts.push(t('ex.reptile'));
       if (i > 0 && row[i - 1].fx === 'pupilla') parts.push(t('ex.pupil'));
       if (i === 0 && R.lens(G, 'monocolo')) parts.push(t('ex.mono'));
-      if (info.chain === 5 && R.lens(G, 'prisma')) parts.push(t('ex.prism'));
+      if (info.chain >= 5 && R.lens(G, 'prisma') && (i === 0 || R.chains(row)[i - 1].chain < 5)) parts.push(t('ex.prism'));
       if (card.fx === 'eco' && i > 0) parts.push(t('ex.echo', { n: R.pointsAt(G, row, i - 1).pts }));
       return { parts, pts: R.pointsAt(G, row, i).pts };
     },
@@ -1268,13 +1282,15 @@
     return card.fx ? `${EFFECTS[card.fx].name}: ${EFFECTS[card.fx].desc}` : '';
   }
 
+  const cardRegistry = new Map();
   function cardHtml(card, opts = {}) {
+    if (card && card.uid != null) cardRegistry.set(card.uid, card);
     const cls = ['card', 'k-' + cardColor(card)].concat(card.color2 ? ['bi'] : [], card.fx ? ['fx'] : [], opts.cls || []).join(' ');
     const bi = card.color2 ? ` style="--c1:var(--k-${card.color});--c2:var(--k-${card.color2})"` : '';
     const desc = cardDesc(card);
     const note = opts.note === true ? desc : opts.note;
     const style = opts.style ? ` style="${opts.style}"` : '';
-    return `<div class="${cls}"${style} ${opts.data || ''} title="${esc(desc)}">${opts.preview !== undefined ? `<div class="pv">${esc(opts.preview)}</div>` : ''}<pre${bi}>${esc(cardArt(card))}</pre>${note ? `<div class="note">${esc(note)}</div>` : ''}</div>`;
+    return `<div class="${cls}"${style} ${opts.data || ''} data-cid="${card.uid}">${opts.preview !== undefined ? `<div class="pv">${esc(opts.preview)}</div>` : ''}<pre${bi}>${esc(cardArt(card))}</pre>${note ? `<div class="note">${esc(note)}</div>` : ''}</div>`;
   }
 
   function slotArt(card, mult, n, locked) {
@@ -1445,17 +1461,40 @@
     el.rowInfo.innerHTML = G.row.length ? t('row.ready', { tot, ch: ch[ch.length - 1].chain }) : t('row.empty');
   }
 
-  function cardInfo(i) {
-    const box = $('card-info');
-    if (!box) return;
-    const c = G && G.mode === 'play' ? G.hand[i] : null;
-    if (!c) { box.innerHTML = G && G.mode === 'play' ? `<i>${t('card.hint')}</i>` : ''; return; }
-    const ex = R.explain(G, c);
+  // Scheda della carta: compare subito accanto alla carta sotto il mouse
+  function cardTipHtml(c, inHand) {
     const name = c.kind !== 'normal' ? SPECIALS[c.kind].name : `${COL[c.color].name}${c.color2 ? '/' + COL[c.color2].name : ''} ${c.value}`;
-    const fx = c.fx ? ` <span class="k-a">:: ${EFFECTS[c.fx].name}: ${esc(EFFECTS[c.fx].desc)}</span>` : c.kind !== 'normal' ? ` <span class="k-a">:: ${esc(SPECIALS[c.kind].note)}</span>` : '';
-    const upTag = c.up ? ` <span class="k-a">[+${c.up}]</span>` : '';
-    box.innerHTML = `<b>${esc(name)}</b>${upTag}${fx}<br>${ex.parts.map(esc).join(' <i>&middot;</i> ')}${c.kind === 'battito' ? '' : ` <i>=</i> <b class="k-a">+${ex.pts}</b>`}`;
+    const key = c.kind !== 'normal' ? c.kind : c.fx;
+    let html = `<div class="tip-name">${esc(name)}${c.up ? ` <span class="k-a">[+${c.up}]</span>` : ''}</div>`;
+    if (c.fx) html += `<div class="tip-fx"><b>${esc(EFFECTS[c.fx].name)}</b> :: ${esc(EFFECTS[c.fx].desc)}</div>`;
+    else if (c.kind !== 'normal') html += `<div class="tip-fx">${esc(SPECIALS[c.kind].note)}</div>`;
+    else html += `<div class="tip-fx muted">${esc(t('tip.plain'))}</div>`;
+    if (key && EXAMPLES[key]) html += `<div class="tip-ex"><i>${esc(t('tip.example'))}</i> ${esc(EXAMPLES[key])}</div>`;
+    if (inHand && G && G.mode === 'play') {
+      const ex = R.explain(G, c);
+      html += `<div class="tip-pts"><i>${esc(t('tip.now'))}</i> ${ex.parts.map(esc).join(' &middot; ')}${c.kind === 'battito' ? '' : ` = <b class="k-a">+${ex.pts}</b>`}</div>`;
+    }
+    return html;
   }
+  function showTip(node, c, inHand) {
+    const tip = $('card-tip');
+    if (!tip || !c) return;
+    tip.innerHTML = cardTipHtml(c, inHand);
+    tip.classList.remove('hidden');
+    const r = node.getBoundingClientRect();
+    const tw = tip.offsetWidth;
+    const th = tip.offsetHeight;
+    let x = r.left + r.width / 2 - tw / 2;
+    let y = r.top - th - 12;
+    if (y < 8) y = r.bottom + 12;
+    tip.style.left = `${clamp(x, 8, window.innerWidth - tw - 8)}px`;
+    tip.style.top = `${clamp(y, 8, window.innerHeight - th - 8)}px`;
+  }
+  function hideTip() {
+    const tip = $('card-tip');
+    if (tip) tip.classList.add('hidden');
+  }
+  function cardInfo() { /* sostituita dalla scheda accanto alla carta */ }
 
   function renderHand() {
     const playing = G && G.mode === 'play';
@@ -1677,6 +1716,7 @@
             <span${d(1.9)}>${btn('start', t('start.play'), true)}</span>
             <span${d(2.0)}>${btn('start-tut', t('start.tutorial'))}</span>
             <span${d(2.1)}>${btn('board-open', t('start.board'))}</span>
+            <span${d(2.15)}>${btn('catalog', t('start.catalog'))}</span>
             <span${d(2.2)}>${btn('cinema', t('start.cinema'))}</span>
           </div>
           <div class="start-opts"${d(2.4)}>
@@ -1774,6 +1814,25 @@
         <span>${t('set.gaze')}</span><div>${opt('gaze', EYE_OPTS.gaze)}</div>` : `<span>${t('set.cinema')}</span><div><i>${t('set.cinemaNote')}</i> ${btn('cinema', t('set.openCinema'))}</div>`}
       </div>
       <div class="btn-row"><button class="ab" type="button" data-set="reset">${t('set.reset')}</button>${cinema ? btn('snap', t('set.snap')) : ''}${btn('back', t('common.close'), true)}</div>`;
+    } else if (kind === 'catalog') {
+      const ex = (k) => `<div class="cat-ex">${esc(EXAMPLES[k])}</div>`;
+      const fxCards = Object.keys(EFFECTS).map((k, n) => {
+        const c = mk(['c', 'a', 'v'][n % 3], 3 + (n % 3), 'normal', k, k === 'bicolore' ? 'a' : null);
+        if (k === 'bicolore') c.color = 'c';
+        return `<div class="cat-item">${cardHtml(c, { cls: 'static' })}<div class="cat-text"><b>${esc(EFFECTS[k].name)}</b> <span class="muted">(${t('cat.from', { n: EFFECTS[k].from })})</span><br>${esc(EFFECTS[k].desc)}${ex(k)}</div></div>`;
+      }).join('');
+      const spCards = Object.keys(SPECIALS).map((k) => {
+        const c = mk(null, SPECIALS[k].value, k);
+        return `<div class="cat-item">${cardHtml(c, { cls: 'static' })}<div class="cat-text"><b>${esc(SPECIALS[k].name)}</b><br>${esc(SPECIALS[k].note)}${ex(k)}</div></div>`;
+      }).join('');
+      const lens = Object.keys(LENSES).map((k) => `<div class="cat-lens"><b class="k-c">(o) ${esc(LENSES[k].name)}</b> :: ${esc(LENSES[k].desc)}</div>`).join('');
+      b.innerHTML = `<h2>${t('cat.title')}</h2><div class="catalog">
+        <h3>&gt; ${t('cat.h.base')}</h3>
+        <div class="cat-item">${cardHtml(mk('c', 3), { cls: 'static' })}<div class="cat-text">${t('cat.base')}${ex('base')}</div></div>
+        <h3>&gt; ${t('cat.h.fx')}</h3>${fxCards}
+        <h3>&gt; ${t('cat.h.special')}</h3>${spCards}
+        <h3>&gt; ${t('cat.h.lens')}</h3>${lens}
+      </div><div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'guide') {
       const sd = G ? G.seduta : 1;
       const line = (f, html) => (sd >= FEATURES[f] ? `<p>${html}</p>` : `<p class="locked">${t('guide.locked', { n: FEATURES[f] })}</p>`);
@@ -1875,7 +1934,7 @@
       LENSES: keep(LENSES, ['name', 'desc']), SPECIALS: keep(SPECIALS, ['name', 'note', 'foot']),
       EFFECTS: keep(EFFECTS, ['label', 'name', 'desc']), EXPR: keep(EXPR, ['label']),
       GIFTS: Object.fromEntries(GIFTS.map((g) => [g.id, { name: g.name, desc: g.desc }])),
-      SHORT: Object.assign({}, SHORT), LINES: Object.assign({}, LINES)
+      SHORT: Object.assign({}, SHORT), LINES: Object.assign({}, LINES), EXAMPLES: Object.assign({}, EXAMPLES)
     };
   })();
   function applyLangData() {
@@ -1888,6 +1947,7 @@
     const gifts = en.GIFTS || IT_DATA.GIFTS;
     GIFTS.forEach((g) => { if (gifts[g.id]) Object.assign(g, gifts[g.id]); });
     Object.assign(SHORT, en.SHORT || IT_DATA.SHORT);
+    Object.assign(EXAMPLES, en.EXAMPLES || IT_DATA.EXAMPLES);
     const lines = en.LINES || IT_DATA.LINES;
     for (const k of Object.keys(lines)) LINES[k] = lines[k];
     document.documentElement.lang = LANG;
@@ -2315,6 +2375,7 @@
     } else if (a === 'remove') { modal = { kind: 'remove' }; update(); }
     else if (a === 'back') { modal = null; update(); }
     else if (a === 'again') startGame(false);
+    else if (a === 'catalog') { modal = { kind: 'catalog' }; update(); }
     else if (a === 'discard') { discardMode = true; marked = []; update(); }
     else if (a === 'discard-cancel') { discardMode = false; marked = []; update(); }
     else if (a === 'discard-ok') confirmDiscard();
@@ -2354,14 +2415,20 @@
 
   el.end.addEventListener('click', () => closeBeat());
   let hoverIdx = -1;
-  el.hand.addEventListener('mouseover', (e) => {
-    const t = e.target.closest('[data-hand]');
-    if (!t) return;
-    const i = +t.dataset.hand;
-    cardInfo(i);
-    if (i !== hoverIdx && G && G.hand[i]) { hoverIdx = i; sfx.hover(G.hand[i].value); }
+  document.addEventListener('mouseover', (e) => {
+    const node = e.target.closest('.card[data-cid]');
+    if (!node) { hideTip(); return; }
+    if (node.closest('.catalog')) { hideTip(); return; } // nel catalogo la spiegazione e' gia' accanto
+    const inHand = node.dataset.hand !== undefined;
+    const c = inHand && G ? G.hand[+node.dataset.hand] : cardRegistry.get(+node.dataset.cid);
+    showTip(node, c, inHand);
+    if (inHand) {
+      const i = +node.dataset.hand;
+      if (i !== hoverIdx && c) { hoverIdx = i; sfx.hover(c.value); }
+    }
   });
-  el.hand.addEventListener('mouseleave', () => { hoverIdx = -1; });
+  el.hand.addEventListener('mouseleave', () => { hoverIdx = -1; hideTip(); });
+  document.addEventListener('mousedown', hideTip);
   el.hand.addEventListener('mouseleave', () => cardInfo(-1));
   el.tutNext.addEventListener('click', () => tut.advance());
   $('btn-deck').addEventListener('click', () => { if (G) { modal = { kind: 'deck' }; update(); } });
@@ -2520,7 +2587,7 @@
     }
     const k = e.key.toLowerCase();
     if (k === 'm') return toggleAudio();
-    if (k === 'escape' && modal && ['deck', 'guide', 'remove', 'settings', 'board'].includes(modal.kind)) { modal = null; return update(); }
+    if (k === 'escape' && modal && ['deck', 'guide', 'remove', 'settings', 'board', 'catalog'].includes(modal.kind)) { modal = null; return update(); }
     if (modal) return;
     if (k === ' ') { e.preventDefault(); if (!discardMode) closeBeat(); }
     else if (k === 'd' && G && G.mode === 'play' && !tut.active) {

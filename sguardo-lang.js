@@ -21,6 +21,11 @@ window.SGUARDO_I18N = {
       'guide.h.discard': 'Gli scarti', 'guide.discard': 'Hai 2 scarti per seduta: premi scarta (o D), segna fino a 3 carte e conferma per pescarne di nuove.',
       'ban.oneshot': 'SGUARDO FATALE', 'ban.oneshotSub': 'crollato al primo battito :: +5 lacrime',
       'ban.devast': 'DEVASTANTE', 'ban.perfect': 'CATENA PERFETTA',
+      'side.catalog': 'carte', 'start.catalog': 'Le carte',
+      'tip.plain': 'Carta semplice: vale numero x catena.', 'tip.example': 'esempio:', 'tip.now': 'adesso:',
+      'cat.title': 'Le carte', 'cat.from': 'dalla seduta {n}', 'cat.h.base': 'Carte normali', 'cat.h.fx': 'Carte con effetto',
+      'cat.h.special': 'Carte speciali', 'cat.h.lens': 'Lenti (bonus permanenti, massimo 3)',
+      'cat.base': 'Un colore e un numero. Vale <b>numero x catena</b>: la catena conta le carte dello stesso colore messe di seguito.',
       'tut.next': 'avanti', 'tut.hide': 'non mostrarla piu\'',
 
       'stat.session': 'seduta', 'stat.record': 'record', 'stat.beats': 'battiti', 'stat.tears': 'lacrime',
@@ -35,7 +40,7 @@ window.SGUARDO_I18N = {
       'hand.newhand': 'nuova mano',
       'piles': 'pesca  {d}\nscarti {s}\ncarte  {c}',
 
-      'ex.value': 'valore {v}', 'ex.base': ' (base {b})', 'ex.chain': 'x{m} catena', 'ex.surge': ' (slancio +1)',
+      'ex.value': 'valore {v}', 'ex.base': ' (base {b})', 'ex.chain': 'x{m} catena', 'ex.surge': ' (slancio: vale 2 anelli)',
       'ex.new': ' (nuova)', 'ex.gaze': 'x{m} sguardo', 'ex.flash': ' (lampo)', 'ex.reptile': '/2 fuori dallo sguardo',
       'ex.pupil': 'x2 pupilla', 'ex.mono': 'x2 monocolo', 'ex.prism': '+40 prisma', 'ex.echo': '+{n} eco',
       'ex.blink1': 'scarta la mano e ne pesca una nuova', 'ex.blink2': 'non occupa la fila',
@@ -122,6 +127,11 @@ window.SGUARDO_I18N = {
       'guide.h.discard': 'Discards', 'guide.discard': 'You get 2 discards per session: press discard (or D), mark up to 3 cards and confirm to draw new ones.',
       'ban.oneshot': 'FATAL GAZE', 'ban.oneshotSub': 'collapsed on the first blink :: +5 tears',
       'ban.devast': 'DEVASTATING', 'ban.perfect': 'PERFECT CHAIN',
+      'side.catalog': 'cards', 'start.catalog': 'The cards',
+      'tip.plain': 'Plain card: worth number x chain.', 'tip.example': 'example:', 'tip.now': 'right now:',
+      'cat.title': 'The cards', 'cat.from': 'from session {n}', 'cat.h.base': 'Normal cards', 'cat.h.fx': 'Effect cards',
+      'cat.h.special': 'Special cards', 'cat.h.lens': 'Lenses (permanent bonuses, up to 3)',
+      'cat.base': 'A colour and a number. Worth <b>number x chain</b>: the chain counts same-colour cards placed in a row.',
       'tut.next': 'next', 'tut.hide': 'don\'t show again',
 
       'stat.session': 'session', 'stat.record': 'record', 'stat.beats': 'blinks', 'stat.tears': 'tears',
@@ -136,7 +146,7 @@ window.SGUARDO_I18N = {
       'hand.newhand': 'new hand',
       'piles': 'draw    {d}\ndiscard {s}\ncards   {c}',
 
-      'ex.value': 'value {v}', 'ex.base': ' (base {b})', 'ex.chain': 'x{m} chain', 'ex.surge': ' (surge +1)',
+      'ex.value': 'value {v}', 'ex.base': ' (base {b})', 'ex.chain': 'x{m} chain', 'ex.surge': ' (surge: counts as 2 links)',
       'ex.new': ' (new)', 'ex.gaze': 'x{m} gaze', 'ex.flash': ' (flash)', 'ex.reptile': '/2 outside the gaze',
       'ex.pupil': 'x2 pupil', 'ex.mono': 'x2 monocle', 'ex.prism': '+40 prism', 'ex.echo': '+{n} echo',
       'ex.blink1': 'discards your hand and draws a new one', 'ex.blink2': 'does not take a row slot',
@@ -218,6 +228,17 @@ window.SGUARDO_I18N = {
     },
 
     data: {
+      EXAMPLES: {
+        base: 'o2 o3 o4  ->  2x1 + 3x2 + 4x3 = 20',
+        eco: 'o3 o4(Echo)  ->  4x2 = 8, plus the 3 points of the card before = 11',
+        ciglio: 'Play it in one blink: in the next one you draw 7 cards instead of 5.',
+        slancio: 'o2(Surge) o3 o4  ->  2x2 + 3x3 + 4x4 = 29  (without Surge: 20). Best played first!',
+        pupilla: '^3(Pupil) ^4  ->  3 + 4x2x2 = 19',
+        lampo: 'The eye looks at violet: a cyan Flash makes every cyan card this blink worth x2.',
+        bicolore: '[o/^]2 ^3 ^4  ->  2 + 3x2 + 4x3 = 20  (or it continues a cyan chain)',
+        lacrima: 'o3 ~ o4  ->  3 + 3x2 + 4x3 = 21  (the Tear keeps the chain alive)',
+        battito: 'Does not go in the row: discards your hand and draws 5 new cards.'
+      },
       EVENTS: {
         lacrima: { title: 'A TEAR FALLS', say: 'A tear slipped out. Keep it, if you need it.', desc: '+3 tears.' },
         ricordo: { title: 'A MEMORY RESURFACES', say: 'This card... I know it. It shines brighter than before.', desc: 'A card in your hand gains +2 forever: {card}.' },
@@ -265,14 +286,14 @@ window.SGUARDO_I18N = {
         battito: { name: 'BLINK', note: 'Reshuffles your hand. Does not go in the row', foot: '~ BLINK ~' }
       },
       SHORT: {
-        eco: 'repeats the card before', ciglio: '+2 cards next', slancio: 'chain +1',
+        eco: 'repeats the card before', ciglio: '+2 cards next', slancio: 'counts as 2 links',
         pupilla: 'next one is x2', lampo: 'moves the gaze here', bicolore: 'counts as 2 colours',
         lacrima: 'continues any chain', battito: 'new hand'
       },
       EFFECTS: {
         eco: { label: '  ~ECHO~ ', name: 'Echo', desc: 'Also adds the points of the card before it.' },
         ciglio: { label: ' LASH+2  ', name: 'Lash', desc: 'Next blink you draw 2 extra cards.' },
-        slancio: { label: ' SURGE+1 ', name: 'Surge', desc: 'Counts as if the chain were 1 longer.' },
+        slancio: { label: ' SURGE+1 ', name: 'Surge', desc: 'Counts as 2 chain links: it and every later card in the same chain go up by 1.' },
         pupilla: { label: 'PUPIL x2 ', name: 'Pupil', desc: 'The card placed after it is worth double.' },
         lampo: { label: ' FLASH!  ', name: 'Flash', desc: 'This blink, the eye looks at this card\'s colour.' },
         bicolore: { label: 'TWO-TONE ', name: 'Two-tone', desc: 'Has two colours: continues a chain of either.' }

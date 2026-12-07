@@ -669,3 +669,31 @@ body.fatal::after {
   100% { background: radial-gradient(ellipse at center, rgba(255, 210, 122, 0.08), rgba(0, 0, 0, 0.88) 70%); }
 }
 body.fatal .s-modal { background: rgba(3, 4, 7, 0.5); animation: fadein-modal 0.8s ease; }
+
+/* ---------- Scheda della carta (istantanea) ---------- */
+.card-tip {
+  position: fixed;
+  z-index: 70;
+  max-width: 44ch;
+  padding: 8px 1.5ch;
+  background: #07080d;
+  border: 1px dashed var(--k-a);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+  line-height: 1.45;
+  font-size: 12.5px;
+}
+.card-tip .tip-name { color: #fff; font-weight: 700; }
+.card-tip .tip-fx { color: var(--paper); }
+.card-tip .tip-ex { color: #7dffa8; margin-top: 4px; }
+.card-tip .tip-pts { color: var(--ink); margin-top: 4px; border-top: 1px dashed var(--frame); padding-top: 4px; }
+.card-tip i { color: var(--dim); font-style: normal; }
+
+/* ---------- Catalogo delle carte ---------- */
+.catalog { text-align: left; max-width: 86ch; }
+.catalog h3 { color: var(--k-c); font-size: 13px; margin: 1.2em 0 0.4em; }
+.cat-item { display: flex; gap: 2ch; align-items: center; margin: 0.6em 0; }
+.cat-item .card pre { font-size: 11px; }
+.cat-text { line-height: 1.5; }
+.cat-ex { color: #7dffa8; margin-top: 3px; font-size: 12px; }
+.cat-lens { margin: 0.25em 0; }

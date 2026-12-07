@@ -882,12 +882,61 @@
   const qLang = (location.search.match(/[?&]lang=(it|en)/) || [])[1];
   if (qLang) { LANG = qLang; D.setLang(LANG); }
   const qShot = (location.search.match(/[?&]shot=(\w+)/) || [])[1];
+  // CAROSELLO verticale (1080x1920): slide fisse, in inglese, senza lampi
+  const swipe = () => cap('bottom', 'swipe  >>', 'hint');
+  Object.assign(SHOTS, {
+    async c1() {
+      D.toggleCinema(true); D.setLook({ iris: 'cyan', morph: 'human' }); D.setPose('fissa'); D.setGaze([0, 0]); zoom(1.7, 0);
+      await sleep(900); cap('top', 'IT\'S WATCHING YOU.', 'big'); swipe();
+    },
+    async c2() {
+      D.toggleCinema(true); D.setLook({ iris: 'cyan', morph: 'human' }); D.setPose('ride'); D.setGaze([0, 0]); zoom(1.35, 0);
+      await sleep(900); bubble('That is it? I expected worse.'); cap('top', 'Meet the Eye. It thinks it can\'t lose.'); swipe();
+    },
+    async c3() {
+      const h = [card('c', 2), card('c', 3), card('c', 4), card('c', 5, 'slancio'), card('a', 4)];
+      await setupPlay(4, h, { target: 420, intent: 'sfida' }); zoom(1.4, 0);
+      await placeAll(h, [0, 1, 2, 3]); await sleep(500);
+      cap('top', 'Chain cards of the same colour. Every link multiplies.'); swipe();
+    },
+    async c4() {
+      const h = [card('v', 3), card('v', 4, 'eco'), card('v', 5), card('v', 6), card('c', 2)];
+      await setupPlay(5, h, { target: 150, gaze: 'v' }); zoom(1.4, 0);
+      await placeAll(h, [0, 1, 2, 3]);
+      D.setPose('paura'); $('eye-out').classList.add('fear'); bubble('No... not that card.');
+      await sleep(900); cap('top', 'Build a deadly chain... and it starts to tremble.'); swipe();
+    },
+    async c5() {
+      const h = [card('c', 3), card('c', 4), card('c', 5), card('c', 6), card('a', 2)];
+      await setupPlay(4, h, { target: 300 }); zoom(1.4, 0);
+      await placeAll(h, [0, 1, 2, 3]); await sleep(300); D.closeBeat();
+      await sleep(1200); cap('top', 'Close the gaze. Break it.', 'big'); swipe();
+    },
+    async c6() {
+      D.toggleCinema(true); D.setLook({ iris: 'violet', morph: 'human' }); D.setPose('piange'); D.setGaze([-0.25, 0.35]); zoom(1.35, 0);
+      for (let k = 0; k < 3; k++) { if (D.eye) { D.eye.triggerTear(); D.eye.triggerTear(); } await sleep(400); }
+      cap('top', 'It laughs. It rages. It cries. It begs.'); swipe();
+    },
+    async c7() {
+      D.toggleCinema(true); D.setLook({ iris: 'cyan', morph: 'human' }); D.setPose('fissa'); D.setGaze([0, 0]);
+      document.body.classList.add('slide-end');
+      black(true, true);
+      center('<pre class="dir-logo"></pre>');
+      $('dir-center').firstChild.textContent = LOGO;
+      $('dir-center').insertAdjacentHTML('beforeend', '<div class="dir-sub">An ASCII deckbuilder with an eye that judges you.</div><div class="dir-soon">COMING SOON</div><div class="dir-end">Follow to watch it collapse.</div>');
+    }
+  });
+
   if (/[?&]tiktok\b/.test(location.search)) {
     // dentro tiktok.html: niente menu, parte quando la pagina esterna lo chiede
     document.body.classList.add('tiktok', 'shot');
     menu.style.display = 'none';
     LANG = 'en';
     D.setLang('en');
+    if (qShot && SHOTS[qShot]) {
+      setInterval(() => { if (S.speech && S.speech.text) S.speech.shown = S.speech.text.length; }, 40);
+      setTimeout(() => SHOTS[qShot](), 300);
+    }
   } else if (qShot && SHOTS[qShot]) {
     document.body.classList.add('shot');
     // nelle foto i fumetti si vedono interi, non a meta' mentre si scrivono

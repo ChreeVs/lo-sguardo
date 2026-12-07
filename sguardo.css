@@ -956,3 +956,13 @@ body.tiktok .dir-bubble { top: 24%; right: 4%; left: 4%; text-align: center; fon
 body.tiktok .dir-logo { font-size: 13px; }
 body.tiktok .dir-sub { font-size: 15px; max-width: 90%; }
 body.tiktok .dir-soon { font-size: 26px; letter-spacing: 0.35em; }
+
+/* carosello verticale */
+body.tiktok .dir-cap.big { font-size: 40px; color: #fff; text-shadow: 0 0 24px var(--k-r), 0 0 50px rgba(255, 92, 108, 0.5), 0 3px 0 #000; }
+body.tiktok .dir-cap.hint { background: none; border: none; box-shadow: none; font-size: 15px; color: var(--k-c); letter-spacing: 0.3em; bottom: 20%; }
+body.tiktok .dir-end { font-size: 15px; color: #aab6c6; }
+/* negli scatti le animazioni CSS si fermano a meta': si mostrano gia' finite */
+body.shot *, body.shot *::before, body.shot *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition-duration: 0s !important; transition-delay: 0s !important; }
+body.slide-end .dir-logo { font-size: 13px; }
+body.slide-end #dir-center { gap: 30px; }
+body.tiktok .dir-bubble { background: rgba(5, 6, 10, 0.95); font-size: 20px; }

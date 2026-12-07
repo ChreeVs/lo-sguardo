@@ -280,13 +280,19 @@
     isBoss(G, n) { return R.tier(n) === 'boss'; },
     // Le sedute distratte e attente si possono saltare, in cambio di un premio (dalla seduta 5)
     canSkip(G) {
-      const tr = R.tier(G.seduta);
-      return G.mode === 'play' && G.seduta >= FEATURES.skip && (tr === 'distratto' || tr === 'attento')
-        && !G.row.length && G.battiti === G.maxBattiti && G.score === 0;
+      return G.mode === 'play' && G.seduta >= FEATURES.skip && R.tier(G.seduta) === 'distratto'
+        && !G.row.length && G.battiti === G.maxBattiti && G.score === 0 && !!G.skipRewards;
     },
-    rollSkipReward(G) {
+    // due premi: il primo per la seduta distratta, il secondo per l'attenta
+    rollSkipRewards(G) {
+      const a = R.rollSkipReward(G, null);
+      const b = R.rollSkipReward(G, a);
+      G.skipRewards = [a, b];
+    },
+    rollSkipReward(G, other) {
       let kind = pick(SKIP_REWARDS);
-      if (kind === 'lens' && (G.lenses.length >= (G.lensSlots || LENS_SLOTS) || G.seduta < FEATURES.lenses)) kind = 'lacrime';
+      const freeSlots = (G.lensSlots || LENS_SLOTS) - G.lenses.length - (other && other.kind === 'lens' ? 1 : 0);
+      if (kind === 'lens' && (freeSlots <= 0 || G.seduta < FEATURES.lenses)) kind = 'lacrime';
       const r = { kind };
       if (kind === 'lacrime') r.n = 12 + G.seduta;
       if (kind === 'card') {
@@ -294,20 +300,25 @@
         r.card = mk(pick(COLORS), pick([5, 6, 7]), 'normal', pick(pool));
         if (r.card.fx === 'bicolore') r.card.color2 = pick(COLORS.filter((c) => c !== r.card.color));
       }
-      if (kind === 'lens') r.lens = pick(R.lensPool(G).filter((id) => !G.lenses.includes(id)));
+      if (kind === 'lens') r.lens = pick(R.lensPool(G).filter((id) => !G.lenses.includes(id) && !(other && other.lens === id)));
       if (kind === 'lens' && !r.lens) { r.kind = 'lacrime'; r.n = 12 + G.seduta; }
-      G.skipReward = r;
+      return r;
     },
-    skipSeduta(G) {
-      if (!R.canSkip(G) || !G.skipReward) return false;
-      const r = G.skipReward;
-      if (r.kind === 'lacrime') G.lacrime += r.n;
-      else if (r.kind === 'card') G.deck.push(r.card);
-      else if (r.kind === 'lens') { G.lenses.push(r.lens); }
-      else if (r.kind === 'discard') G.bonusDiscardNext = 2;
-      G.stats.skipped = (G.stats.skipped || 0) + 1;
+    // salta 1 (la distratta) o 2 sedute (distratta e attenta), prendendo i premi corrispondenti
+    skipSeduta(G, count = 1) {
+      if (!R.canSkip(G)) return false;
+      const n = Math.max(1, Math.min(2, count));
+      let discards = 0;
+      for (const r of G.skipRewards.slice(0, n)) {
+        if (r.kind === 'lacrime') G.lacrime += r.n;
+        else if (r.kind === 'card') G.deck.push(r.card);
+        else if (r.kind === 'lens') G.lenses.push(r.lens);
+        else if (r.kind === 'discard') discards += 2;
+      }
+      G.stats.skipped = (G.stats.skipped || 0) + n;
       G.discard.push(...G.hand, ...G.row);
-      R.startSeduta(G, G.seduta + 1);
+      G.bonusDiscardNext = discards;
+      R.startSeduta(G, G.seduta + n);
       return true;
     },
     lensPool(G) { return Object.keys(LENSES).filter((id) => !LENSES[id].curse && (!LENS_LOCK[id] || (G.unlocked || []).includes(id))); },
@@ -358,9 +369,9 @@
       G.mode = 'play';
       G.discards = (R.lv(G, 3) ? 1 : DISCARDS) + (R.lens(G, 'ciglia') ? 1 : 0) + (G.giftDiscard || 0) + (G.bonusDiscardNext || 0);
       G.bonusDiscardNext = 0;
-      G.skipReward = null;
+      G.skipRewards = null;
       G.skipOffered = false;
-      if (G.seduta >= FEATURES.skip && (R.tier(n) === 'distratto' || R.tier(n) === 'attento')) R.rollSkipReward(G);
+      if (G.seduta >= FEATURES.skip && R.tier(n) === 'distratto') R.rollSkipRewards(G);
       G.bossColor = G.boss === 'ciclope' ? pick(COLORS) : null;
       G.adrenaline = 0;
       G.event = null;
@@ -927,7 +938,7 @@
             R.leaveShop(G);
             continue;
           }
-          if (G.simSkip && R.canSkip(G) && Math.random() < G.simSkip) { R.skipSeduta(G); continue; }
+          if (G.simSkip && R.canSkip(G) && Math.random() < G.simSkip) { R.skipSeduta(G, G.simSkipN || (Math.random() < 0.5 ? 1 : 2)); continue; }
           const b = G.hand.findIndex((c) => c.kind === 'battito');
           if (b >= 0 && Math.random() < 0.5) R.playCard(G, b);
           for (const id of bestOrder(G)) {
@@ -2309,14 +2320,17 @@
           `<li class="${i <= eyeMax() ? 'on' : ''}"><b>${i <= eyeMax() ? '(o)' : '( )'} ${esc(EYES[k].name)}</b> <span class="muted">:: ${i <= eyeMax() ? esc(EYES[k].desc) : '? ? ?'}</span></li>`).join('')}</ul></div>
         <div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'blind') {
-      const tr = R.tier(G.seduta);
-      b.innerHTML = `<h2>${t('tier.' + tr)}</h2>
-        <p>${t('skip.text', { t: G.target })}</p>
-        ${G.skipReward && G.skipReward.card ? `<div class="row-c">${cardHtml(G.skipReward.card, { cls: 'static', note: true })}</div>` : ''}
-        ${G.skipReward && G.skipReward.lens ? `<div class="row-c"><div class="lens"><pre class="${lensArt(G.skipReward.lens).cls}">${esc(lensArt(G.skipReward.lens).art)}</pre></div></div>` : ''}
-        <p class="k-a">${t('skip.reward', { r: esc(skipRewardText(G.skipReward)) })}</p>
+      const [ra, rb] = G.skipRewards || [];
+      const prev = (r) => (r && r.card ? cardHtml(r.card, { cls: 'static', note: true })
+        : r && r.lens ? `<div class="lens"><pre class="${lensArt(r.lens).cls}">${esc(lensArt(r.lens).art)}</pre><b>${esc(LENSES[r.lens].name)}</b></div>` : '');
+      const col = (n, tr, r) => `<div class="blind-col"><div class="blind-h tier-${tr}">${t('tier.' + tr)}</div>
+        <div class="muted">${t('skip.target', { n, t: R.targetOf(G, n) })}</div>${prev(r)}
+        <div class="k-a">${t('skip.prize', { r: esc(skipRewardText(r)) })}</div></div>`;
+      b.innerHTML = `<h2>${t('skip.title')}</h2>
+        <p>${t('skip.text2')}</p>
+        <div class="blind-cols">${col(G.seduta, 'distratto', ra)}${col(G.seduta + 1, 'attento', rb)}</div>
         <p class="muted">${t('skip.note')}</p>
-        <div class="btn-row">${btn('blind-play', t('skip.play'), true)}${btn('blind-skip', t('skip.skip'))}</div>`;
+        <div class="btn-row">${btn('blind-play', t('skip.play0'), true)}${btn('blind-skip1', t('skip.skip1'))}${btn('blind-skip2', t('skip.skip2'))}</div>`;
     } else if (kind === 'phrases') {
       const tiers = [0, 1, 2, 3, 4].map((n) => t('phr.tier' + n));
       const bossNames = Object.keys(BOSSES).map((k) => BOSSES[k].name);
@@ -2893,7 +2907,7 @@
   function onSedutaStart() {
     sessionVeil();
     // seduta saltabile: dopo il passaggio si sceglie se giocarla o saltarla
-    if (!DIRECTOR && !tut.active && G.skipReward && !G.skipOffered && R.canSkip(G)) {
+    if (!DIRECTOR && !tut.active && G.skipRewards && !G.skipOffered && R.canSkip(G)) {
       G.skipOffered = true;
       busy = true;
       const run = G;
@@ -3301,7 +3315,7 @@
     else if (a === 'ach') { modal = { kind: 'ach' }; update(); }
     else if (a === 'continue-run') continueRun();
     else if (a === 'blind-play') { modal = null; update(); }
-    else if (a === 'blind-skip') { modal = null; sfx.coin(); nextPhase(() => R.skipSeduta(G)); }
+    else if (a === 'blind-skip1' || a === 'blind-skip2') { modal = null; sfx.coin(); const n = a === 'blind-skip2' ? 2 : 1; nextPhase(() => R.skipSeduta(G, n)); }
     else if (a === 'share-img') shareImage();
     else if (a === 'eye-up' || a === 'eye-dn') {
       store.set('eyeSel', clamp(clamp(store.get('eyeSel', 0), 0, eyeMax()) + (a === 'eye-up' ? 1 : -1), 0, eyeMax()));

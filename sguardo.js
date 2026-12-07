@@ -892,7 +892,7 @@
   // Impostazioni dell'occhio (salvate nel browser)
   const EYE_DEFAULTS = {
     zoom: 1.5, detail: 'alto', charset: 'engraving', theme: 'iride', iris: 'cyan', edges: true, dither: false,
-    morph: 'human', pose: 'auto', gaze: 'mouse', glint: 'tenue', cards: 'auto'
+    morph: 'human', pose: 'auto', gaze: 'mouse', glint: 'tenue', cards: 'auto', crt: false
   };
   const eyeSet = Object.assign({}, EYE_DEFAULTS, store.get('eye', {}));
   let cinema = false; // modalita' cinema: solo l'occhio, a tutto schermo
@@ -1388,11 +1388,20 @@
     if (!G || G.mode !== 'play') { el.row.innerHTML = ''; el.rowInfo.textContent = ''; return; }
     const max = R.rowMax(G);
     let html = '';
+    const chs = R.chains(G.row);
     for (let i = 0; i < 5; i++) {
       const card = G.row[i];
       if (card) {
         const r = R.pointsAt(G, G.row, i);
-        html += `<div class="slot k-${cardColor(card)} staged" data-row="${i}" title="${esc(t('row.take'))}"><pre>${esc(slotArt(card, r.mult))}</pre><span class="pts">+${r.pts}</span></div>`;
+        // filo verso la carta prima se la catena continua: piu' lunga la catena, piu' spesso il filo
+        const chain = chs[i] ? chs[i].chain : 1;
+        let link = '';
+        if (i > 0 && chain > 1) {
+          const n = Math.min(3, chain - 1);
+          const ch = chain >= 4 ? '=' : '~';
+          link = ` data-link="${'\n'.repeat(Math.floor((5 - n) / 2)) + Array(n).fill(ch).join('\n')}" data-hot="${chain >= 4 ? 1 : 0}"`;
+        }
+        html += `<div class="slot k-${cardColor(card)} staged"${link} data-row="${i}" title="${esc(t('row.take'))}"><pre>${esc(slotArt(card, r.mult))}</pre><span class="pts">+${r.pts}</span></div>`;
       } else {
         html += `<div class="slot ${i >= max ? 'k-r' : 'empty'}"><pre>${esc(slotArt(null, 0, i + 1, i >= max))}</pre><span class="pts"></span></div>`;
       }
@@ -1481,14 +1490,19 @@
   }
   function cardInfo() { /* sostituita dalla scheda accanto alla carta */ }
 
+  const BACK_ART = ['+---------+', '|.-.-.-.-.|', '|-.-.-.-.-|', '|  .---.  |', '| ( (@) ) |', "|  '---'  |", '|-.-.-.-.-|', '|.-.-.-.-.|', '+---------+'].join('\n');
+  let prevHand = new Set();
+  let prevRow = new Set();
   function renderHand() {
     const playing = G && G.mode === 'play';
     el.end.disabled = !playing || busy || discardMode;
     renderDiscard();
     if (!playing) { el.hand.innerHTML = ''; el.piles.textContent = ''; return; }
     const tutCards = tut.active ? tut.allowed() : null;
+    let fresh = 0;
     el.hand.innerHTML = G.hand.map((c, i) => {
       const pv = R.preview(G, c);
+      const drawn = !prevHand.has(c.uid) && !prevRow.has(c.uid);
       const ok = R.canPlay(G, i) && !busy && (!tutCards || tutCards.includes(c.uid));
       const cls = [ok ? '' : 'dim', tutCards && tutCards.includes(c.uid) ? 'tut-target' : ''];
       const preview = pv ? `+${pv.pts}${pv.mult > 1 ? ` x${pv.mult}` : ''}` : (c.kind === 'battito' ? t('hand.newhand') : '');
@@ -1502,9 +1516,22 @@
       const off = i - (G.hand.length - 1) / 2;
       const rot = off * Math.min(4, 9 / half);
       const dy = off * off * Math.min(3, 12 / (half * half));
-      const fan = `--rot:${rot.toFixed(1)}deg;--dy:${dy.toFixed(1)}px`;
+      let fan = `--rot:${rot.toFixed(1)}deg;--dy:${dy.toFixed(1)}px`;
+      if (drawn) { cls.push('drawn'); fan += `;--fd:${(fresh++ * 0.07).toFixed(2)}s`; }
       return cardHtml(c, { cls, style: fan, data: `data-hand="${i}"`, preview: `${i + 1}: ${preview}`, note: tag });
     }).join('');
+    prevHand = new Set(G.hand.map((c) => c.uid));
+    prevRow = new Set(G.row.map((c) => c.uid));
+    // la carta mostra il dorso, si gira a meta' animazione
+    el.hand.querySelectorAll('.card.drawn').forEach((n) => {
+      const pre = n.querySelector('pre');
+      if (!pre) return;
+      const front = pre.textContent;
+      const delay = parseFloat(n.style.getPropertyValue('--fd')) * 1000 || 0;
+      pre.textContent = BACK_ART;
+      pre.classList.add('back');
+      setTimeout(() => { pre.textContent = front; pre.classList.remove('back'); }, delay + 210);
+    });
     // Se le carte non entrano in larghezza si sovrappongono quanto basta
     const first = el.hand.firstElementChild;
     if (first) {
@@ -1837,6 +1864,7 @@
         <span>${t('set.stroke')}</span><div>${tog('edges', t('set.edges'))} ${tog('dither', t('set.dither'))}</div>
         <span>${t('set.glint')}</span><div>${opt('glint', EYE_OPTS.glint)}</div>
         <span>${t('set.cards')}</span><div>${opt('cards', EYE_OPTS.cards)}</div>
+        <span>${t('set.screen')}</span><div>${tog('crt', t('set.crt'))}</div>
         <span>${t('set.morph')}</span><div>${opt('morph', EYE_OPTS.morph)}${G && G.boss ? ` <i>${t('set.bossNote')}</i>` : ''}</div>
         ${cinema ? `<span>${t('set.pose')}</span><div>${opt('pose', EYE_OPTS.pose)}</div>
         <span>${t('set.gaze')}</span><div>${opt('gaze', EYE_OPTS.gaze)}</div>` : `<span>${t('set.cinema')}</span><div><i>${t('set.cinemaNote')}</i> ${btn('cinema', t('set.openCinema'))}</div>`}
@@ -2082,6 +2110,7 @@
     document.body.classList.add('fatal');
     layoutEye(true);
     sfx.hit(1);
+    glitch(1);
     setTimeout(() => { if (eye) { eye.addBurst(1); eye.triggerBlink(false, true); } sfx.hit(1); }, 380);
     setTimeout(() => { if (eye) { eye.addBurst(1); eye.triggerTear(); eye.triggerTear(); } }, 700);
     setTimeout(() => { if (eye) { eye.triggerTear(); eye.triggerTear(); } sfx.win(); }, 1300);
@@ -2147,6 +2176,7 @@
         const [hit] = args;
         const share = hit.total / G.target;
         bigNumber(hit.total, share);
+        if (share >= 0.33) glitch(share);
         if (eye) eye.addBurst(share * 3);
         flashBar();
         if (share >= 0.16) hurt();
@@ -2257,9 +2287,11 @@
     eyeConfig.eyeMorph = b ? b.morph : eyeSet.morph;
     document.documentElement.setAttribute('data-iris', b ? b.iris : eyeSet.iris);
     document.documentElement.setAttribute('data-theme', eyeSet.theme);
+    document.body.classList.toggle('crt', !!eyeSet.crt);
   }
 
   function onSedutaStart() {
+    sessionVeil();
     lastRowMax = 5;
     lastTier = 0;
     if (G.boss) say('boss', G.boss, true);
@@ -2366,7 +2398,7 @@
     hit.list.forEach((pts, i) => {
       setTimeout(() => {
         const sl = slots[i];
-        if (sl) { sl.classList.add('fire'); floatAt(sl, `+${pts}`); }
+        if (sl) { sl.classList.add('fire'); floatAt(sl, `+${pts}`); trailTo(sl, `+${pts}`); }
         sfx.tick(i, pts);
       }, i * step);
     });
@@ -2377,6 +2409,78 @@
       update();
       tut.on('beat');
     }, hit.list.length * step + 120);
+  }
+
+  // Un numero vola dalla carta alla barra dell'occhio lasciando una scia di caratteri
+  function trailTo(node, text) {
+    const bar = $('s-bar');
+    if (!bar || !node.animate) return;
+    const a = node.getBoundingClientRect();
+    const b = bar.getBoundingClientRect();
+    const x0 = a.left + a.width / 2;
+    const y0 = a.top + a.height / 3;
+    const x1 = b.left + b.width * clamp(R.progress(G), 0.05, 0.95);
+    const y1 = b.top + b.height / 2;
+    const side = x0 < innerWidth / 2 ? -1 : 1;
+    const mx = (x0 + x1) / 2 + side * 140;
+    const my = (y0 + y1) / 2;
+    const at = (p) => [
+      (1 - p) * (1 - p) * x0 + 2 * (1 - p) * p * mx + p * p * x1,
+      (1 - p) * (1 - p) * y0 + 2 * (1 - p) * p * my + p * p * y1
+    ];
+    const color = getComputedStyle(node).color;
+    const dur = 620;
+    const f = document.createElement('div');
+    f.className = 'trail-num';
+    f.textContent = text;
+    f.style.color = color;
+    document.body.appendChild(f);
+    const frames = [];
+    for (let k = 0; k <= 10; k++) {
+      const [x, y] = at((k / 10) * (k / 10));
+      frames.push({ transform: `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${1.25 - k * 0.06})`, opacity: k === 10 ? 0.3 : 1 });
+    }
+    f.animate(frames, { duration: dur, easing: 'linear', fill: 'forwards' });
+    setTimeout(() => f.remove(), dur + 30);
+    const TR = '*+:\u00b7.';
+    for (let k = 1; k < 14; k++) {
+      setTimeout(() => {
+        const p = (k / 14) * (k / 14);
+        const [x, y] = at(p);
+        const d = document.createElement('div');
+        d.className = 'trail-dot';
+        d.textContent = TR[Math.min(TR.length - 1, Math.floor(Math.random() * 3) + Math.floor(k / 5))];
+        d.style.color = color;
+        d.style.left = x + 'px';
+        d.style.top = y + 'px';
+        document.body.appendChild(d);
+        setTimeout(() => d.remove(), 520);
+      }, (k / 14) * dur);
+    }
+  }
+
+  // Colpo enorme: per un attimo lo schermo "si rompe"
+  function glitch(power) {
+    document.body.classList.remove('glitch');
+    void document.body.offsetWidth;
+    document.body.style.setProperty('--gl', String(clamp(power, 0.4, 1)));
+    document.body.classList.add('glitch');
+    setTimeout(() => document.body.classList.remove('glitch'), 520);
+  }
+
+  // Tra una seduta e l'altra l'occhio si chiude: buio, numero della seduta, si riapre
+  function sessionVeil() {
+    if (!G) return;
+    const v = document.createElement('div');
+    v.className = 'veil';
+    const digits = String(G.seduta).split('').map((d) => digitRows(+d));
+    const big = digits[0].map((_, r) => digits.map((g) => g[r]).join('  ')).join('\n');
+    const boss = G.boss ? BOSSES[G.boss].name : '';
+    v.innerHTML = `<div class="lid top"></div><div class="lid bot"></div>
+      <div class="veil-in"><div class="veil-sub">${esc(t('veil.seduta'))}</div><pre class="veil-num">${esc(big)}</pre>
+      ${boss ? `<div class="veil-boss">${esc(boss)}</div>` : ''}</div>`;
+    document.body.appendChild(v);
+    setTimeout(() => v.remove(), 2400);
   }
 
   function floatAt(node, text) {
@@ -2526,7 +2630,7 @@
       const k = t.dataset.set;
       const v = t.dataset.val;
       if (k === 'zoom') eyeSet.zoom = Math.round(clamp(eyeSet.zoom + +v, 1, 2.2) * 10) / 10;
-      else if (k === 'edges' || k === 'dither') eyeSet[k] = !eyeSet[k];
+      else if (k === 'edges' || k === 'dither' || k === 'crt') eyeSet[k] = !eyeSet[k];
       else if (k === 'reset') Object.assign(eyeSet, EYE_DEFAULTS);
       else eyeSet[k] = v;
       return saveEye();
@@ -2700,13 +2804,14 @@
     const colored = eyeSet.theme === 'iride';
     const palette = [];
     for (let k = 0; k < 16; k++) palette.push(css.getPropertyValue('--p' + k).trim() || '#ddd');
+    for (const k of ['c', 'a', 'v']) palette.push(css.getPropertyValue('--k-' + k).trim() || '#ddd');
     const mono = css.getPropertyValue('--ascii-color').trim() || '#dde5f0';
     for (let r = 0; r < rows; r++) {
       const line = lines[r] || '';
       for (let c = 0; c < cols; c++) {
         const ch = line[c];
         if (!ch || ch === ' ') continue;
-        ctx.fillStyle = colored ? palette[engine.pal[r * cols + c] & 15] : mono;
+        ctx.fillStyle = colored ? palette[engine.pal[r * cols + c] & 31] || palette[14] : mono;
         ctx.fillText(ch, pad + c * cw, pad + r * lh);
       }
     }
@@ -3006,6 +3111,120 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     pointer.lastMove = simTime;
   }
 
+  /* ---- Sfondo d'umore: caratteri che scorrono dietro l'occhio; ai lati la scena del boss ---- */
+  // Disegnato su canvas: solo i caratteri visibili, sfumati verso il centro dove sta l'occhio
+  const moodBg = document.createElement('canvas');
+  moodBg.id = 'mood-bg';
+  moodBg.setAttribute('aria-hidden', 'true');
+  document.body.prepend(moodBg);
+  const mctx = moodBg.getContext('2d');
+  const bgCell = { w: 8.4, h: 15, ok: false };
+  function measureBg() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    moodBg.width = Math.round(innerWidth * dpr);
+    moodBg.height = Math.round(innerHeight * dpr);
+    mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    mctx.font = `14px ${getComputedStyle(document.body).fontFamily}`;
+    mctx.textBaseline = 'top';
+    bgCell.w = mctx.measureText('MMMMMMMMMM').width / 10 || 8.4;
+    bgCell.h = 15;
+    bgCell.ok = true;
+  }
+  window.addEventListener('resize', () => { bgCell.ok = false; });
+  const hash2 = (a, b) => {
+    let h = (a * 374761393 + b * 668265263) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  // vy: righe al secondo (positivo = cade), jitter: tremolio in colonne
+  const MOODS = {
+    calm: { chars: '.\u00b7:', dens: 0.03, vy: -0.5 },
+    happy: { chars: '+*.\u00b7', dens: 0.045, vy: -1.4, twinkle: true },
+    nervous: { chars: '.,:;', dens: 0.055, vy: 0.3, jitter: 1 },
+    angry: { chars: '#%x*!', dens: 0.1, vy: -3, jitter: 2 },
+    cry: { chars: "|'!,.", dens: 0.06, vy: 9 },
+    fear: { chars: '!?.:', dens: 0.06, vy: 0, jitter: 3 },
+    bored: { chars: 'zZ.', dens: 0.018, vy: -0.6 },
+    broken: { chars: '/\\_.', dens: 0.05, vy: 3 }
+  };
+  const EXPR_MOOD = {
+    neutro: 'calm', fissa: 'calm', allegro: 'happy', ride: 'happy', nervoso: 'nervous', arrabbiato: 'angry',
+    furia: 'angry', piange: 'cry', crollo: 'broken', paura: 'fear', sbadiglio: 'bored'
+  };
+  const BIONIC = ['+--+--', '|  |  ', '+--o--', '   |  '];
+  function bossChar(boss, c, r, edge) {
+    if (edge > 4 && hash2(c, r) < (edge - 4) / 4) return ' ';
+    if (boss === 'rettile') {
+      const ch = (c + r + Math.floor(simTime * 0.7)) % 2 ? '\\' : '/';
+      return hash2(c * 3, r) < 0.06 ? '<' : ch;
+    }
+    // bionico: circuito con un impulso che corre
+    if ((c * 3 + r * 7 + Math.floor(simTime * 14)) % 47 === 0) return '@';
+    return BIONIC[r % 4][c % 6];
+  }
+  const MOOD_COLOR = { calm: '#3c4a5c', happy: '#e3b04a', nervous: '#9a8a5a', angry: '#e0485e', cry: '#5d8fd8', fear: '#a77bf0', bored: '#4a5464', broken: '#5d8fd8' };
+  const MOOD_ALPHA = { calm: 0.55, happy: 0.5, nervous: 0.55, angry: 0.65, cry: 0.7, fear: 0.65, bored: 0.45, broken: 0.7 };
+  const BOSS_COLOR = { rettile: '#7a9a3c', bionico: '#3cc8a0' };
+  let bgNext = 0;
+  let bgShown = true;
+  function renderMoodBg(ex) {
+    if (simTime < bgNext) return;
+    bgNext = simTime + 0.085;
+    const hidden = cinema || !eye;
+    if (hidden) {
+      if (bgShown) { mctx.clearRect(0, 0, innerWidth, innerHeight); bgShown = false; }
+      return;
+    }
+    bgShown = true;
+    if (!bgCell.ok) measureBg();
+    const W = innerWidth;
+    const H = innerHeight;
+    mctx.clearRect(0, 0, W, H);
+    const cols = Math.ceil(W / bgCell.w);
+    const rows = Math.ceil(H / bgCell.h);
+    const mood = EXPR_MOOD[ex] || 'calm';
+    const m = MOODS[mood];
+    const tick = Math.floor(simTime * 12);
+    const cx = W / 2;
+    const cy = H * 0.4;
+    const base = MOOD_ALPHA[mood];
+    mctx.fillStyle = MOOD_COLOR[mood];
+    for (let r = 0; r < rows; r++) {
+      const yy = Math.floor(r - simTime * m.vy);
+      const jit = m.jitter ? Math.round((hash2(r, tick) - 0.5) * m.jitter * 2) : 0;
+      const py = r * bgCell.h;
+      const dy = (py - cy) / (H * 0.42);
+      for (let c = 0; c < cols; c++) {
+        const cc = c + jit;
+        let h = hash2(cc, yy);
+        if (h >= m.dens) continue;
+        if (m.twinkle && Math.sin(simTime * 3 + cc * 1.7 + yy) < -0.3) continue;
+        const px = c * bgCell.w;
+        const dx = (px - cx) / (W * 0.48);
+        const d = Math.hypot(dx, dy);
+        const a = clamp((d - 0.35) / 0.65, 0, 1) * base;
+        if (a < 0.03) continue;
+        mctx.globalAlpha = a;
+        mctx.fillText(m.chars[Math.floor(hash2(yy, cc + 7) * m.chars.length)], px, py);
+      }
+    }
+    // scena del boss ai lati dello schermo
+    const boss = G && G.boss && G.mode === 'play' ? G.boss : '';
+    if (boss) {
+      mctx.fillStyle = BOSS_COLOR[boss];
+      mctx.globalAlpha = 0.5;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const edge = Math.min(c, cols - 1 - c);
+          if (edge >= 9) { c = cols - 10; continue; }
+          const ch = bossChar(boss, c, r, edge);
+          if (ch !== ' ') mctx.fillText(ch, c * bgCell.w, r * bgCell.h);
+        }
+      }
+    }
+    mctx.globalAlpha = 1;
+  }
+
   let last = performance.now();
   let lastExpr = '';
   function frame(now) {
@@ -3044,6 +3263,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
       if (synth && synth.enabled) synth.updateFromEye(eye.getAudioState(eyeConfig));
       eye.damage = !G || cinema ? 0 : G.mode === 'won' ? 1 : G.mode === 'play' || G.mode === 'lost' ? R.progress(G) : 0;
       eye.crackSeed = G ? G.seduta * 7 + 3 : 1;
+      if (G && !G.scarSeed) G.scarSeed = 1 + Math.floor(Math.random() * 997);
+      eye.scars = G && !cinema ? G.seduta - 1 + (G.mode === 'won' ? 1 : 0) : 0;
+      eye.scarSeed = G ? G.scarSeed : 1;
+      eye.reflect = G && !cinema && G.mode === 'play' ? G.row.map((c) => (c.kind === 'lacrima' ? 'x' : c.color)) : [];
+      renderMoodBg(ex);
       if (ex !== lastExpr) { lastExpr = ex; renderProgress(); }
     }
     requestAnimationFrame(frame);

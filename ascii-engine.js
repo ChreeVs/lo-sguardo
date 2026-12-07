@@ -80,7 +80,7 @@
       if (col < 0 || col >= this.cols || row < 0 || row >= this.rows) return;
       const idx = row * this.cols + col;
       this.ovr[idx] = ch.charCodeAt(0);
-      this.pal[idx] = palIdx & 15;
+      this.pal[idx] = palIdx & 31;
     }
 
     stampText(col, row, text, palIdx = 14) {
@@ -90,7 +90,7 @@
         if (c >= 0 && c < this.cols) {
           const idx = row * this.cols + c;
           this.ovr[idx] = text.charCodeAt(i);
-          this.pal[idx] = palIdx & 15;
+          this.pal[idx] = palIdx & 31;
         }
       }
     }
@@ -221,7 +221,7 @@
             if (chHtml === ' ') {
               htmlRow += ' ';
             } else {
-              const p = pal[idx] & 15;
+              const p = pal[idx] & 31;
               if (p !== activePal) {
                 if (activePal !== -1) htmlRow += '</b>';
                 htmlRow += '<b class="p' + p + '">';

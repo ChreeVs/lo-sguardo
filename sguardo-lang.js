@@ -47,6 +47,7 @@ window.SGUARDO_I18N = {
       'phr.k.noia': 'Quando si annoia', 'phr.k.tier': 'Quando si incrina', 'phr.k.fear': 'Quando ha paura',
       'phr.k.empty': 'Quando non giochi carte', 'phr.k.rabbia': 'Quando si arrabbia', 'phr.k.shop': 'Dall\'Ottico',
       'phr.k.boss': 'I boss', 'phr.k.win': 'Quando crolla', 'phr.k.lost': 'Quando resiste',
+      'set.screen': 'schermo', 'set.crt': 'monitor CRT', 'veil.seduta': 'seduta',
       'tut.next': 'avanti', 'tut.hide': 'non mostrarla piu\'',
 
       'stat.session': 'seduta', 'stat.record': 'record', 'stat.beats': 'battiti', 'stat.tears': 'lacrime',
@@ -176,6 +177,7 @@ window.SGUARDO_I18N = {
       'phr.k.noia': 'When bored', 'phr.k.tier': 'When it cracks', 'phr.k.fear': 'When afraid',
       'phr.k.empty': 'When you play no cards', 'phr.k.rabbia': 'When angry', 'phr.k.shop': 'At the Optician',
       'phr.k.boss': 'The bosses', 'phr.k.win': 'When it collapses', 'phr.k.lost': 'When it holds',
+      'set.screen': 'screen', 'set.crt': 'CRT monitor', 'veil.seduta': 'session',
       'tut.next': 'next', 'tut.hide': 'don\'t show again',
 
       'stat.session': 'session', 'stat.record': 'record', 'stat.beats': 'blinks', 'stat.tears': 'tears',

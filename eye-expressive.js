@@ -75,8 +75,10 @@
         super.render(engine, t, pointer, config);
         this.softenGlint(engine);
         this.drawVeins(engine);
+        this.drawScars(engine);
         this.drawCracks(engine);
         this.drawBursts(engine, t);
+        this.drawReflections(engine, t);
         this.drawBrow(engine);
       }
       // Riflesso sulla cornea: nel motore originale e' un blocco di caratteri pieni
@@ -166,6 +168,57 @@
               if ((p >= 5 && p <= 7) || p === 15) engine.stampChar(c, r, ch, 1);
             }
           }
+        }
+      }
+      // Cicatrici: le sedute gia' superate lasciano segni sottili che restano per tutta la partita
+      drawScars(engine) {
+        const n = clamp(Math.floor(this.scars || 0), 0, 14);
+        if (!n) return;
+        const m = this.cellMap(engine);
+        let seed = (this.scarSeed || 5) * 7919 + 13;
+        const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+        for (let k = 0; k < n; k++) {
+          const th = rnd() * Math.PI * 2;
+          let x = Math.cos(th) * (0.55 + rnd() * 0.35);
+          let y = Math.sin(th) * (0.2 + rnd() * 0.2);
+          let dirx = rnd() - 0.5;
+          let diry = rnd() - 0.5;
+          const len = 0.1 + rnd() * 0.16;
+          for (let d = 0; d < len; d += 0.025) {
+            dirx += (rnd() - 0.5) * 0.6;
+            diry += (rnd() - 0.5) * 0.6;
+            const l = Math.hypot(dirx, diry) || 1;
+            x += (dirx / l) * 0.025;
+            y += (diry / l) * 0.025;
+            const slope = diry / (Math.abs(dirx) + 1e-3);
+            const ch = Math.abs(slope) < 0.35 ? '-' : Math.abs(slope) > 2.5 ? ':' : slope > 0 ? '/' : '\\';
+            const c = m.col(x);
+            const r = m.row(y);
+            if (r < 0 || r >= engine.rows || c < 0 || c >= engine.cols) continue;
+            const p = engine.pal[r * engine.cols + c];
+            if ((p >= 5 && p <= 7) || p === 15) engine.stampChar(c, r, ch, 2);
+          }
+        }
+      }
+      // Riflessi: le carte messe in fila si specchiano nell'iride, ognuna col suo colore
+      // (palette 16 ciano, 17 ambra, 18 viola, 13 lacrima)
+      drawReflections(engine, t) {
+        const list = this.reflect || [];
+        if (!list.length || this.getBlinkAmount() > 0.45) return;
+        const m = this.cellMap(engine);
+        const cx = 0.035 + this.gx * 0.72;
+        const cy = this.gy * 0.72;
+        const SYM = { c: ['o', 16], a: ['^', 17], v: ['*', 18], x: ['~', 13] };
+        const n = list.length;
+        for (let k = 0; k < n; k++) {
+          const [ch, pal] = SYM[list[k]] || SYM.x;
+          // arco in alto a sinistra della pupilla, come il riflesso di una finestra
+          const ang = Math.PI * (0.7 + (k - (n - 1) / 2) * 0.2) + Math.sin(t * 1.3 + k) * 0.03;
+          const rad = 0.1 + 0.008 * Math.sin(t * 2 + k * 1.7);
+          const c = m.col(cx + Math.cos(ang) * rad * 1.15);
+          const r = m.row(cy + Math.sin(ang) * rad * 0.9);
+          if (r < 0 || r >= engine.rows || c < 0 || c >= engine.cols) continue;
+          engine.stampChar(c, r, ch, pal);
         }
       }
       // Capillari: venature rosse che partono dagli angoli del bianco dell'occhio.

@@ -781,3 +781,75 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.7)); transition: none; }
 .drag-ghost.no-drop { opacity: 0.45; filter: grayscale(1); }
 .drop-mark { position: fixed; z-index: 8999; width: 2px; pointer-events: none; background: var(--k-c); box-shadow: 0 0 8px var(--k-c); }
+
+/* ================= GRAFICA IN PIU' ================= */
+html { background: #05060a; }
+body { background: transparent; }
+
+/* colori delle carte riflessi nell'iride */
+.ascii-art .p16 { color: var(--k-c); text-shadow: 0 0 6px currentColor; }
+.ascii-art .p17 { color: var(--k-a); text-shadow: 0 0 6px currentColor; }
+.ascii-art .p18 { color: var(--k-v); text-shadow: 0 0 6px currentColor; }
+
+/* sfondo d'umore e scena del boss (canvas) */
+#mood-bg { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; }
+
+/* scia dei punti */
+.trail-num { position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; font-weight: 700; font-size: 15px;
+  text-shadow: 0 0 10px currentColor; white-space: nowrap; }
+.trail-dot { position: fixed; z-index: 59; pointer-events: none; transform: translate(-50%, -50%); font-size: 13px;
+  text-shadow: 0 0 6px currentColor; animation: trailfade 0.5s ease-out forwards; }
+@keyframes trailfade { to { opacity: 0; transform: translate(-50%, -30%) scale(0.6); } }
+
+/* fili di catena tra le carte della fila */
+.slot.staged { position: relative; }
+.slot.staged[data-link]::before { content: attr(data-link); white-space: pre; position: absolute; top: 0; left: -1.55ch; width: 1.5ch;
+  text-align: center; font-size: 12px; line-height: 1.1; color: currentColor; opacity: 0.8; animation: linkpulse 1.6s ease-in-out infinite; }
+.slot.staged[data-hot="1"]::before { text-shadow: 0 0 8px currentColor; opacity: 1; font-weight: 700; }
+@keyframes linkpulse { 50% { opacity: 0.45; } }
+
+/* colpo enorme: glitch */
+body.glitch #eye-out { animation: glitch 0.5s steps(1) both; }
+body.glitch .s-main { animation: glitchmain 0.5s steps(1) both; }
+@keyframes glitch {
+  0% { clip-path: inset(10% 0 60% 0); transform: translate(calc(-14px * var(--gl)), 0); text-shadow: 3px 0 #ff2e5a, -3px 0 #2ee6ff; }
+  15% { clip-path: inset(55% 0 20% 0); transform: translate(calc(18px * var(--gl)), 0); }
+  30% { clip-path: inset(30% 0 40% 0); transform: translate(calc(-8px * var(--gl)), 2px); text-shadow: -4px 0 #ff2e5a, 4px 0 #2ee6ff; }
+  45% { clip-path: inset(0 0 80% 0); transform: translate(calc(10px * var(--gl)), 0); }
+  60% { clip-path: inset(70% 0 0 0); transform: translate(calc(-6px * var(--gl)), 0); }
+  75% { clip-path: none; transform: translate(3px, -1px); text-shadow: 2px 0 #ff2e5a, -2px 0 #2ee6ff; }
+  100% { clip-path: none; transform: none; text-shadow: none; }
+}
+@keyframes glitchmain { 0% { filter: hue-rotate(80deg) saturate(2); } 25% { filter: invert(0.15); } 50% { filter: none; transform: translateX(3px); } 75% { transform: translateX(-2px); } 100% { filter: none; transform: none; } }
+
+/* carta pescata: dorso, poi si gira */
+.card.drawn > pre { animation: cardflip 0.42s var(--fd, 0s) ease-in-out both; }
+.card > pre.back { color: #4a6080; background-image: none !important; -webkit-text-fill-color: currentColor; }
+@keyframes cardflip { 0% { transform: scaleX(1) translateY(-14px); } 50% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
+
+/* passaggio tra le sedute: le palpebre si chiudono e si riaprono */
+.veil { position: fixed; inset: 0; z-index: 80; pointer-events: none; display: grid; place-items: center; }
+.veil .lid { position: absolute; left: 0; right: 0; height: 50%; background: #05060a; }
+.veil .lid.top { top: 0; border-bottom: 1px solid #2a3640; animation: lidtop 2.4s cubic-bezier(.6,0,.3,1) both; }
+.veil .lid.bot { bottom: 0; border-top: 1px solid #2a3640; animation: lidbot 2.4s cubic-bezier(.6,0,.3,1) both; }
+.veil .lid.top::after, .veil .lid.bot::before { content: '=  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =  =';
+  position: absolute; left: 0; right: 0; white-space: nowrap; overflow: hidden; color: #2a3640; font-size: 12px; text-align: center; }
+.veil .lid.top::after { bottom: 2px; }
+.veil .lid.bot::before { top: 2px; }
+@keyframes lidtop { 0% { transform: translateY(-100%); } 18%, 78% { transform: translateY(0); } 100% { transform: translateY(-100%); } }
+@keyframes lidbot { 0% { transform: translateY(100%); } 18%, 78% { transform: translateY(0); } 100% { transform: translateY(100%); } }
+.veil-in { position: relative; text-align: center; animation: veilin 2.4s ease both; }
+.veil-sub { color: var(--dim); letter-spacing: 0.6em; font-size: 12px; text-transform: uppercase; }
+.veil-num { margin: 8px 0; color: var(--k-c); font-size: 20px; line-height: 1; text-shadow: 0 0 14px currentColor; }
+.veil-boss { color: #e0485e; letter-spacing: 0.2em; text-shadow: 0 0 10px currentColor; }
+@keyframes veilin { 0%, 18% { opacity: 0; transform: scale(0.9); } 30%, 70% { opacity: 1; transform: none; } 80%, 100% { opacity: 0; } }
+
+/* monitor CRT (impostazioni) */
+#crt { display: none; }
+body.crt #crt { display: block; position: fixed; inset: 0; z-index: 9990; pointer-events: none; border-radius: 26px / 34px;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.32) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 58%, rgba(0, 0, 0, 0.6) 100%);
+  box-shadow: 0 0 0 60px #000, inset 0 0 90px rgba(0, 0, 0, 0.75), inset 0 0 18px rgba(120, 200, 255, 0.08);
+  will-change: opacity; animation: crtflick 0.15s steps(2) infinite; }
+@keyframes crtflick { 50% { opacity: 0.93; } }

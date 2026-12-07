@@ -1172,7 +1172,22 @@
     return html + ']';
   }
 
-  const LENS_ART = ['  .-----.  ', ' /       \\ ', '|  (   )  |', ' \\       / ', "  '-----'  "].join('\n');
+  // Ogni lente ha il suo disegno e il suo colore (13 x 5)
+  const LENS_ART = {
+    lenteC: ['   .-----.   ', "  /  o o  \\  ", ' |  o O o  | ', "  \\  o o  /  ", "   '-----'   ", 'k-c'],
+    lenteA: ['   .-----.   ', "  /  ^ ^  \\  ", ' |  ^ A ^  | ', "  \\  ^ ^  /  ", "   '-----'   ", 'k-a'],
+    lenteV: ['   .-----.   ', "  /  * *  \\  ", ' |  * V *  | ', "  \\  * *  /  ", "   '-----'   ", 'k-v'],
+    monocolo: ['    .---.    ', '   ( 2 x )   ', "    '---'\\   ", '          \\  ', '           o ', 'k-x'],
+    spessa: ['  .=======.  ', ' ((  x3   )) ', ' ((  ( )  )) ', ' ((       )) ', "  '======='  ", 'k-o'],
+    prisma: ['      ^      ', '     / \\     ', '    /   \\ -o-', '   /     \\-^-', '  /_______\\-*', 'k-v'],
+    sole: [' ____   ____ ', '|####|-|####|', '|####| |####|', " '--'   '--' ", '   ~ zzz ~   ', 'k-a'],
+    bifocale: ['   .-----.   ', '  /   +1  \\  ', ' |---------| ', '  \\  ( )  /  ', "   '-----'   ", 'k-c'],
+    graffiata: ['   .-----.   ', '  /  \\ |  \\  ', ' |  1-+-2  | ', '  \\  / |  /  ', "   '-----'   ", 'k-r']
+  };
+  function lensArt(k) {
+    const a = LENS_ART[k] || LENS_ART.lenteC;
+    return { art: a.slice(0, 5).join('\n'), cls: a[5] };
+  }
 
   /* ---- Cornici ASCII per pannelli e finestre (si adattano da sole) ---- */
   const H_LINE = '-'.repeat(400);
@@ -1680,7 +1695,7 @@
         const can = !it.sold && G.lacrime >= it.price && !(it.type === 'lens' && G.lenses.length >= 3);
         const body = it.type === 'card'
           ? cardHtml(it.card, { cls: 'static', note: true })
-          : `<div class="lens"><pre class="k-c">${esc(LENS_ART)}</pre><b>${LENSES[it.lens].name}</b><div class="note">${LENSES[it.lens].desc}</div></div>`;
+          : `<div class="lens"><pre class="${lensArt(it.lens).cls}">${esc(lensArt(it.lens).art)}</pre><b>${LENSES[it.lens].name}</b><div class="note">${LENSES[it.lens].desc}</div></div>`;
         return `<div class="shop-item ${it.sold ? 'sold' : ''}">${body}
           <button class="ab" type="button" data-buy="${i}" ${can ? '' : 'disabled'}>${it.sold ? t('shop.sold') : `~${it.price}`}</button></div>`;
       }).join('');

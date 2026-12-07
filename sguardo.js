@@ -2400,7 +2400,121 @@
     update();
   }
 
+  /* ---- Trascinamento: riordina la mano e la fila, o sposta una carta dall'una all'altra ---- */
+  const drag = { src: null, from: -1, node: null, x0: 0, y0: 0, on: false, ghost: null, mark: null, dx: 0, dy: 0 };
+  let dragSuppress = false;
+  function dropTarget(x, y) {
+    const zones = [['row', el.row, '.slot.staged'], ['hand', el.hand, '[data-hand]']];
+    for (const [zone, box, sel] of zones) {
+      const r = box.getBoundingClientRect();
+      if (x < r.left - 40 || x > r.right + 40 || y < r.top - 30 || y > r.bottom + 30) continue;
+      const items = [...box.querySelectorAll(sel)];
+      let idx = items.length;
+      for (let i = 0; i < items.length; i++) {
+        const ir = items[i].getBoundingClientRect();
+        if (x < ir.left + ir.width / 2) { idx = i; break; }
+      }
+      return { zone, idx, items, box };
+    }
+    return null;
+  }
+  // Si puo' lasciare la carta li'? (la fila ha un massimo, il battito non ci va)
+  function dropOk(tg) {
+    if (!tg) return false;
+    if (tg.zone === drag.src) return true;
+    if (tg.zone === 'row') return R.canPlay(G, drag.from) && G.hand[drag.from].kind !== 'battito';
+    return true;
+  }
+  function endDrag() {
+    if (drag.ghost) drag.ghost.remove();
+    if (drag.mark) drag.mark.remove();
+    if (drag.node) drag.node.classList.remove('dragging');
+    document.body.classList.remove('is-dragging');
+    Object.assign(drag, { src: null, node: null, on: false, ghost: null, mark: null });
+  }
+  document.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !G || G.mode !== 'play' || busy || modal || discardMode || cinema || tut.active) return;
+    const n = e.target.closest('[data-hand],[data-row]');
+    if (!n) return;
+    drag.src = n.dataset.hand !== undefined ? 'hand' : 'row';
+    drag.from = +(drag.src === 'hand' ? n.dataset.hand : n.dataset.row);
+    drag.node = n;
+    drag.x0 = e.clientX;
+    drag.y0 = e.clientY;
+    drag.on = false;
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!drag.src) return;
+    if (!drag.on) {
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 8) return;
+      drag.on = true;
+      hideTip();
+      const r = drag.node.getBoundingClientRect();
+      drag.dx = drag.x0 - r.left;
+      drag.dy = drag.y0 - r.top;
+      drag.ghost = drag.node.cloneNode(true);
+      drag.ghost.classList.add('drag-ghost');
+      drag.ghost.removeAttribute('data-hand');
+      drag.ghost.removeAttribute('data-row');
+      drag.ghost.style.width = r.width + 'px';
+      document.body.appendChild(drag.ghost);
+      drag.mark = document.createElement('div');
+      drag.mark.className = 'drop-mark';
+      document.body.appendChild(drag.mark);
+      drag.node.classList.add('dragging');
+      document.body.classList.add('is-dragging');
+    }
+    drag.ghost.style.left = (e.clientX - drag.dx) + 'px';
+    drag.ghost.style.top = (e.clientY - drag.dy) + 'px';
+    const tg = dropTarget(e.clientX, e.clientY);
+    const ok = dropOk(tg);
+    drag.ghost.classList.toggle('no-drop', !!tg && !ok);
+    if (!ok) { drag.mark.style.display = 'none'; return; }
+    const br = tg.box.getBoundingClientRect();
+    let x;
+    if (!tg.items.length) x = br.left + 4;
+    else if (tg.idx < tg.items.length) x = tg.items[tg.idx].getBoundingClientRect().left - 5;
+    else x = tg.items[tg.items.length - 1].getBoundingClientRect().right + 3;
+    const ref = tg.items[0] ? tg.items[0].getBoundingClientRect() : br;
+    Object.assign(drag.mark.style, { display: 'block', left: x + 'px', top: ref.top + 'px', height: ref.height + 'px' });
+  });
+  document.addEventListener('pointerup', (e) => {
+    if (!drag.src) return;
+    if (!drag.on) { endDrag(); return; }
+    const tg = dropTarget(e.clientX, e.clientY);
+    const ok = dropOk(tg) && G && G.mode === 'play' && !busy;
+    const src = drag.src;
+    const from = drag.from;
+    endDrag();
+    dragSuppress = true;
+    setTimeout(() => { dragSuppress = false; }, 60);
+    if (!ok) return;
+    if (tg.zone === src) {
+      const arr = src === 'hand' ? G.hand : G.row;
+      let to = tg.idx;
+      if (to > from) to--;
+      if (to === from) return;
+      arr.splice(to, 0, arr.splice(from, 1)[0]);
+      if (src === 'row') sfx.place(R.pointsAt(G, G.row, to).mult);
+      else sfx.ui();
+    } else if (tg.zone === 'row') {
+      const card = G.hand.splice(from, 1)[0];
+      G.row.splice(tg.idx, 0, card);
+      G.stats.cards++;
+      sfx.place(R.pointsAt(G, G.row, tg.idx).mult);
+      const share = R.rowPoints(G).total / G.target;
+      if (share >= 0.16) react('nervoso', 0.8);
+    } else {
+      G.hand.splice(tg.idx, 0, G.row.splice(from, 1)[0]);
+      G.stats.cards--;
+      sfx.unplace();
+    }
+    update();
+  });
+  document.addEventListener('pointercancel', endDrag);
+
   document.addEventListener('click', (e) => {
+    if (dragSuppress) { dragSuppress = false; return; }
     const t = e.target.closest('[data-hand],[data-act],[data-buy],[data-remove],[data-set],[data-gift],[data-row],[data-upgrade]');
     if (!t || t.disabled) return;
     if (t.dataset.act || t.dataset.set || t.dataset.gift) sfx.ui();

@@ -772,3 +772,12 @@ ul.phrases li::before { content: '" '; color: var(--k-c); }
 ul.phrases li.locked { color: var(--dim); opacity: 0.55; letter-spacing: 0.04em; }
 ul.phrases li.locked::before { content: '? '; color: var(--dim); }
 #modal, #modal * { scrollbar-width: thin; scrollbar-color: #2a3640 transparent; }
+
+/* ---------- Trascinamento delle carte ---------- */
+.s-hand .card, .slot.staged { user-select: none; -webkit-user-select: none; touch-action: none; }
+body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select: none; }
+.card.dragging, .slot.dragging { opacity: 0.25; }
+.drag-ghost { position: fixed; z-index: 9000; pointer-events: none; margin: 0; transform: rotate(-3deg) scale(1.04) !important;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.7)); transition: none; }
+.drag-ghost.no-drop { opacity: 0.45; filter: grayscale(1); }
+.drop-mark { position: fixed; z-index: 8999; width: 2px; pointer-events: none; background: var(--k-c); box-shadow: 0 0 8px var(--k-c); }

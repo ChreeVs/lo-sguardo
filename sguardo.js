@@ -2309,6 +2309,7 @@
     endFatal();
     discardMode = false;
     marked = [];
+    busy = false;
     G = R.newRun();
     track('inizio');
     modal = null;
@@ -2323,10 +2324,20 @@
       tut.start();
     } else {
       tut.active = false;
-      if (GIFTS.some((g) => g.need <= store.get('record', 0))) modal = { kind: 'gift' };
     }
     applyLook();
     onSedutaStart();
+    // Il dono si sceglie quando le palpebre si sono riaperte, dopo l'animazione della prima seduta
+    if (!withTut && GIFTS.some((g) => g.need <= store.get('record', 0))) {
+      busy = true;
+      const run = G;
+      setTimeout(() => {
+        if (G !== run) return;
+        busy = false;
+        modal = { kind: 'gift' };
+        update();
+      }, 1900);
+    }
     update();
   }
 

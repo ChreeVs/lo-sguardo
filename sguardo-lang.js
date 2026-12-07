@@ -38,6 +38,7 @@ window.SGUARDO_I18N = {
       'board.unknown': 'Sconosciuto', 'board.tabSeduta': 'sedute', 'board.tabColpo': 'colpo migliore',
       'board.headHit': ' #   NOME                  COLPO  SEDUTA',
       'board.noColpo': 'la classifica dei colpi si attiva dopo lo script supabase-colpo.sql',
+      'set.cards': 'carte',
       'tut.next': 'avanti', 'tut.hide': 'non mostrarla piu\'',
 
       'stat.session': 'seduta', 'stat.record': 'record', 'stat.beats': 'battiti', 'stat.tears': 'lacrime',
@@ -156,6 +157,9 @@ window.SGUARDO_I18N = {
       'board.unknown': 'Unknown', 'board.tabSeduta': 'sessions', 'board.tabColpo': 'best strike',
       'board.headHit': ' #   NAME                 STRIKE  SESSION',
       'board.noColpo': 'the strike leaderboard turns on after running supabase-colpo.sql',
+      'set.cards': 'cards',
+      'opt.cards.auto': 'like the eye', 'opt.cards.classica': 'classic', 'opt.cards.editoriale': 'editorial',
+      'opt.cards.braille': 'braille', 'opt.cards.blocchi': 'blocks', 'opt.cards.cifre': 'digits',
       'tut.next': 'next', 'tut.hide': 'don\'t show again',
 
       'stat.session': 'session', 'stat.record': 'record', 'stat.beats': 'blinks', 'stat.tears': 'tears',

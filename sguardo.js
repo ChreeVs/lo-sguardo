@@ -847,7 +847,7 @@
   // Impostazioni dell'occhio (salvate nel browser)
   const EYE_DEFAULTS = {
     zoom: 1.5, detail: 'alto', charset: 'engraving', theme: 'iride', iris: 'cyan', edges: true, dither: false,
-    morph: 'human', pose: 'auto', gaze: 'mouse', glint: 'tenue'
+    morph: 'human', pose: 'auto', gaze: 'mouse', glint: 'tenue', cards: 'auto'
   };
   const eyeSet = Object.assign({}, EYE_DEFAULTS, store.get('eye', {}));
   let cinema = false; // modalita' cinema: solo l'occhio, a tutto schermo
@@ -859,6 +859,7 @@
       ['arrabbiato', 'arrabbiato'], ['furia', 'furioso'], ['piange', 'piange'], ['crollo', 'crollato']],
     gaze: [['mouse', 'segue il mouse'], ['center', 'guarda dritto'], ['auto', 'vaga da solo']],
     glint: [['spento', 'spento'], ['tenue', 'tenue'], ['medio', 'medio'], ['forte', 'forte']],
+    cards: [['auto', 'come l\'occhio'], ['classica', 'classiche'], ['editoriale', 'editoriali'], ['braille', 'braille'], ['blocchi', 'blocchi'], ['cifre', 'cifre']],
     detail: [['normale', 'normale'], ['alto', 'alto'], ['massimo', 'massimo']],
     charset: [['engraving', 'incisione'], ['editorial', 'editoriale'], ['braille', 'braille'], ['blocks', 'blocchi'], ['cyber', 'cifre']],
     theme: [['iride', 'a colori'], ['avorio', 'avorio'], ['fosforo', 'fosforo'], ['ambra', 'ambra']],
@@ -1078,24 +1079,57 @@
   function cardColor(card) { return card.kind === 'normal' ? card.color : 'x'; }
   function cardSym(card) { return card.kind === 'normal' ? COL[card.color].sym : card.kind === 'lacrima' ? '~' : '@'; }
 
+  // Stili delle carte, come i set di caratteri dell'occhio.
+  // tl/tr/bl/br angoli, h/v bordi (vr = bordo destro se diverso), fh bordo delle carte con effetto,
+  // fill = carattere delle cifre grandi ('val' = la cifra stessa della carta)
+  const CARD_STYLES = {
+    classica: { tl: '+', tr: '+', bl: '+', br: '+', h: '-', fh: '=', v: '|', fill: '#' },
+    editoriale: { tl: '.', tr: '.', bl: "'", br: "'", h: '-', fh: '~', v: ':', fill: '@' },
+    braille: { tl: '\u284F', tr: '\u28B9', bl: '\u28C7', br: '\u28F8', h: '\u2809', hb: '\u28C0', fh: '\u281B', fhb: '\u28E4', v: '\u2847', vr: '\u28B8', fill: '\u28FF' },
+    blocchi: { tl: '\u259B', tr: '\u259C', bl: '\u2599', br: '\u259F', h: '\u2580', hb: '\u2584', fh: '\u2588', fhb: '\u2588', v: '\u258C', vr: '\u2590', fill: '\u2588' },
+    cifre: { tl: '0', tr: '0', bl: '0', br: '0', h: '0', fh: '1', v: '1', fill: 'val' }
+  };
+  const CHARSET_TO_CARDS = { engraving: 'classica', editorial: 'editoriale', braille: 'braille', blocks: 'blocchi', cyber: 'cifre' };
+  function cardStyle() {
+    const k = eyeSet.cards === 'auto' || !CARD_STYLES[eyeSet.cards] ? CHARSET_TO_CARDS[eyeSet.charset] || 'classica' : eyeSet.cards;
+    return CARD_STYLES[k];
+  }
+  // Righe della cifra grande nello stile scelto
+  function digitRows(d, st = cardStyle()) {
+    const fill = st.fill === 'val' ? String(d % 10) : st.fill;
+    return DIGITS[d % 10].map((row) => row.replace(/#/g, fill));
+  }
+  // Bordi di una carta larga w caratteri interni
+  function edges(w, fx, st = cardStyle()) {
+    const top = st.tl + (fx ? st.fh : st.h).repeat(w) + st.tr;
+    const bot = st.bl + (fx ? (st.fhb || st.fh) : (st.hb || st.h)).repeat(w) + st.br;
+    return { top, bot, l: st.v, r: st.vr || st.v };
+  }
+
   function cardArt(card) {
+    const st = cardStyle();
     const s = cardSym(card);
     const s2 = card.color2 ? COL[card.color2].sym : s;
-    // Le carte con effetto hanno un bordo diverso: +=========+
-    let top = card.fx ? '+=========+' : '+---------+';
-    // carta potenziata all'Ottico: [+N] nel bordo in alto
-    if (card.up) top = top.slice(0, 6) + `[+${Math.min(card.up, 9)}]` + '+';
+    const e = edges(9, !!card.fx, st);
+    let top = e.top;
+    let bot = e.bot;
+    // carta potenziata all'Ottico: [+N] nel bordo in alto e in basso
+    if (card.up) {
+      const mark = `[+${Math.min(card.up, 9)}]`;
+      top = top.slice(0, 6) + mark + top.slice(10);
+      bot = bot.slice(0, 6) + mark + bot.slice(10);
+    }
     let mid;
     if (card.kind === 'battito') {
       mid = ['         ', '   .-.   ', '  ( @ )  ', "   '-'   ", '  < ! >  '];
     } else {
-      mid = DIGITS[card.value % 10].map((d) => `   ${d}   `);
+      mid = digitRows(card.value, st).map((d) => `   ${d}   `);
     }
     let foot;
     if (card.kind !== 'normal') foot = SPECIALS[card.kind].foot;
     else if (card.fx) foot = EFFECTS[card.fx].label;
     else foot = `${s}       ${s}`;
-    return [top, `|${s}       ${s2}|`, ...mid.map((m) => `|${m}|`), `|${foot}|`, top].join('\n');
+    return [top, `${e.l}${s}       ${s2}${e.r}`, ...mid.map((m) => `${e.l}${m}${e.r}`), `${e.l}${foot}${e.r}`, bot].join('\n');
   }
 
   function cardDesc(card) {
@@ -1116,11 +1150,12 @@
   }
 
   function slotArt(card, mult, n, locked) {
-    if (locked) return ['+-----+', '|/////|', '|/////|', '|/////|', '+-----+'].join('\n');
+    const e = edges(5, !!(card && card.fx));
+    if (locked) return [e.top, `${e.l}/////${e.r}`, `${e.l}/////${e.r}`, `${e.l}/////${e.r}`, e.bot].join('\n');
     if (!card) return ['.  .  .', '.     .', `.  ${n}  .`, '.     .', '.  .  .'].join('\n');
     const s = cardSym(card);
     const v = card.kind === 'lacrima' ? '~' : String(card.value);
-    return ['+-----+', `|${s}   ${s}|`, `|  ${v.padEnd(3)}|`, `|${('x' + mult).padStart(4)} |`, '+-----+'].join('\n');
+    return [e.top, `${e.l}${s}   ${s}${e.r}`, `${e.l}  ${v.padEnd(3)}${e.r}`, `${e.l}${('x' + mult).padStart(4)} ${e.r}`, e.bot].join('\n');
   }
 
   function barHtml(p, w = 38, ghost = 0) {
@@ -1296,8 +1331,8 @@
     const label = (card.kind !== 'normal' ? SPECIALS[card.kind].name : card.fx ? EFFECTS[card.fx].name : '').toUpperCase().slice(0, 7);
     const pad = Math.floor((7 - label.length) / 2);
     const mid = ' '.repeat(pad) + label + ' '.repeat(7 - label.length - pad);
-    const edge = card.fx ? '+=======+' : '+-------+';
-    return [edge, `|${s}     ${val}|`, `|${mid}|`, edge].join('\n');
+    const e = edges(7, !!card.fx);
+    return [e.top, `${e.l}${s}     ${val}${e.r}`, `${e.l}${mid}${e.r}`, e.bot].join('\n');
   }
   function miniHtml(card) {
     const bi = card.color2 ? ` style="--c1:var(--k-${card.color});--c2:var(--k-${card.color2})"` : '';
@@ -1716,6 +1751,7 @@
         <span>${t('set.iris')}</span><div>${opt('iris', EYE_OPTS.iris)}${eyeSet.theme !== 'iride' ? ` <i>${t('set.irisNote')}</i>` : ''}</div>
         <span>${t('set.stroke')}</span><div>${tog('edges', t('set.edges'))} ${tog('dither', t('set.dither'))}</div>
         <span>${t('set.glint')}</span><div>${opt('glint', EYE_OPTS.glint)}</div>
+        <span>${t('set.cards')}</span><div>${opt('cards', EYE_OPTS.cards)}</div>
         <span>${t('set.morph')}</span><div>${opt('morph', EYE_OPTS.morph)}${G && G.boss ? ` <i>${t('set.bossNote')}</i>` : ''}</div>
         ${cinema ? `<span>${t('set.pose')}</span><div>${opt('pose', EYE_OPTS.pose)}</div>
         <span>${t('set.gaze')}</span><div>${opt('gaze', EYE_OPTS.gaze)}</div>` : `<span>${t('set.cinema')}</span><div><i>${t('set.cinemaNote')}</i> ${btn('cinema', t('set.openCinema'))}</div>`}
@@ -1967,7 +2003,9 @@
   // Numero dei danni disegnato con le cifre ASCII grandi (le stesse delle carte)
   function bigNumber(n, share) {
     const PLUS = ['   ', ' # ', '###', ' # ', '   '];
-    const glyphs = [PLUS].concat(String(n).split('').map((d) => DIGITS[d]));
+    const st = cardStyle();
+    const plus = PLUS.map((r) => r.replace(/#/g, st.fill === 'val' ? '+' : st.fill));
+    const glyphs = [plus].concat(String(n).split('').map((d) => digitRows(+d, st)));
     const lines = [0, 1, 2, 3, 4].map((r) => glyphs.map((g) => g[r]).join(' '));
     const f = document.createElement('pre');
     const lvl = share >= 0.16 ? 'k-r' : share >= 0.08 ? 'k-o' : share >= 0.04 ? 'k-a' : 'k-c';
@@ -2496,7 +2534,7 @@
     box.className = 'countdown';
     document.body.appendChild(box);
     const show = (n) => {
-      box.textContent = DIGITS[n].join('\n');
+      box.textContent = digitRows(n).join('\n');
       box.classList.remove('beat');
       void box.offsetWidth;
       box.classList.add('beat');

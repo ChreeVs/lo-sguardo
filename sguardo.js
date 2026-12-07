@@ -218,7 +218,7 @@
         deck, drawPile: [], hand: [], row: [], discard: [],
         lacrime: 0, lenses: [], gaze: null, boss: null,
         mode: 'play', shop: null, removedThisShop: false,
-        lastGain: 0, stats: { cards: 0, best: 0, total: 0 }
+        lastGain: 0, stats: { cards: 0, best: 0, total: 0, bestHit: 0 }
       };
       R.startSeduta(G, 1);
       return G;
@@ -486,6 +486,7 @@
       G.lastGain = hit.total;
       G.lastHit = hit;
       G.stats.total += hit.total;
+      G.stats.bestHit = Math.max(G.stats.bestHit || 0, hit.total);
       for (const p of hit.list) G.stats.best = Math.max(G.stats.best, p);
       const maxChain = G.row.length ? Math.max(...R.chains(G.row).map((c) => c.chain)) : 0;
       const firstBlink = G.battiti === BATTITI + (R.lens(G, 'bifocale') ? 1 : 0) + (G.adrenaline || 0);
@@ -1415,14 +1416,17 @@
 
   /* ---- Classifica: online con Supabase (classifica-config.js), altrimenti locale ---- */
   const BOARD_CFG = window.SGUARDO_CLASSIFICA || {};
-  const boardOnline = !!(BOARD_CFG.url && BOARD_CFG.key);
+  // Da localhost (prove in locale) la classifica resta nel browser: niente punteggi finti online
+  const IS_LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  const boardOnline = !!(BOARD_CFG.url && BOARD_CFG.key) && !IS_LOCAL;
   const BOARD_API = boardOnline ? `${String(BOARD_CFG.url).replace(/\/+$/, '')}/rest/v1/classifica` : '';
   // Le nuove chiavi Supabase "sb_publishable_..." vanno solo nell'header apikey;
   // le vecchie chiavi "anon" (eyJ...) anche come Bearer.
   const BOARD_HEADERS = !boardOnline ? {}
     : String(BOARD_CFG.key).startsWith('sb_') ? { apikey: BOARD_CFG.key }
     : { apikey: BOARD_CFG.key, Authorization: `Bearer ${BOARD_CFG.key}` };
-  const board = { list: null, loading: false, sending: false, error: '' };
+  const board = { list: null, loading: false, sending: false, error: '', view: 'seduta' };
+  let boardHasColpo = true; // diventa false se la tabella online non ha ancora la colonna "colpo"
 
   function sortBoard(list) {
     return list.sort((x, y) => y.seduta - x.seduta || y.punti - x.punti || String(x.creato).localeCompare(String(y.creato)));
@@ -1433,11 +1437,21 @@
     board.error = '';
     try {
       if (boardOnline) {
-        const res = await fetch(`${BOARD_API}?select=nome,seduta,punti,creato&order=seduta.desc,punti.desc,creato.asc&limit=20`, { headers: BOARD_HEADERS });
+        const byHit = board.view === 'colpo';
+        const order = byHit ? 'colpo.desc,creato.asc' : 'seduta.desc,punti.desc,creato.asc';
+        let res = await fetch(`${BOARD_API}?select=nome,seduta,punti,colpo,creato&order=${order}&limit=20`, { headers: BOARD_HEADERS });
+        if (!res.ok && !byHit) {
+          // tabella senza la colonna "colpo": si legge la classifica classica
+          boardHasColpo = false;
+          res = await fetch(`${BOARD_API}?select=nome,seduta,punti,creato&order=${order}&limit=20`, { headers: BOARD_HEADERS });
+        }
         if (!res.ok) throw new Error('HTTP ' + res.status);
         board.list = await res.json();
       } else {
-        board.list = sortBoard(store.get('board', [])).slice(0, 20);
+        const local = store.get('board', []);
+        board.list = (board.view === 'colpo'
+          ? local.slice().sort((x, y) => (y.colpo || 0) - (x.colpo || 0))
+          : sortBoard(local)).slice(0, 20);
       }
     } catch (e) {
       board.error = t('board.err');
@@ -1448,40 +1462,61 @@
     frameify();
   }
 
-  async function boardSubmit() {
-    if (!G || G.mode !== 'lost' || G.boardSent || board.sending) return;
-    const input = $('board-name');
-    const nome = (input ? input.value : '').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, 16);
-    if (!nome) { board.error = t('board.noname'); renderModal(); frameify(); return; }
-    store.set('nome', nome);
-    const entry = { nome, seduta: G.seduta, punti: G.stats.total };
-    board.sending = true;
-    board.error = '';
-    renderModal();
-    frameify();
+  // Invia il punteggio della partita finita: con il nome scritto, oppure "Sconosciuto"
+  async function boardPost(nome, quiet) {
+    if (!G || G.boardSent) return false;
+    G.boardSent = true;
+    const entry = { nome, seduta: G.seduta, punti: G.stats.total, colpo: G.stats.bestHit || 0 };
     try {
       if (boardOnline) {
-        const res = await fetch(BOARD_API, {
+        const send = (body) => fetch(BOARD_API, {
           method: 'POST',
+          keepalive: true,
           headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, BOARD_HEADERS),
-          body: JSON.stringify(entry)
+          body: JSON.stringify(body)
         });
+        let res = await send(entry);
+        if (!res.ok) {
+          // la tabella non ha ancora la colonna "colpo": si salva senza
+          const plain = Object.assign({}, entry);
+          delete plain.colpo;
+          res = await send(plain);
+        }
         if (!res.ok) throw new Error('HTTP ' + res.status);
       } else {
         const local = store.get('board', []);
         local.push(Object.assign({ creato: new Date().toISOString() }, entry));
         store.set('board', sortBoard(local).slice(0, 50));
       }
-      G.boardSent = true;
+      return true;
     } catch (e) {
-      board.error = t('board.sendErr');
+      G.boardSent = false;
+      if (!quiet) board.error = t('board.sendErr');
+      return false;
     }
+  }
+
+  async function boardSubmit() {
+    if (!G || G.mode !== 'lost' || G.boardSent || board.sending) return;
+    const input = $('board-name');
+    const nome = (input ? input.value : '').replace(/[^\p{L}\p{N} _.\-]/gu, '').trim().slice(0, 16);
+    if (!nome) { board.error = t('board.noname'); renderModal(); frameify(); return; }
+    store.set('nome', nome);
+    board.sending = true;
+    board.error = '';
+    renderModal();
+    frameify();
+    await boardPost(nome);
     board.sending = false;
     await boardFetch();
   }
 
-  // Contatore anonimo delle partite (tabella "partite"): solo inserimenti, mai letture.
-  // In locale (localhost) non invia nulla, cosi' le prove non sporcano le statistiche.
+  // Partita finita senza nome: si salva comunque come "Sconosciuto" quando si esce dalla schermata
+  function boardAutoSave() {
+    if (G && G.mode === 'lost' && !G.boardSent) boardPost(t('board.unknown'), true);
+  }
+  window.addEventListener('pagehide', boardAutoSave);
+
   const TRACK_ON = boardOnline && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   function newRunId() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -1505,9 +1540,11 @@
     if (board.loading && !board.list) return `<pre class="board">${t('board.loading')}</pre>`;
     const list = board.list || [];
     if (!list.length) return `<pre class="board">${t('board.empty')}</pre>`;
-    const head = t('board.head');
+    const byHit = board.view === 'colpo';
+    const head = byHit ? t('board.headHit') : t('board.head');
     const lines = list.map((e, i) => {
       const n = String(i + 1).padStart(2) + '.';
+      if (byHit) return `${n}  ${String(e.nome).slice(0, 16).padEnd(16)}  ${String(e.colpo || 0).padStart(9)}  ${String(e.seduta).padStart(6)}`;
       return `${n}  ${String(e.nome).slice(0, 16).padEnd(16)}  ${String(e.seduta).padStart(6)}  ${String(e.punti).padStart(9)}`;
     });
     return `<pre class="board"><b>${head}</b>\n${'-'.repeat(head.length)}\n${esc(lines.join('\n'))}</pre>`;
@@ -1643,7 +1680,7 @@
         <p>${t('lost.text', { s: G.seduta, m: G.target - G.score, r: rec })}<br>
         ${(G.newGifts || []).map((g) => `<span class="k-a">${t('lost.gift', { name: g.name, desc: g.desc })}</span><br>`).join('')}
         ${nextGift ? `<span class="muted">${t('lost.nextGift', { n: nextGift.need, name: nextGift.name })}</span><br>` : ''}
-        <span class="muted">${t('lost.stats', { t: G.stats.total, c: G.stats.cards, b: G.stats.best })}</span></p>
+        <span class="muted">${t('lost.stats', { t: G.stats.total, c: G.stats.cards, b: G.stats.best, h: G.stats.bestHit || 0 })}</span></p>
         ${form}
         ${board.error ? `<p class="k-r">${esc(board.error)}</p>` : ''}
         ${G.boardSent ? boardTable() : ''}
@@ -1660,6 +1697,11 @@
       b.innerHTML = `<h2>${t('board.title')}</h2>
         <p class="muted">${boardOnline ? t('board.online') : t('board.localNote')}</p>
         ${board.error ? `<p class="k-r">${esc(board.error)}</p>` : ''}
+        <div class="btn-row board-tabs">
+          <button class="ab ${board.view === 'seduta' ? 'primary' : ''}" type="button" data-act="board-view-seduta">${board.view === 'seduta' ? '(o)' : '( )'} ${t('board.tabSeduta')}</button>
+          <button class="ab ${board.view === 'colpo' ? 'primary' : ''}" type="button" data-act="board-view-colpo">${board.view === 'colpo' ? '(o)' : '( )'} ${t('board.tabColpo')}</button>
+        </div>
+        ${board.view === 'colpo' && boardOnline && !boardHasColpo ? `<p class="muted">${t('board.noColpo')}</p>` : ''}
         ${boardTable()}
         <div class="btn-row">${btn('board-refresh', t('board.refresh'))}${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'settings') {
@@ -2084,6 +2126,7 @@
   }
 
   function startGame(withTut) {
+    boardAutoSave();
     endDefeat();
     endFatal();
     discardMode = false;
@@ -2269,6 +2312,7 @@
       modal = null;
       update();
     } else if (a === 'board-open') { modal = { kind: 'board' }; update(); boardFetch(); }
+    else if (a === 'board-view-seduta' || a === 'board-view-colpo') { board.view = a.slice(11); board.list = null; update(); boardFetch(); }
     else if (a === 'tut-hide') { tut.active = false; store.set('tutDone', true); store.set('noHelp', true); update(); }
     else if (a === 'gift-none') { modal = null; update(); }
     else if (a === 'cinema') toggleCinema();
@@ -2285,6 +2329,7 @@
     else if (a === 'board-send') boardSubmit();
     else if (a === 'board-refresh') boardFetch();
     else if (a === 'restart') {
+      boardAutoSave();
       endDefeat();
       endFatal();
       titleIntro = true; G = null; modal = null; tut.active = false; speech.text = ''; applyLook(); update(); }

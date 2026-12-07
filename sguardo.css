@@ -853,3 +853,17 @@ body.crt #crt { display: block; position: fixed; inset: 0; z-index: 9990; pointe
   box-shadow: 0 0 0 60px #000, inset 0 0 90px rgba(0, 0, 0, 0.75), inset 0 0 18px rgba(120, 200, 255, 0.08);
   will-change: opacity; animation: crtflick 0.15s steps(2) infinite; }
 @keyframes crtflick { 50% { opacity: 0.93; } }
+
+/* ---------- Obiettivi e livelli ---------- */
+.toast { position: fixed; right: 16px; z-index: 95; display: flex; flex-direction: column; gap: 2px; padding: 8px 14px;
+  background: rgba(5, 6, 10, 0.94); border: 1px solid var(--k-a); color: var(--k-a); font-size: 12px; max-width: 34ch;
+  box-shadow: 0 0 18px rgba(227, 176, 74, 0.25); animation: toastin 4.2s ease both; pointer-events: none; }
+.toast b { letter-spacing: 0.08em; }
+.toast span { color: var(--ink); }
+@keyframes toastin { 0% { opacity: 0; transform: translateX(30px); } 8%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(30px); } }
+ul.ach-list { list-style: none; margin: 0 0 10px; padding: 0; font-size: 12px; line-height: 1.5; }
+ul.ach-list li { color: var(--dim); }
+ul.ach-list li.on b { color: var(--k-c); }
+.start-level { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 6px 0; font-size: 12px; }
+.start-level b { font-size: 15px; min-width: 1.5ch; text-align: center; }
+.cat-lens.locked { opacity: 0.6; }

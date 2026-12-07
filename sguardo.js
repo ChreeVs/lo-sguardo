@@ -738,10 +738,29 @@
         master = ctx.createGain();
         master.gain.value = vol * 0.85;
         master.connect(ctx.destination);
+        // eco metallico: da' a tutti i suoni una coda "da astronave"
+        const dl = ctx.createDelay(1);
+        dl.delayTime.value = 0.13;
+        const fb = ctx.createGain();
+        fb.gain.value = 0.32;
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'bandpass';
+        lp.frequency.value = 1800;
+        lp.Q.value = 0.7;
+        const wet = ctx.createGain();
+        wet.gain.value = 0.3;
+        master.connect(dl);
+        dl.connect(lp);
+        lp.connect(fb);
+        fb.connect(dl);
+        lp.connect(wet);
+        wet.connect(ctx.destination);
       }
       if (ctx.state === 'suspended') ctx.resume();
       return ctx;
     }
+    // o.fm = { r: rapporto, d: profondita' } modulazione di frequenza (suono metallico/elettronico)
+    // o.lfo = { rate, depth } vibrato veloce (gorgoglio robotico)
     function tone(freq, dur, o = {}) {
       const c = ac();
       if (!c) return;
@@ -751,14 +770,34 @@
       osc.type = o.type || 'sine';
       osc.frequency.setValueAtTime(freq, t);
       if (o.slide) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freq * o.slide), t + dur);
+      const mods = [];
+      if (o.fm) {
+        const m = c.createOscillator();
+        const mg = c.createGain();
+        m.frequency.value = freq * o.fm.r;
+        mg.gain.value = freq * o.fm.d;
+        m.connect(mg);
+        mg.connect(osc.frequency);
+        mods.push(m);
+      }
+      if (o.lfo) {
+        const m = c.createOscillator();
+        const mg = c.createGain();
+        m.type = 'square';
+        m.frequency.value = o.lfo.rate;
+        mg.gain.value = freq * o.lfo.depth;
+        m.connect(mg);
+        mg.connect(osc.frequency);
+        mods.push(m);
+      }
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(o.gain || 0.2, t + (o.attack || 0.005));
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       osc.connect(g);
       g.connect(master);
-      osc.start(t);
-      osc.stop(t + dur + 0.02);
+      for (const m of [osc, ...mods]) { m.start(t); m.stop(t + dur + 0.02); }
     }
+    // rumore filtrato; o.to = frequenza finale del filtro (sweep), o.band = filtro passa-banda
     function noise(dur, o = {}) {
       const c = ac();
       if (!c) return;
@@ -769,8 +808,10 @@
       const src = c.createBufferSource();
       src.buffer = buf;
       const f = c.createBiquadFilter();
-      f.type = 'lowpass';
-      f.frequency.value = o.freq || 800;
+      f.type = o.band ? 'bandpass' : 'lowpass';
+      if (o.band) f.Q.value = 6;
+      f.frequency.setValueAtTime(o.freq || 800, t);
+      if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t + dur);
       const g = c.createGain();
       g.gain.value = o.gain || 0.2;
       src.connect(f);
@@ -795,38 +836,42 @@
         const now = performance.now();
         if (now - lastHover < 45) return;
         lastHover = now;
-        tone(note(sc(v), 660), 0.05, { gain: 0.035 });
+        tone(note(sc(v), 1320), 0.04, { gain: 0.03, slide: 1.25, fm: { r: 2.01, d: 0.6 } });
       },
-      ui() { tone(1200, 0.035, { type: 'square', gain: 0.02 }); },
+      ui() { tone(2600, 0.03, { type: 'square', gain: 0.014, slide: 0.55 }); },
       place(mult) {
-        tone(note(sc(mult + 1), 330), 0.16, { type: 'triangle', gain: 0.16 });
-        tone(note(sc(mult + 1) + 12, 330), 0.08, { gain: 0.05, at: 0.02 });
+        tone(note(sc(mult + 1), 440), 0.14, { type: 'square', gain: 0.05, slide: 1.7, fm: { r: 0.5, d: 0.4 } });
+        tone(note(sc(mult + 1) + 12, 440), 0.1, { gain: 0.05, at: 0.03, fm: { r: 3.5, d: 1.2 } });
       },
-      unplace() { tone(520, 0.12, { type: 'triangle', gain: 0.12, slide: 0.6 }); },
-      shuffle() { noise(0.18, { gain: 0.12, freq: 2400 }); tone(300, 0.15, { type: 'triangle', gain: 0.08, slide: 1.8 }); },
+      unplace() { tone(1100, 0.15, { type: 'square', gain: 0.045, slide: 0.3 }); },
+      shuffle() {
+        for (let k = 0; k < 7; k++) tone(600 + Math.random() * 1800, 0.03, { type: 'square', gain: 0.025, at: k * 0.028 });
+        noise(0.25, { gain: 0.1, freq: 600, to: 5000, band: true });
+      },
       tick(i) {
-        tone(note(sc(i * 2), 392), 0.18, { type: 'square', gain: 0.06 });
-        tone(note(sc(i * 2) + 12, 392), 0.12, { gain: 0.05 });
+        tone(note(sc(i * 2), 523), 0.13, { type: 'square', gain: 0.04, fm: { r: 3, d: 1.5 } });
+        tone(note(sc(i * 2) + 12, 523), 0.09, { gain: 0.04, slide: 1.2 });
       },
       hit(share) {
         const big = clamp(share / 0.25, 0, 1);
-        tone(140, 0.35 + big * 0.3, { gain: 0.35 + big * 0.25, slide: 0.35 });
-        noise(0.15 + big * 0.25, { gain: 0.12 + big * 0.25, freq: 600 + big * 2400 });
-        if (big > 0.6) tone(70, 0.6, { type: 'sawtooth', gain: 0.1, slide: 0.5 });
+        tone(180, 0.4 + big * 0.35, { gain: 0.35 + big * 0.25, slide: 0.2 });
+        tone(900, 0.18 + big * 0.2, { type: 'sawtooth', gain: 0.05 + big * 0.06, slide: 0.15, fm: { r: 1.41, d: 2 } });
+        noise(0.2 + big * 0.35, { gain: 0.14 + big * 0.25, freq: 4000 + big * 3000, to: 200, band: true });
+        if (big > 0.6) tone(55, 0.8, { type: 'sawtooth', gain: 0.1, slide: 0.5, lfo: { rate: 18, depth: 0.08 } });
       },
-      laugh() { [0, 0.12, 0.24].forEach((at, k) => tone(700 - k * 60, 0.09, { type: 'triangle', gain: 0.08, at, slide: 1.15 })); },
-      noia() { tone(440, 0.5, { type: 'triangle', gain: 0.1, slide: 0.5 }); },
+      laugh() { [0, 0.13, 0.26].forEach((at, k) => tone(620 - k * 70, 0.1, { type: 'square', gain: 0.04, at, lfo: { rate: 45, depth: 0.12 } })); },
+      noia() { tone(700, 0.8, { type: 'sawtooth', gain: 0.05, slide: 0.12, lfo: { rate: 9, depth: 0.04 } }); },
       win() {
-        [0, 4, 7, 12, 16].forEach((n, k) => tone(note(n, 392), 0.5, { type: 'triangle', gain: 0.12, at: k * 0.08 }));
-        noise(0.6, { gain: 0.05, freq: 6000, at: 0.3 });
+        [0, 4, 7, 12, 16, 19].forEach((n, k) => tone(note(n, 523), 0.6, { gain: 0.1, at: k * 0.07, fm: { r: 3.5, d: 0.9 } }));
+        noise(0.9, { gain: 0.06, freq: 2000, to: 9000, band: true, at: 0.25 });
       },
-      lost() { [0, -3, -7].forEach((n, k) => tone(note(n, 262), 0.6, { gain: 0.14, at: k * 0.22, slide: 0.92 })); },
-      coin() { tone(988, 0.08, { type: 'square', gain: 0.05 }); tone(1318, 0.25, { type: 'square', gain: 0.05, at: 0.07 }); },
-      record() { [0, 4, 7, 12, 7, 12, 16].forEach((n, k) => tone(note(n, 523), 0.18, { type: 'square', gain: 0.045, at: 0.9 + k * 0.09 })); },
-      snap() { noise(0.12, { gain: 0.25, freq: 5000 }); tone(1800, 0.05, { type: 'square', gain: 0.04 }); },
-      newBeat() { tone(220, 0.12, { gain: 0.05, slide: 1.5 }); },
+      lost() { [0, -3, -7].forEach((n, k) => tone(note(n, 262), 0.7, { type: 'sawtooth', gain: 0.07, at: k * 0.24, slide: 0.85, lfo: { rate: 7, depth: 0.02 } })); },
+      coin() { tone(1200, 0.06, { type: 'square', gain: 0.04, slide: 1.5 }); tone(1800, 0.3, { gain: 0.05, at: 0.06, fm: { r: 3.5, d: 1 } }); },
+      record() { [0, 4, 7, 12, 7, 12, 16, 24].forEach((n, k) => tone(note(n, 523), 0.16, { type: 'square', gain: 0.035, at: 0.9 + k * 0.07, fm: { r: 2, d: 0.3 } })); },
+      snap() { noise(0.1, { gain: 0.25, freq: 6000, to: 1500, band: true }); tone(2400, 0.06, { type: 'square', gain: 0.03, slide: 0.4 }); },
+      newBeat() { tone(160, 0.25, { gain: 0.06, slide: 3, fm: { r: 2, d: 0.5 } }); },
       heartbeat() {
-        [0, 0.18, 0.75, 0.93].forEach((at, k) => tone(k % 2 ? 48 : 58, 0.14, { gain: 0.32, at, slide: 0.7 }));
+        [0, 0.18, 0.75, 0.93].forEach((at, k) => tone(k % 2 ? 48 : 58, 0.16, { gain: 0.32, at, slide: 0.6, fm: { r: 0.5, d: 0.3 } }));
       }
     };
   })();
@@ -983,12 +1028,33 @@
       ['Per un pelo... ero quasi pronto a lasciarmi vedere.', 'Mi rialzo. Ma qualcosa resta incrinato. Lo sai.']
     ],
     boss: [
-      (b) => (b === 'rettile'
-        ? 'Sangue freddo. Ho smesso di sentire tanto tempo fa. Fuori dal mio sguardo non esisti.'
-        : 'Mi hanno sostituito i pezzi che facevano male. Moltiplicatore limitato a x3. Anche il dolore.')
+      'Sangue freddo. Ho smesso di sentire tanto tempo fa. Fuori dal mio sguardo non esisti.',
+      'Mi hanno sostituito i pezzi che facevano male. Moltiplicatore limitato a x3. Anche il dolore.'
     ],
     shop: ['L\'Ottico. Vai pure a comprarti occhi migliori.', 'Ti aspetto. Ho tempo. Ho sempre tempo per aspettare.']
   };
+
+  function addLines(base, more) {
+    if (!base || !more) return;
+    for (const k of Object.keys(more)) {
+      if (!base[k]) { base[k] = more[k]; continue; }
+      if (Array.isArray(base[k][0])) more[k].forEach((list, i) => { if (base[k][i]) base[k][i].push(...list); });
+      else base[k].push(...more[k]);
+    }
+  }
+  const MORE_LINES = window.SGUARDO_MORE_LINES || {};
+  addLines(LINES, MORE_LINES.it);
+  if (I18N.en && I18N.en.data) addLines(I18N.en.data.LINES, MORE_LINES.en);
+
+  // Frasi gia' sentite: id "categoria.livello.numero" (o "categoria.numero"), uguale in ogni lingua
+  const heard = new Set(store.get('heard', []));
+  function markHeard(id) {
+    if (heard.has(id)) return;
+    heard.add(id);
+    store.set('heard', [...heard]);
+  }
+  // Categorie del glossario, nell'ordine in cui compaiono
+  const GLOSS_KINDS = ['start', 'first', 'weak', 'mid', 'strong', 'beat', 'noia', 'tier', 'fear', 'empty', 'rabbia', 'shop', 'boss', 'win', 'lost'];
 
   // Livello di danno: 0 intatto, 1 graffiato, 2 ferito, 3 grave, 4 a pezzi
   function tier() {
@@ -1002,13 +1068,16 @@
     if (!force && simTime < speech.cool) return;
     let pool = LINES[kind];
     if (!pool) return;
-    if (Array.isArray(pool[0])) pool = pool[Math.min(tier(), pool.length - 1)];
+    let lv = -1;
+    if (Array.isArray(pool[0])) { lv = Math.min(tier(), pool.length - 1); pool = pool[lv]; }
+    const all = pool;
     const color = G && G.gaze ? COL[G.gaze].name.toLowerCase() : null;
+    if (kind === 'boss') pool = [all[Math.max(0, Object.keys(BOSSES).indexOf(arg))]];
     pool = pool.filter((t) => typeof t !== 'string' || !t.includes('{c}') || color);
     if (!pool.length) return;
     let t = pick(pool);
     if (t === speech.text && pool.length > 1) t = pick(pool.filter((x) => x !== t));
-    if (typeof t === 'function') t = t(arg);
+    markHeard(kind + (lv >= 0 ? '.' + lv : '') + '.' + all.indexOf(t));
     t = t.replace(/\{c\}/g, color || '');
     speech.text = t;
     speech.shown = 0;
@@ -1669,6 +1738,7 @@
             <span${d(2.0)}>${btn('start-tut', t('start.tutorial'))}</span>
             <span${d(2.1)}>${btn('board-open', t('start.board'))}</span>
             <span${d(2.15)}>${btn('catalog', t('start.catalog'))}</span>
+            <span${d(2.18)}>${btn('phrases', t('start.phrases'))}</span>
             <span${d(2.2)}>${btn('cinema', t('start.cinema'))}</span>
           </div>
           <div class="start-opts"${d(2.4)}>
@@ -1776,6 +1846,29 @@
       b.innerHTML = `<h2>${t('wall.title')}</h2><div class="guide"><p>${t('wall.text')}</p>
         <p>${t('wall.link')}</p>
         <p><input class="wall-url" id="wall-url" readonly value="${esc(wallpaperUrl())}" /> ${btn('wall-copy', t('wall.copy'))}</p></div>
+        <div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
+    } else if (kind === 'phrases') {
+      const tiers = [0, 1, 2, 3, 4].map((n) => t('phr.tier' + n));
+      const bossNames = Object.keys(BOSSES).map((k) => BOSSES[k].name);
+      let got = 0;
+      let tot = 0;
+      const row = (txt, id, tag) => {
+        tot++;
+        const on = heard.has(id);
+        if (on) got++;
+        const shown = on ? esc(txt.replace(/\{c\}/g, t('phr.color'))) : esc(txt.replace(/[^\s.,!?'"]/g, '\u00b7'));
+        return `<li class="${on ? '' : 'locked'}">${tag ? `<span class="muted">${esc(tag)} ::</span> ` : ''}${shown}</li>`;
+      };
+      const groups = GLOSS_KINDS.filter((k) => LINES[k] && LINES[k].length).map((k) => {
+        const pool = LINES[k];
+        let items;
+        if (Array.isArray(pool[0])) items = pool.map((list, lv) => list.map((x, i) => row(x, `${k}.${lv}.${i}`, tiers[lv])).join('')).join('');
+        else items = pool.map((x, i) => row(x, `${k}.${i}`, k === 'boss' ? bossNames[i] : '')).join('');
+        return `<h3>&gt; ${t('phr.k.' + k)}</h3><ul class="phrases">${items}</ul>`;
+      }).join('');
+      b.innerHTML = `<h2>${t('phr.title')}</h2>
+        <p class="muted">${t('phr.count', { n: got, t: tot })}</p>
+        <div class="catalog">${groups}</div>
         <div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'catalog') {
       const ex = (k) => `<div class="cat-ex">${esc(EXAMPLES[k])}</div>${exampleHtml(k, true)}`;
@@ -2086,7 +2179,7 @@
       } else if (kind === 'empty') {
         react('sbadiglio', 2.6);
         floatText('. . .', 'k-x', 50, 40);
-        setTimeout(() => sayText(pick(LINES.empty)), 200);
+        setTimeout(() => say('empty', null, true), 200);
       } else if (kind === 'event') {
         const ev = EVENTS[args[0].id];
         banner(ev.title, eventDesc(G), 'event');
@@ -2342,6 +2435,7 @@
     else if (a === 'back') { modal = null; update(); }
     else if (a === 'again') startGame(false);
     else if (a === 'catalog') { modal = { kind: 'catalog' }; update(); }
+    else if (a === 'phrases') { modal = { kind: 'phrases' }; update(); }
     else if (a === 'discard') { discardMode = true; marked = []; update(); }
     else if (a === 'discard-cancel') { discardMode = false; marked = []; update(); }
     else if (a === 'discard-ok') confirmDiscard();
@@ -2815,7 +2909,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
         el.eyeOut.classList.toggle('fear', fear);
         if (fear) {
           sfx.heartbeat();
-          sayText(pick(LINES.fear));
+          say('fear', null, true);
         }
       }
       const ex = currentExpr();

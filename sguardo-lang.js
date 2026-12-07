@@ -39,6 +39,14 @@ window.SGUARDO_I18N = {
       'board.headHit': ' #   NOME                  COLPO  SEDUTA',
       'board.noColpo': 'la classifica dei colpi si attiva dopo lo script supabase-colpo.sql',
       'set.cards': 'carte',
+      'side.phrases': 'frasi', 'start.phrases': 'Le frasi dell\'occhio', 'phr.title': 'Le frasi dell\'occhio',
+      'phr.count': 'hai sentito {n} frasi su {t} :: le altre si sbloccano giocando', 'phr.color': '[colore]',
+      'phr.tier0': 'intatto', 'phr.tier1': 'graffiato', 'phr.tier2': 'ferito', 'phr.tier3': 'grave', 'phr.tier4': 'a pezzi',
+      'phr.k.start': 'Quando inizia la seduta', 'phr.k.first': 'Prima della prima carta', 'phr.k.weak': 'Dopo un colpo debole',
+      'phr.k.mid': 'Dopo un colpo medio', 'phr.k.strong': 'Dopo un colpo forte', 'phr.k.beat': 'A ogni nuovo battito',
+      'phr.k.noia': 'Quando si annoia', 'phr.k.tier': 'Quando si incrina', 'phr.k.fear': 'Quando ha paura',
+      'phr.k.empty': 'Quando non giochi carte', 'phr.k.rabbia': 'Quando si arrabbia', 'phr.k.shop': 'Dall\'Ottico',
+      'phr.k.boss': 'I boss', 'phr.k.win': 'Quando crolla', 'phr.k.lost': 'Quando resiste',
       'tut.next': 'avanti', 'tut.hide': 'non mostrarla piu\'',
 
       'stat.session': 'seduta', 'stat.record': 'record', 'stat.beats': 'battiti', 'stat.tears': 'lacrime',
@@ -160,6 +168,14 @@ window.SGUARDO_I18N = {
       'set.cards': 'cards',
       'opt.cards.auto': 'like the eye', 'opt.cards.classica': 'classic', 'opt.cards.editoriale': 'editorial',
       'opt.cards.braille': 'braille', 'opt.cards.blocchi': 'blocks', 'opt.cards.cifre': 'digits',
+      'side.phrases': 'phrases', 'start.phrases': 'The eye\'s phrases', 'phr.title': 'The eye\'s phrases',
+      'phr.count': 'you have heard {n} of {t} phrases :: the rest unlock as you play', 'phr.color': '[colour]',
+      'phr.tier0': 'intact', 'phr.tier1': 'scratched', 'phr.tier2': 'wounded', 'phr.tier3': 'badly hurt', 'phr.tier4': 'in pieces',
+      'phr.k.start': 'When the session starts', 'phr.k.first': 'Before the first card', 'phr.k.weak': 'After a weak hit',
+      'phr.k.mid': 'After a medium hit', 'phr.k.strong': 'After a strong hit', 'phr.k.beat': 'At every new blink',
+      'phr.k.noia': 'When bored', 'phr.k.tier': 'When it cracks', 'phr.k.fear': 'When afraid',
+      'phr.k.empty': 'When you play no cards', 'phr.k.rabbia': 'When angry', 'phr.k.shop': 'At the Optician',
+      'phr.k.boss': 'The bosses', 'phr.k.win': 'When it collapses', 'phr.k.lost': 'When it holds',
       'tut.next': 'next', 'tut.hide': 'don\'t show again',
 
       'stat.session': 'session', 'stat.record': 'record', 'stat.beats': 'blinks', 'stat.tears': 'tears',
@@ -402,9 +418,8 @@ window.SGUARDO_I18N = {
           ['That was close... I was almost ready to let myself be seen.', 'I get up. But something stays cracked. You know it.']
         ],
         boss: [
-          (b) => (b === 'rettile'
-            ? 'Cold blood. I stopped feeling long ago. Outside my gaze, you do not exist.'
-            : 'They replaced the parts that hurt. Multiplier capped at x3. Pain too.')
+          'Cold blood. I stopped feeling long ago. Outside my gaze, you do not exist.',
+          'They replaced the parts that hurt. Multiplier capped at x3. Pain too.'
         ],
         shop: ['The Optician. Go ahead, buy yourself better eyes.', 'I will wait. I have time. I always have time to wait.']
       }

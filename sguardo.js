@@ -1189,7 +1189,8 @@
     if (!G) { el.stats.innerHTML = ''; return; }
     const maxB = BATTITI + (R.lens(G, 'bifocale') ? 1 : 0);
     let beats = '';
-    for (let i = 0; i < maxB; i++) beats += i < G.battiti ? '<b class="k-c">(o)</b>' : '<i>(-)</i>';
+    // un carattere per battito, cosi' anche 5 o 6 battiti stanno su una riga
+    for (let i = 0; i < Math.max(maxB, G.battiti); i++) beats += i < G.battiti ? '<b class="k-c">o</b> ' : '<i>-</i> ';
     const rec = store.get('record', 0);
     const parts = [
       `${t('stat.session')} <b>${G.seduta}</b>`,

@@ -3562,13 +3562,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
   if (DIRECTOR) {
     document.body.classList.add('director');
     window.Sguardo.dir = {
-      startGame, play, closeBeat, toggleCinema, update, nextPhase, endFatal, applyLook, onSedutaStart, sayText, react,
+      startGame, play, closeBeat, toggleCinema, update, nextPhase, endFatal, applyLook, onSedutaStart, sayText, react, setLang,
       setPose(p) { dirPose = p; },
       setLook(l) { dirLook = l; applyLook(); },
       async music(on) { if (synth && !!synth.enabled !== on) await toggleAudio(); },
       get busy() { return busy; },
       get eye() { return eye; },
-      LANG
+      get LANG() { return LANG; }
     };
   }
 })();

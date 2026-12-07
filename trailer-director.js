@@ -1,8 +1,8 @@
 /* ==========================================================================
    LO SGUARDO — Regista del trailer
    Si attiva solo con sguardo.html?trailer : il gioco vero si gioca da solo
-   seguendo il copione, con scritte sopra. Si puo' registrare la scheda
-   (con l'audio) e scaricare il video.
+   seguendo il copione, con scritte, effetti e una musica tutta sua.
+   Si puo' registrare la scheda (con l'audio) e scaricare il video.
    ========================================================================== */
 (function () {
   'use strict';
@@ -26,7 +26,7 @@
       stats: ['Occhi da sfidare.', 'Sguardi sempre piu\' duri.', 'Frasi da scoprire.', 'Zero pieta\'.'],
       c6: 'Fallo crollare.',
       sub: 'Un deckbuilder in ASCII con un occhio che ti giudica.', soon: 'PROSSIMAMENTE', end: '...lui ti aspetta.',
-      menu: 'Il trailer si gioca da solo nel gioco vero (circa un minuto, con audio).',
+      menu: 'Il trailer si gioca da solo nel gioco vero (circa un minuto, con musica).',
       tip: 'Per un video pulito: metti il browser a schermo intero (F11) prima di partire. Per registrare, scegli "questa scheda" e attiva "condividi audio della scheda".',
       play: '[ guarda ]', rec: '[ registra il video ]', lang: '[ english ]', again: '[ rivedi ]', saved: 'Video salvato: lo-sguardo-trailer.webm',
       norec: 'Questo browser non permette di registrare la scheda: usa Chrome o Edge, oppure un programma come OBS.'
@@ -41,7 +41,7 @@
       stats: ['Eyes to challenge.', 'Gazes that only get harder.', 'Phrases to discover.', 'Zero mercy.'],
       c6: 'Make it collapse.',
       sub: 'An ASCII deckbuilder with an eye that judges you.', soon: 'COMING SOON', end: '...it is waiting for you.',
-      menu: 'The trailer plays itself inside the real game (about one minute, with sound).',
+      menu: 'The trailer plays itself inside the real game (about one minute, with music).',
       tip: 'For a clean video: make the browser full screen (F11) before starting. To record, pick "this tab" and turn on "share tab audio".',
       play: '[ watch ]', rec: '[ record the video ]', lang: '[ italiano ]', again: '[ watch again ]', saved: 'Video saved: lo-sguardo-trailer.webm',
       norec: 'This browser cannot record the tab: use Chrome or Edge, or a program like OBS.'
@@ -56,26 +56,227 @@
 | |___| |_| |   ___) | |_| | |_| |/ ___ \|  _ <| |_| | |_| |
 |_____|\___/   |____/ \____|\___//_/   \_\_| \_\____/ \___/`.replace(/^\n/, '');
 
-  /* ------------------------------------------------------------------ livello delle scritte */
+  /* ------------------------------------------------------------------ MUSICA del trailer
+     Brano originale sintetizzato: La minore, 112 bpm. Le sezioni cambiano col copione,
+     i colpi (impatti, risalite, fruscii) cadono esattamente sui tagli. */
+  const M = (() => {
+    let ac = null;
+    let out = null;
+    let timer = null;
+    let next = 0;
+    let step = 0;
+    let section = 'off';
+    const BPM = 112;
+    const S16 = 60 / BPM / 4;
+    const f = (m) => 440 * Math.pow(2, (m - 69) / 12);
+    // giro di accordi: La-, Fa, Re-, Mi
+    const CHORDS = [[57, 60, 64], [53, 57, 60], [50, 53, 57], [52, 56, 59]];
+    function init() {
+      if (ac) return;
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      const comp = ac.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.ratio.value = 4;
+      comp.connect(ac.destination);
+      out = ac.createGain();
+      out.gain.value = 0.75;
+      out.connect(comp);
+      // eco in battuta (tre sedicesimi)
+      const dl = ac.createDelay(1);
+      dl.delayTime.value = S16 * 3;
+      const fb = ac.createGain();
+      fb.gain.value = 0.3;
+      const lp = ac.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2600;
+      const wet = ac.createGain();
+      wet.gain.value = 0.22;
+      out.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(wet); wet.connect(comp);
+    }
+    function env(g, t, a, peak, d) {
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(peak, t + a);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+    }
+    function osc(type, freq, t, dur, peak, o = {}) {
+      const s = ac.createOscillator();
+      const g = ac.createGain();
+      s.type = type;
+      s.frequency.setValueAtTime(freq, t);
+      if (o.to) s.frequency.exponentialRampToValueAtTime(o.to, t + (o.glide || dur));
+      if (o.detune) s.detune.value = o.detune;
+      let node = s;
+      if (o.lp) {
+        const fl = ac.createBiquadFilter();
+        fl.type = 'lowpass';
+        fl.frequency.setValueAtTime(o.lp, t);
+        if (o.lpTo) fl.frequency.exponentialRampToValueAtTime(o.lpTo, t + dur);
+        fl.Q.value = o.q || 1;
+        s.connect(fl);
+        node = fl;
+      }
+      node.connect(g);
+      g.connect(out);
+      env(g, t, o.a || 0.004, peak, dur);
+      s.start(t);
+      s.stop(t + (o.a || 0) + dur + 0.1);
+    }
+    function noise(t, dur, peak, o = {}) {
+      const len = Math.max(0.05, dur + (o.a || 0));
+      const buf = ac.createBuffer(1, Math.ceil(ac.sampleRate * len), ac.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const s = ac.createBufferSource();
+      s.buffer = buf;
+      const fl = ac.createBiquadFilter();
+      fl.type = o.type || 'highpass';
+      fl.frequency.setValueAtTime(o.freq || 7000, t);
+      if (o.to) fl.frequency.exponentialRampToValueAtTime(o.to, t + len);
+      fl.Q.value = o.q || 0.7;
+      const g = ac.createGain();
+      s.connect(fl); fl.connect(g); g.connect(out);
+      env(g, t, o.a || 0.002, peak, dur);
+      s.start(t);
+      s.stop(t + len + 0.1);
+    }
+    const kick = (t, p = 0.9) => osc('sine', 150, t, 0.32, p, { to: 42, glide: 0.12 });
+    const snare = (t) => { noise(t, 0.16, 0.32, { type: 'bandpass', freq: 1900, q: 0.8 }); osc('triangle', 190, t, 0.09, 0.18, { to: 120 }); };
+    const hat = (t, p = 0.08, open) => noise(t, open ? 0.16 : 0.04, p, { freq: 8000 });
+    const bass = (t, m, d) => osc('sawtooth', f(m), t, d, 0.24, { lp: 380, lpTo: 140, q: 6 });
+    const arp = (t, m, p = 0.06) => osc('square', f(m), t, S16 * 1.6, p, { lp: 2600, q: 2 });
+    const pad = (t, chord, d, p = 0.05) => chord.forEach((m, i) => {
+      osc('sawtooth', f(m - 12), t, d, p, { a: 0.35, lp: 900, detune: (i - 1) * 9 });
+      osc('sawtooth', f(m - 12), t, d, p * 0.7, { a: 0.35, lp: 900, detune: -(i - 1) * 9 + 5 });
+    });
+    function play(s, t) {
+      const pos = s % 16;
+      const bar = Math.floor(s / 16) % 4;
+      const ch = CHORDS[bar];
+      const root = ch[0] - 24;
+      const sec = section;
+      if (sec === 'off') return;
+      if (pos === 0 && sec !== 'drop') pad(t, ch, S16 * 15, sec === 'outro' ? 0.035 : 0.045);
+      if (sec === 'intro') {
+        if (pos === 0 || pos === 3) kick(t, pos === 0 ? 0.5 : 0.3); // battito del cuore
+        if (pos === 8) osc('sine', f(root), t, S16 * 6, 0.18);
+      } else if (sec === 'build') {
+        if (pos % 4 === 0) kick(t, 0.55);
+        if (pos % 2 === 0) hat(t, 0.05);
+        if (pos % 2 === 0) arp(t, ch[(pos / 2) % 3] + 12, 0.035);
+        if (pos % 4 === 2) bass(t, root, S16 * 1.5);
+      } else if (sec === 'main' || sec === 'drop') {
+        const loud = sec === 'drop' ? 1.15 : 1;
+        if (pos % 4 === 0) kick(t, 0.9 * loud);
+        if (pos === 4 || pos === 12) snare(t);
+        if (pos % 4 === 2) hat(t, 0.1 * loud, true); else if (pos % 2 === 1) hat(t, 0.05);
+        if (pos % 2 === 0) bass(t, root + (pos === 14 ? 12 : 0), S16 * 1.7);
+        arp(t, ch[pos % 3] + 12 + (pos >= 8 && sec === 'drop' ? 12 : 0), 0.045 * loud);
+        if (sec === 'drop' && pos === 0) pad(t, ch, S16 * 15, 0.05);
+      } else if (sec === 'tension') {
+        if (pos === 0 || pos === 3 || pos === 8 || pos === 11) kick(t, pos % 8 === 0 ? 0.7 : 0.45);
+        if (pos % 2 === 0) arp(t, ch[0] + 24, 0.02);
+      } else if (sec === 'outro') {
+        if (pos === 0) osc('sine', f(root), t, S16 * 12, 0.14);
+      }
+    }
+    function tick() {
+      while (next < ac.currentTime + 0.12) { play(step, next); next += S16; step++; }
+    }
+    return {
+      start() {
+        init();
+        if (ac.state === 'suspended') ac.resume();
+        out.gain.cancelScheduledValues(ac.currentTime);
+        out.gain.value = 0.75;
+        next = ac.currentTime + 0.05;
+        step = 0;
+        section = 'off';
+        clearInterval(timer);
+        timer = setInterval(tick, 25);
+      },
+      // cambia sezione: entra sul prossimo battito
+      to(sec) {
+        section = sec;
+        if (ac) { const s4 = Math.ceil(step / 4) * 4; next += (s4 - step) * S16; step = s4; }
+      },
+      stop() { clearInterval(timer); section = 'off'; },
+      impact() {
+        if (!ac) return;
+        const t = ac.currentTime + 0.01;
+        osc('sine', 120, t, 1.3, 1, { to: 30, glide: 0.5 });
+        noise(t, 0.9, 0.5, { type: 'lowpass', freq: 9000, to: 150 });
+        osc('sawtooth', 55, t, 1.1, 0.16, { lp: 400, lpTo: 60 });
+        noise(t, 1.4, 0.16, { freq: 6000 });
+      },
+      whoosh() { if (ac) noise(ac.currentTime, 0.35, 0.2, { type: 'bandpass', freq: 500, to: 7000, a: 0.12, q: 1.5 }); },
+      riser(sec) {
+        if (!ac) return;
+        const t = ac.currentTime;
+        noise(t, 0.05, 0.3, { type: 'bandpass', freq: 300, to: 9000, a: sec, q: 2 });
+        osc('sawtooth', 110, t, 0.05, 0.08, { a: sec, to: 880, glide: sec, lp: 3000 });
+      },
+      stab() { if (ac) { const t = ac.currentTime; CHORDS[0].forEach((m) => osc('sawtooth', f(m), t, 0.5, 0.09, { lp: 3000, lpTo: 300 })); kick(t, 1); } },
+      fadeOut(sec) { if (out) out.gain.setTargetAtTime(0.0001, ac.currentTime, sec / 3); }
+    };
+  })();
+
+  /* ------------------------------------------------------------------ livello delle scritte ed effetti */
   const layer = document.createElement('div');
   layer.id = 'dir-layer';
-  layer.innerHTML = `<div id="dir-black"></div><div id="dir-center"></div>
+  layer.innerHTML = `<div id="dir-black"></div><div id="dir-flash"></div><div id="dir-center"></div>
     <div class="dir-cap" id="dir-top"></div><div class="dir-cap" id="dir-bottom"></div><div class="dir-bubble" id="dir-bubble"></div>`;
   document.body.appendChild(layer);
-  const black = (mode) => { const b = $('dir-black'); b.classList.toggle('on', mode === true); b.classList.toggle('half', mode === 'half'); };
+  function black(mode, instant) {
+    const b = $('dir-black');
+    b.style.transition = instant ? 'none' : '';
+    b.classList.toggle('on', mode === true);
+    b.classList.toggle('half', mode === 'half');
+    if (instant) void b.offsetWidth;
+  }
   const center = (html) => { $('dir-center').innerHTML = html || ''; };
   function cap(where, text, cls) {
     const n = $(where === 'top' ? 'dir-top' : 'dir-bottom');
     if (!text) { n.classList.remove('on'); return; }
-    n.className = 'dir-cap on' + (cls ? ' ' + cls : '');
+    n.className = 'dir-cap' + (cls ? ' ' + cls : '');
     n.textContent = text;
+    void n.offsetWidth;
+    n.classList.add('on');
   }
   function bubble(text) { const n = $('dir-bubble'); n.textContent = text || ''; n.classList.toggle('on', !!text); }
+  // effetti: lampo, scossone, zoom della "telecamera" sull'occhio, glitch
+  function flash(strength = 1) {
+    $('dir-flash').animate([{ opacity: 0.85 * strength }, { opacity: 0 }], { duration: 380, easing: 'ease-out' });
+  }
+  function shake(power = 1, ms = 420) {
+    const k = [];
+    for (let i = 0; i < 8; i++) k.push({ transform: `translate(${(Math.random() - 0.5) * 22 * power}px, ${(Math.random() - 0.5) * 14 * power}px)` });
+    k.push({ transform: 'none' });
+    document.querySelector('.s-main').animate(k, { duration: ms, easing: 'linear' });
+    $('eye-wrap').parentElement.animate(k, { duration: ms, easing: 'linear' });
+  }
+  function zoom(z, ms = 350) {
+    const w = $('eye-wrap');
+    w.style.transition = ms ? `transform ${ms}ms cubic-bezier(.2,.8,.2,1)` : 'none';
+    w.style.transform = z === 1 ? '' : `scale(${z})`;
+  }
+  async function punch(z = 1.4, hold = 120) { zoom(z, 90); await sleep(hold); zoom(1, 650); }
+  function glitch() {
+    document.body.classList.remove('glitch');
+    void document.body.offsetWidth;
+    document.body.style.setProperty('--gl', '1');
+    document.body.classList.add('glitch');
+    setTimeout(() => document.body.classList.remove('glitch'), 520);
+  }
+  function hit(strength = 1) { M.impact(); flash(strength); shake(strength); glitch(); punch(1 + 0.35 * strength); }
   // scrive una frase lettera per lettera al centro dello schermo
-  async function typeCenter(text, cls, perChar = 45) {
+  async function typeCenter(text, cls, perChar = 42) {
     center(`<div class="dir-big ${cls || ''}"></div>`);
     const n = $('dir-center').firstChild;
     for (let i = 1; i <= text.length; i++) { n.textContent = text.slice(0, i); await sleep(perChar); }
+  }
+  // parola che "sbatte" sullo schermo
+  function slam(text, cls) {
+    $('dir-center').insertAdjacentHTML('beforeend', `<div class="dir-slam ${cls || ''}">${text}</div>`);
   }
 
   /* ------------------------------------------------------------------ aiuti per giocare */
@@ -87,37 +288,58 @@
     if (i >= 0) D.play(i);
     await sleep(wait);
   }
-  // aspetta che il gioco finisca le sue animazioni
   async function idle(max = 6000) { const t0 = performance.now(); while (D.busy && performance.now() - t0 < max) await sleep(60); }
   function clickAct(act) { const b = document.querySelector(`[data-act="${act}"]`); if (b) b.click(); return !!b; }
 
   /* ------------------------------------------------------------------ il copione */
   async function run() {
-    // apertura: buio, l'occhio chiuso dietro
+    D.setLang(LANG);
+    M.start();
     D.toggleCinema(true);
     D.setLook({ iris: 'cyan', morph: 'human' });
     D.setPose('crollo');
-    black(true);
-    await sleep(700);
-    await typeCenter(T('t1'));
-    await sleep(1300);
-    await typeCenter(T('t2'), 'ciano');
+    black(true, true);
+    await sleep(500);
+
+    // GANCIO: l'occhio si spalanca di colpo e ti fissa
+    D.setPose('fissa');
+    zoom(1.55, 0);
+    black(false, true);
+    M.impact();
+    flash(1);
+    shake(1);
+    glitch();
     await sleep(1500);
+    black(true, true);
+    zoom(1, 0);
+    M.to('intro');
+    await sleep(500);
+    await typeCenter(T('t1'));
+    await sleep(1100);
+    await typeCenter(T('t2'), 'ciano');
+    await sleep(1000);
+    M.riser(1.2);
+    await sleep(1200);
     center('');
+
     // l'occhio si apre
     D.setPose('neutro');
     black(false);
-    await sleep(1200);
+    M.to('build');
+    M.stab();
+    await sleep(1000);
     cap('bottom', T('c1'));
-    await sleep(2400);
+    await sleep(2200);
     D.setPose('ride');
+    punch(1.15, 200);
     bubble(T('s1'));
     cap('bottom', T('c2'));
-    await sleep(3200);
+    await sleep(3000);
     bubble('');
     cap('bottom', '');
 
     // GIOCO 1: catena e colpo forte
+    M.whoosh();
     D.setPose(null);
     D.setLook(null);
     D.toggleCinema(false);
@@ -133,18 +355,24 @@
     D.applyLook();
     D.onSedutaStart();
     D.update();
-    await sleep(2700);
+    M.to('main');
+    await sleep(2600);
     cap('top', T('g1'));
-    await sleep(500);
-    for (const k of [0, 1, 3, 4]) await playUid(h1[k].uid, 900);
+    await sleep(400);
+    for (const k of [0, 1, 3, 4]) await playUid(h1[k].uid, 850);
     cap('top', T('g2'));
-    await sleep(1200);
+    M.to('tension');
+    M.riser(1.1);
+    await sleep(1150);
     cap('top', '');
     D.closeBeat();
-    await sleep(1500);
-    cap('bottom', T('g3'));
+    await sleep(560);
+    hit(1);
+    M.to('drop');
+    await sleep(900);
+    cap('bottom', T('g3'), 'slamcap');
     await idle();
-    await sleep(1400);
+    await sleep(1200);
     cap('bottom', '');
 
     // secondo battito: il colpo che lo fa crollare, poi l'Ottico
@@ -156,29 +384,33 @@
       G.intent = { id: 'calma' };
       G.score = Math.max(G.score, G.target - 15);
       D.update();
-      await sleep(500);
-      for (const k of [0, 1, 2]) await playUid(h2[k].uid, 650);
+      await sleep(400);
+      for (const k of [0, 1, 2]) await playUid(h2[k].uid, 550);
       D.closeBeat();
-      await idle(8000);
       await sleep(600);
+      hit(0.7);
+      await idle(8000);
+      await sleep(500);
     }
-    if (S.G.mode === 'won') { clickAct('continue'); await sleep(900); }
+    if (S.G.mode === 'won') { M.whoosh(); clickAct('continue'); await sleep(800); }
     G = S.G;
+    M.to('main');
     if (G.mode === 'shop') {
       G.lacrime = 30;
-      // un paio di lenti in vetrina per la scena
       if (!G.shop.some((it) => it.type === 'lens')) G.shop.push({ type: 'lens', lens: 'prisma', price: 6 }, { type: 'lens', lens: 'monocolo', price: 6 });
       D.update();
       cap('top', T('g4'));
-      await sleep(1700);
+      await sleep(1600);
       const li = G.shop.findIndex((it) => it.type === 'lens');
       const b = document.querySelector(`[data-buy="${li}"]`);
       if (b) b.click();
-      await sleep(1800);
+      await sleep(1700);
       cap('top', '');
     }
 
     // GIOCO 2: un occhio speciale, sguardo fatale al primo battito
+    M.whoosh();
+    M.to('tension');
     D.nextPhase(() => {
       R.startSeduta(G, 8);
       G.boss = 'rettile';
@@ -188,7 +420,7 @@
     G = S.G;
     await sleep(600);
     cap('top', T('g5'));
-    await sleep(2300);
+    await sleep(2200);
     const gz = G.gaze || 'a';
     const other = ['c', 'a', 'v'].find((c) => c !== gz);
     const h3 = [card(gz, 3, 'slancio'), card(gz, 4), card(gz, 5), card(gz, 6), card(other, 2)];
@@ -196,17 +428,21 @@
     G.intent = { id: 'lacrime' };
     G.target = 170;
     D.update();
-    await sleep(600);
+    await sleep(500);
     cap('top', '');
-    for (const k of [0, 1, 2, 3]) await playUid(h3[k].uid, 800);
-    await sleep(700);
-    D.closeBeat();
+    for (const k of [0, 1, 2, 3]) await playUid(h3[k].uid, 750);
+    M.riser(0.9);
     await sleep(900);
-    cap('bottom', T('g6'));
-    await sleep(3600);
+    D.closeBeat();
+    await sleep(500);
+    hit(1.3);
+    M.to('drop');
+    await sleep(700);
+    cap('bottom', T('g6'), 'slamcap');
+    await sleep(3200);
     cap('bottom', '');
 
-    // MONTAGGIO: solo l'occhio
+    // MONTAGGIO: solo l'occhio, un taglio a battuta
     D.endFatal();
     D.toggleCinema(true);
     const MONT = [['furia', 'm1', 'cyan', 'human'], ['piange', 'm2', 'violet', 'human'], ['sbadiglio', 'm3', 'hazel', 'human'],
@@ -215,47 +451,71 @@
       D.setLook({ iris, morph });
       D.setPose(pose);
       if (pose === 'piange' && D.eye) { D.eye.triggerTear(); D.eye.triggerTear(); }
-      cap('bottom', T(key), 'rosso');
-      await sleep(1450);
+      M.stab();
+      flash(0.45);
+      punch(1.25, 140);
+      center('');
+      slam(T(key), 'rosso');
+      await sleep(1070);
     }
-    cap('bottom', '');
+    center('');
 
     // le promesse, senza numeri
     D.setLook({ iris: 'cyan', morph: 'human' });
     D.setPose('fissa');
     black('half');
-    center('');
+    M.to('build');
     const list = T('stats');
     for (let i = 0; i < list.length; i++) {
-      $('dir-center').insertAdjacentHTML('beforeend', `<div class="dir-line ${i === list.length - 1 ? 'last' : ''}">${list[i]}</div>`);
-      await sleep(900);
+      slam(list[i], i === list.length - 1 ? 'rosso small' : 'small');
+      if (i === list.length - 1) { M.impact(); shake(0.6); } else M.stab();
+      await sleep(820);
     }
     await sleep(900);
     center('');
     black(false);
 
     // il crollo
+    M.to('outro');
     D.setPose('crollo');
+    zoom(1.2, 3000);
     if (D.eye) { D.eye.triggerTear(); D.eye.triggerTear(); }
     await sleep(700);
-    cap('bottom', T('c6'));
-    await sleep(2700);
+    cap('bottom', T('c6'), 'slamcap');
+    await sleep(2500);
     cap('bottom', '');
+    zoom(1, 0);
 
     // finale
     black(true);
-    await sleep(900);
+    await sleep(800);
     center(`<pre class="dir-logo"></pre>`);
     $('dir-center').firstChild.textContent = LOGO;
+    M.stab();
     await sleep(900);
     $('dir-center').insertAdjacentHTML('beforeend', `<div class="dir-sub">${T('sub')}</div>`);
-    await sleep(1300);
+    await sleep(1200);
     $('dir-center').insertAdjacentHTML('beforeend', `<div class="dir-soon">${T('soon')}</div>`);
-    await sleep(1500);
+    await sleep(1300);
     $('dir-center').insertAdjacentHTML('beforeend', `<div class="dir-end">${T('end')}</div>`);
-    await sleep(2600);
+    await sleep(2200);
+    // ULTIMO GANCIO: l'occhio si riapre di scatto e ti fissa
     center('');
-    await sleep(900);
+    M.stop();
+    await sleep(700);
+    D.setPose('fissa');
+    D.setLook({ iris: 'cyan', morph: 'human' });
+    zoom(1.7, 0);
+    black(false, true);
+    M.impact();
+    flash(1);
+    shake(1);
+    glitch();
+    await sleep(1300);
+    black(true, true);
+    zoom(1, 0);
+    M.fadeOut(1.2);
+    await sleep(1400);
   }
 
   /* ------------------------------------------------------------------ menu, registrazione */
@@ -274,16 +534,16 @@
       ${note ? `<p>${note}</p>` : ''}<div class="row"><button type="button" id="dir-lang">${T('lang')}</button></div>`;
     $('dir-play').onclick = () => go(false);
     $('dir-rec-btn').onclick = () => go(true);
-    $('dir-lang').onclick = () => { LANG = LANG === 'it' ? 'en' : 'it'; showMenu(note); };
+    $('dir-lang').onclick = () => { LANG = LANG === 'it' ? 'en' : 'it'; D.setLang(LANG); showMenu(note); };
   }
   let busyRun = false;
   async function go(record) {
     if (busyRun) return;
     let recorder = null;
+    let stream = null;
     const chunks = [];
     if (record) {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || !window.MediaRecorder) { showMenu(T('norec')); return; }
-      let stream;
       try {
         stream = await navigator.mediaDevices.getDisplayMedia({
           video: { frameRate: 30 }, audio: true, preferCurrentTab: true, selfBrowserSurface: 'include'
@@ -291,17 +551,8 @@
       } catch (e) { return; }
       const types = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
       const mime = types.find((m) => MediaRecorder.isTypeSupported(m));
-      recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 10000000 } : undefined);
+      recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 12000000 } : undefined);
       recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-      recorder.onstop = () => {
-        stream.getTracks().forEach((tr) => tr.stop());
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }));
-        a.download = 'lo-sguardo-trailer.webm';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      };
     }
     busyRun = true;
     menu.style.display = 'none';
@@ -309,15 +560,29 @@
     await sleep(400);
     if (recorder) { recorder.start(250); recTag.style.display = 'block'; }
     try { await run(); } catch (e) { console.error(e); }
+    recTag.style.display = 'none';
     if (recorder && recorder.state !== 'inactive') {
       // aspetta che il video sia pronto e scaricato prima di ricaricare la pagina
-      await new Promise((res) => { const prev = recorder.onstop; recorder.onstop = () => { prev(); setTimeout(res, 800); }; recorder.stop(); });
+      await new Promise((res) => {
+        recorder.onstop = () => {
+          stream.getTracks().forEach((tr) => tr.stop());
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }));
+          a.download = 'lo-sguardo-trailer.webm';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(res, 800);
+        };
+        recorder.stop();
+      });
     }
-    recTag.style.display = 'none';
     busyRun = false;
     // si ricomincia da capo: la partita del trailer non resta
-    location.replace(location.pathname + '?trailer' + (record ? '&done=1' : ''));
+    location.replace(location.pathname + '?trailer&lang=' + LANG + (record ? '&done=1' : ''));
   }
+  const qLang = (location.search.match(/[?&]lang=(it|en)/) || [])[1];
+  if (qLang) { LANG = qLang; D.setLang(LANG); }
   showMenu(/[?&]done=1/.test(location.search) ? T('saved') : '');
-  window.SguardoTrailer = { run, go };
+  window.SguardoTrailer = { run, go, M };
 })();

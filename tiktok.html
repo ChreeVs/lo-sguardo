@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lo Sguardo — Vertical trailer</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #dde5f0;
+      font-family: 'JetBrains Mono', Consolas, monospace; }
+    /* il "telefono": 540 x 960 (9:16), ingrandito per riempire l'altezza della finestra */
+    #stage { position: fixed; left: 50%; top: 50%; width: 540px; height: 960px; transform-origin: 0 0; background: #05060a; }
+    #stage iframe { width: 540px; height: 960px; border: 0; display: block; }
+    #ui { position: fixed; right: 16px; top: 16px; width: min(320px, 30vw); display: flex; flex-direction: column; gap: 10px; z-index: 5; }
+    #ui h1 { margin: 0; font-size: 15px; color: #5fd4ef; letter-spacing: 0.2em; }
+    #ui p { margin: 0; font-size: 12px; color: #8a98aa; line-height: 1.5; }
+    #ui button { font: inherit; color: #dde5f0; background: none; border: 1px dashed #5a6a7c; padding: 8px 12px; cursor: pointer; text-align: left; }
+    #ui button:hover { color: #5fd4ef; border-color: #5fd4ef; }
+    #ui.hidden { display: none; }
+    #rec { position: fixed; left: 16px; top: 12px; color: #ff5c6c; font-size: 12px; display: none; }
+  </style>
+</head>
+<body>
+  <div id="stage"><iframe id="tf" src="sguardo.html?trailer&tiktok&lang=en" allow="autoplay"></iframe></div>
+  <div id="ui">
+    <h1>LO SGUARDO · TIKTOK</h1>
+    <p>Vertical trailer, about 30 seconds, in English, with music.</p>
+    <button id="play" type="button">[ watch ]</button>
+    <button id="record" type="button">[ record the vertical video ]</button>
+    <p id="note">To record: pick "this tab" and turn on "share tab audio". Only the vertical frame is recorded (Chrome or Edge). The video downloads by itself at the end.</p>
+  </div>
+  <div id="rec">&#9679; REC</div>
+  <script>
+    (function () {
+      const stage = document.getElementById('stage');
+      const tf = document.getElementById('tf');
+      const ui = document.getElementById('ui');
+      const note = document.getElementById('note');
+      function fit() {
+        const s = Math.min(innerHeight / 960, innerWidth / 540);
+        stage.style.transformOrigin = '50% 50%';
+        stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+      }
+      addEventListener('resize', fit);
+      fit();
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      async function ready() {
+        for (let i = 0; i < 100; i++) {
+          const w = tf.contentWindow;
+          if (w && w.SguardoTrailer && w.SguardoTrailer.runTikTok) return w.SguardoTrailer;
+          await sleep(100);
+        }
+        throw new Error('trailer not ready');
+      }
+      async function go(record) {
+        let rec = null;
+        let stream = null;
+        const chunks = [];
+        if (record) {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { note.textContent = 'This browser cannot record the tab: use Chrome or Edge, or OBS.'; return; }
+          try {
+            stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true, preferCurrentTab: true, selfBrowserSurface: 'include' });
+          } catch (e) { return; }
+          // registra solo il riquadro verticale
+          const [track] = stream.getVideoTracks();
+          if (window.CropTarget && track.cropTo) {
+            try { await track.cropTo(await CropTarget.fromElement(stage)); } catch (e) { /* si registra la scheda intera */ }
+          }
+          const types = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+          const mime = types.find((m) => MediaRecorder.isTypeSupported(m));
+          rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 12000000 } : undefined);
+          rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+        }
+        ui.classList.add('hidden');
+        const T = await ready();
+        await sleep(300);
+        if (rec) { rec.start(250); document.getElementById('rec').style.display = 'block'; }
+        try { await T.runTikTok(); } catch (e) { console.error(e); }
+        document.getElementById('rec').style.display = 'none';
+        if (rec) {
+          await new Promise((res) => {
+            rec.onstop = () => {
+              stream.getTracks().forEach((t) => t.stop());
+              const a = document.createElement('a');
+              a.href = URL.createObjectURL(new Blob(chunks, { type: 'video/webm' }));
+              a.download = 'lo-sguardo-tiktok.webm';
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+              setTimeout(res, 600);
+            };
+            rec.stop();
+          });
+          note.textContent = 'Video saved: lo-sguardo-tiktok.webm';
+        }
+        // la partita del trailer non resta: si ricarica il gioco pulito
+        tf.src = 'sguardo.html?trailer&tiktok&lang=en&r=' + Date.now();
+        document.getElementById('play').textContent = '[ watch again ]';
+        ui.classList.remove('hidden');
+      }
+      document.getElementById('play').onclick = () => go(false);
+      document.getElementById('record').onclick = () => go(true);
+    })();
+  </script>
+</body>
+</html>

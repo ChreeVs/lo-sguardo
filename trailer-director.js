@@ -525,6 +525,165 @@
     await sleep(1400);
   }
 
+  /* ------------------------------------------------------------------ TRAILER VERTICALE (TikTok), in inglese
+     Si usa da tiktok.html: il gioco gira in un riquadro 9:16. Corto e veloce, finisce con COMING SOON. */
+  async function runTikTok() {
+    LANG = 'en';
+    D.setLang('en');
+    M.start();
+    D.toggleCinema(true);
+    D.setLook({ iris: 'cyan', morph: 'human' });
+    D.setPose('crollo');
+    black(true, true);
+    await sleep(400);
+
+    // GANCIO: l'occhio si spalanca di colpo
+    D.setGaze([0, 0]);
+    D.setPose('fissa');
+    zoom(1.9, 0);
+    black(false, true);
+    M.impact();
+    flash(1);
+    shake(1);
+    glitch();
+    cap('top', 'IT\'S WATCHING YOU.', 'slamcap');
+    M.to('build');
+    await sleep(1800);
+    zoom(1.3, 600);
+    cap('top', '');
+    D.setPose('ride');
+    bubble('That is it? I expected worse.');
+    await sleep(300);
+    cap('top', 'It thinks it can\'t lose.');
+    await sleep(2000);
+    bubble('');
+    cap('top', '');
+
+    // GIOCO: catena, colpo
+    M.whoosh();
+    D.setPose(null);
+    D.setLook(null);
+    D.setGaze(null);
+    zoom(1.4, 0); // in verticale l'occhio si vede piu' grande anche durante il gioco
+    D.toggleCinema(false);
+    D.startGame(false);
+    let G = S.G;
+    R.startSeduta(G, 4);
+    const h1 = [card('c', 2), card('c', 3), card('c', 4), card('c', 5), card('a', 3)];
+    G.hand = h1.slice();
+    G.gaze = 'c';
+    G.intent = { id: 'lacrime' };
+    G.lacrime = 14;
+    G.target = 260;
+    D.applyLook();
+    D.update();
+    M.to('main');
+    cap('top', 'Chain the colours.');
+    await sleep(450);
+    for (const k of [0, 1, 2, 3]) await playUid(h1[k].uid, 430);
+    cap('top', 'Close the gaze.');
+    M.to('tension');
+    M.riser(0.8);
+    await sleep(850);
+    cap('top', '');
+    D.closeBeat();
+    await sleep(560);
+    hit(1.1);
+    M.to('drop');
+    cap('top', 'Break it.', 'slamcap');
+    await idle();
+    await sleep(500);
+    cap('top', '');
+
+    // PAURA, poi il colpo che lo fa crollare
+    G = S.G;
+    if (G.mode === 'play') {
+      const h2 = [card('v', 3), card('v', 4), card('v', 5), card('v', 6), card('c', 1)];
+      G.hand = h2.slice();
+      G.gaze = 'v';
+      G.intent = { id: 'calma' };
+      G.score = Math.max(G.score, G.target - 60);
+      D.update();
+      await sleep(300);
+      for (const k of [0, 1, 2]) await playUid(h2[k].uid, 380);
+      D.setPose('paura');
+      $('eye-out').classList.add('fear');
+      bubble('No... not that card.');
+      cap('top', 'Now it\'s afraid.');
+      M.to('tension');
+      await sleep(1700);
+      bubble('');
+      cap('top', '');
+      $('eye-out').classList.remove('fear');
+      D.setPose(null);
+      await playUid(h2[3].uid, 300);
+      D.closeBeat();
+      await sleep(600);
+      hit(1.3);
+      M.to('drop');
+      await sleep(1500);
+    }
+
+    // MONTAGGIO veloce
+    D.endFatal();
+    D.toggleCinema(true);
+    zoom(1.25, 0);
+    const MONT = [['furia', 'IT RAGES.', 'cyan', 'human', [0, 0]], ['piange', 'IT CRIES.', 'violet', 'human', [-0.3, 0.4]],
+      ['sbadiglio', 'IT GETS BORED.', 'hazel', 'human', [0.45, -0.2]], ['fissa', 'IT CHANGES SKIN.', 'hazel', 'reptile', [0, 0]],
+      ['ride', 'IT LAUGHS AT YOU.', 'emerald', 'bionic', [0, 0]]];
+    for (const [pose, text, iris, morph, gaze] of MONT) {
+      D.setGaze(gaze);
+      D.setLook({ iris, morph });
+      D.setPose(pose);
+      if (pose === 'piange' && D.eye) { D.eye.triggerTear(); D.eye.triggerTear(); }
+      M.stab();
+      flash(0.45);
+      punch(1.45, 120);
+      center('');
+      slam(text, 'rosso');
+      await sleep(780);
+    }
+    center('');
+    D.setLook({ iris: 'cyan', morph: 'human' });
+    D.setPose('fissa');
+    D.setGaze([0, 0]);
+    black('half');
+    slam('ZERO MERCY.', 'rosso');
+    M.impact();
+    shake(0.8);
+    await sleep(1400);
+    center('');
+    zoom(1, 0);
+
+    // FINALE
+    black(true);
+    M.to('outro');
+    await sleep(500);
+    center('<pre class="dir-logo"></pre>');
+    $('dir-center').firstChild.textContent = LOGO;
+    M.stab();
+    await sleep(700);
+    $('dir-center').insertAdjacentHTML('beforeend', '<div class="dir-sub">An ASCII deckbuilder with an eye that judges you.</div>');
+    await sleep(900);
+    $('dir-center').insertAdjacentHTML('beforeend', '<div class="dir-soon">COMING SOON</div>');
+    await sleep(1800);
+    center('');
+    M.stop();
+    await sleep(500);
+    D.setPose('fissa');
+    zoom(2, 0);
+    black(false, true);
+    M.impact();
+    flash(1);
+    shake(1);
+    glitch();
+    await sleep(1200);
+    black(true, true);
+    zoom(1, 0);
+    M.fadeOut(1);
+    await sleep(1000);
+  }
+
   /* ------------------------------------------------------------------ menu, registrazione */
   const menu = document.createElement('div');
   menu.id = 'dir-menu';
@@ -723,12 +882,18 @@
   const qLang = (location.search.match(/[?&]lang=(it|en)/) || [])[1];
   if (qLang) { LANG = qLang; D.setLang(LANG); }
   const qShot = (location.search.match(/[?&]shot=(\w+)/) || [])[1];
-  if (qShot && SHOTS[qShot]) {
+  if (/[?&]tiktok\b/.test(location.search)) {
+    // dentro tiktok.html: niente menu, parte quando la pagina esterna lo chiede
+    document.body.classList.add('tiktok', 'shot');
+    menu.style.display = 'none';
+    LANG = 'en';
+    D.setLang('en');
+  } else if (qShot && SHOTS[qShot]) {
     document.body.classList.add('shot');
     // nelle foto i fumetti si vedono interi, non a meta' mentre si scrivono
     setInterval(() => { if (S.speech && S.speech.text) S.speech.shown = S.speech.text.length; }, 40);
     menu.style.display = 'none';
     setTimeout(() => SHOTS[qShot](), 300);
   } else showMenu(/[?&]done=1/.test(location.search) ? T('saved') : '');
-  window.SguardoTrailer = { run, go, M };
+  window.SguardoTrailer = { run, go, M, runTikTok };
 })();

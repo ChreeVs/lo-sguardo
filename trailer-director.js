@@ -588,8 +588,125 @@
     // si ricomincia da capo: la partita del trailer non resta
     location.replace(location.pathname + '?trailer&lang=' + LANG + (record ? '&done=1' : ''));
   }
+  /* ------------------------------------------------------------------ SCATTI per copertina, logo e screenshot
+     sguardo.html?trailer&shot=NOME&lang=en : prepara la scena e la tiene ferma, pronta da fotografare */
+  const SHOT_TXT = {
+    it: { tag: 'Un deckbuilder in ASCII con un occhio che ti giudica.', chain: 'Ancora una carta... e lo vedo tremare.' },
+    en: { tag: 'An ASCII deckbuilder with an eye that judges you.', chain: 'One more card... and I see it tremble.' }
+  };
+  async function setupPlay(seduta, hand, opts = {}) {
+    D.toggleCinema(false);
+    D.startGame(false);
+    const G = S.G;
+    R.startSeduta(G, seduta);
+    if (opts.boss) { G.boss = opts.boss; G.bossColor = null; }
+    G.hand = hand.slice();
+    G.gaze = opts.gaze || 'c';
+    G.intent = { id: opts.intent || 'lacrime' };
+    G.lacrime = opts.lacrime || 14;
+    G.target = opts.target || 400;
+    if (opts.score) G.score = opts.score;
+    if (opts.lenses) G.lenses = opts.lenses.slice();
+    D.applyLook();
+    D.update();
+    return G;
+  }
+  async function placeAll(hand, ks, gap = 160) { for (const k of ks) await playUid(hand[k].uid, gap); }
+  function logoBlock(cls) {
+    center(`<div class="${cls}"><pre class="dir-logo"></pre><div class="dir-sub">${SHOT_TXT[LANG].tag}</div></div>`);
+    $('dir-center').querySelector('.dir-logo').textContent = LOGO;
+  }
+  const SHOTS = {
+    // copertina: l'occhio che ti fissa, logo sotto
+    async cover() {
+      D.toggleCinema(true);
+      D.setLook({ iris: 'cyan', morph: 'human' });
+      D.setPose('fissa');
+      D.setGaze([0, 0]);
+      document.body.classList.add('shot-cover');
+      await sleep(1500);
+      logoBlock('shot-logo');
+    },
+    // striscia larga (banner della pagina itch)
+    async banner() { await SHOTS.cover(); document.body.classList.add('shot-banner'); },
+    // solo il logo, sfondo trasparente
+    async logo() {
+      document.body.classList.add('shot-logo-only');
+      center(`<pre class="dir-logo"></pre>`);
+      $('dir-center').firstChild.textContent = LOGO;
+    },
+    // catena lunga in fila, l'occhio nervoso
+    async chain() {
+      const h = [card('c', 2), card('c', 3), card('c', 4), card('c', 5, 'slancio'), card('a', 4), card('v', 6)];
+      await setupPlay(4, h, { target: 420, intent: 'sfida' });
+      await placeAll(h, [0, 1, 2, 3]);
+      await sleep(700);
+      D.sayText(SHOT_TXT[LANG].chain);
+    },
+    // paura: la fila basta a farlo crollare, l'occhio trema
+    async fear() {
+      const h = [card('v', 3), card('v', 4, 'eco'), card('v', 5), card('v', 6), card('c', 2)];
+      await setupPlay(5, h, { target: 150, gaze: 'v', lenses: ['lenteV', 'prisma'] });
+      await placeAll(h, [0, 1, 2, 3]);
+      D.setPose('paura');
+      $('eye-out').classList.add('fear');
+      D.sayText(LANG === 'en' ? 'No... not that card.' : 'No... non quella carta.');
+      await sleep(1200);
+    },
+    // il colpo: DEVASTANTE, numero grande, occhio furioso
+    async hit() {
+      const h = [card('c', 3), card('c', 4), card('c', 5), card('c', 6), card('a', 2)];
+      await setupPlay(4, h, { target: 300 });
+      await placeAll(h, [0, 1, 2, 3]);
+      await sleep(300);
+      D.closeBeat();
+    },
+    // l'Ottico
+    async shop() {
+      const h = [card('c', 3), card('a', 4), card('v', 5), card('c', 2), card('a', 3)];
+      const G = await setupPlay(4, h, { lacrime: 26, lenses: ['spessa'] });
+      D.nextPhase(() => { G.mode = 'won'; R.afterWin(G); });
+      if (!G.shop.some((it) => it.type === 'lens')) G.shop.push({ type: 'lens', lens: 'prisma', price: 6 });
+      G.lacrime = 26;
+      D.update();
+    },
+    // un occhio speciale con la sua scena
+    async boss() {
+      const h = [card('a', 4), card('a', 5), card('a', 3, 'pupilla'), card('c', 6), card('v', 2)];
+      const G = await setupPlay(8, h, { boss: 'rettile', gaze: 'a', target: 330, intent: 'odio', lenses: ['monocolo', 'lenteA'] });
+      G.intent.color = 'v';
+      D.applyLook();
+      D.update();
+      await placeAll(h, [0, 1]);
+      D.react('arrabbiato', 30);
+      await sleep(900);
+    },
+    // sguardo fatale: l'occhio si spezza
+    async fatal() {
+      const h = [card('v', 4, 'slancio'), card('v', 5), card('v', 6), card('v', 7), card('a', 2)];
+      await setupPlay(6, h, { gaze: 'v', target: 160 });
+      await placeAll(h, [0, 1, 2, 3]);
+      await sleep(300);
+      D.closeBeat();
+    },
+    // modalita' cinema: l'occhio piange
+    async cry() {
+      D.toggleCinema(true);
+      D.setLook({ iris: 'violet', morph: 'human' });
+      D.setPose('piange');
+      D.setGaze([-0.25, 0.35]);
+      for (let k = 0; k < 4; k++) { if (D.eye) { D.eye.triggerTear(); D.eye.triggerTear(); } await sleep(500); }
+    }
+  };
   const qLang = (location.search.match(/[?&]lang=(it|en)/) || [])[1];
   if (qLang) { LANG = qLang; D.setLang(LANG); }
-  showMenu(/[?&]done=1/.test(location.search) ? T('saved') : '');
+  const qShot = (location.search.match(/[?&]shot=(\w+)/) || [])[1];
+  if (qShot && SHOTS[qShot]) {
+    document.body.classList.add('shot');
+    // nelle foto i fumetti si vedono interi, non a meta' mentre si scrivono
+    setInterval(() => { if (S.speech && S.speech.text) S.speech.shown = S.speech.text.length; }, 40);
+    menu.style.display = 'none';
+    setTimeout(() => SHOTS[qShot](), 300);
+  } else showMenu(/[?&]done=1/.test(location.search) ? T('saved') : '');
   window.SguardoTrailer = { run, go, M };
 })();

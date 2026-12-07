@@ -79,6 +79,10 @@ window.SGUARDO_I18N = {
       'eyes.repeat': '[sequenza gia\' vista: x0,5]', 'eyes.mirror': '[specchio -{n}]', 'phr.k.heal': 'Quando si consola',
       'ach.n.tuttiocchi': 'Tutti gli sguardi', 'ach.d.tuttiocchi': 'Sblocca tutti gli occhi da sfidare.',
       'board.legend': 'LIV: S2-S8 = livello Sguardo :: BAM STA GEL ANT SPE = occhio sfidato (Bambino, Stanco, Geloso, Antico, Specchio)',
+      'curse.tag': '[MALEDETTA]', 'curse.gambleOk': '[azzardo: x2]', 'curse.gambleKo': '[azzardo: colori misti x0,75]',
+      'ex.glass': 'x0,75 fuori sguardo (vetro)', 'ex.cracked': '+1 crepata', 'ex.blackFirst': 'x4 monocolo nero', 'ex.blackLast': 'ultima: 0 (monocolo nero)', 'ex.thorn': '+4 spina',
+      'phr.k.curse': 'Davanti a un oggetto maledetto',
+      'ach.n.patto': 'Patto col diavolo', 'ach.d.patto': 'Vinci una seduta con 2 lenti maledette.',
       'tut.next': 'avanti', 'tut.hide': 'non mostrarla piu\'',
 
       'stat.session': 'seduta', 'stat.record': 'record', 'stat.beats': 'battiti', 'stat.tears': 'lacrime',
@@ -240,6 +244,10 @@ window.SGUARDO_I18N = {
       'eyes.repeat': '[sequence already seen: x0.5]', 'eyes.mirror': '[mirror -{n}]', 'phr.k.heal': 'When it comforts itself',
       'ach.n.tuttiocchi': 'Every gaze', 'ach.d.tuttiocchi': 'Unlock every eye to challenge.',
       'board.legend': 'LVL: S2-S8 = Gaze level :: BAM STA GEL ANT SPE = eye challenged (Child, Tired, Jealous, Ancient, Mirror)',
+      'curse.tag': '[CURSED]', 'curse.gambleOk': '[gamble: x2]', 'curse.gambleKo': '[gamble: mixed colours x0.75]',
+      'ex.glass': 'x0.75 off-gaze (glass)', 'ex.cracked': '+1 cracked', 'ex.blackFirst': 'x4 black monocle', 'ex.blackLast': 'last: 0 (black monocle)', 'ex.thorn': '+4 thorn',
+      'phr.k.curse': 'Facing a cursed item',
+      'ach.n.patto': 'Deal with the devil', 'ach.d.patto': 'Win a session with 2 cursed lenses.',
       'tut.next': 'next', 'tut.hide': 'don\'t show again',
 
       'stat.session': 'session', 'stat.record': 'record', 'stat.beats': 'blinks', 'stat.tears': 'tears',
@@ -345,7 +353,10 @@ window.SGUARDO_I18N = {
         lampo: 'Here the eye was looking at violet: the cyan Flash moves the gaze to cyan, so every cyan card this blink is worth double.',
         bicolore: 'Has two colours: the next card can be either one without breaking the chain.',
         lacrima: 'Counts as any colour: keeps the chain alive even when you lack the right card.',
-        battito: 'Does not go in the row: throws away your hand and draws 5 new cards.'
+        battito: 'Does not go in the row: throws away your hand and draws 5 new cards.',
+        lacrimanera: 'Like the Tear it continues any chain, but it is worth 9. The price: next blink the eye narrows its lids and the row has only 3 slots.',
+        spina: 'Worth 4 more, but the card after it restarts at x1: put it at the end of the chain.',
+        azzardo: 'A single-colour row doubles the strike. Mixed colours make it worth only three quarters.'
       },
       EVENTS: {
         lacrima: { title: 'A TEAR FALLS', say: 'A tear slipped out. Keep it, if you need it.', desc: '+3 tears.' },
@@ -372,6 +383,7 @@ window.SGUARDO_I18N = {
         rabbia: { title: 'Rage', text: 'Past half the bar the eye <b>gets angry and narrows its lids</b>: the row shrinks to <b>4 cards</b>.' },
         special: { title: 'Special cards', text: 'The Optician now offers the <b>Tear</b> (takes the colour of the card before it and continues the chain) and the <b>Blink</b> (reshuffles your hand without taking a row slot).' },
         intent: { title: 'Intentions', text: 'From now on, every blink the eye <b>announces what it will do</b>: read it under the bar. Sometimes it is a <b>threat</b> (short row, a colour it hates, a stolen card), sometimes a <b>chance</b> (x1.5 strike, long chain x2). Play accordingly.' },
+        curse: { title: 'Cursed items', text: 'Now and then the Optician pulls something from under the counter: a <b>cursed</b> item, with a red border. It is cheap and strong, but it has a <b>flaw</b>. Cursed lenses cannot be removed; cursed cards cost 4 tears to forget.' },
         boss: { title: 'Special eyes', text: 'From session 8, and then every 4 sessions, a different eye arrives with a rule of its own. The game never ends: thresholds keep rising. How far can you go?' }
       },
       BOSSES: {
@@ -404,16 +416,23 @@ window.SGUARDO_I18N = {
         appannata: { name: 'Fogged Lens', desc: 'The strike is worth 40% more, but you cannot see points until you close the gaze.' },
         ciglia: { name: 'False Lashes', desc: '+1 discard every session.' },
         lacrimale: { name: 'Tear Lens', desc: 'Every session you win gives 4 more tears.' },
-        incisa: { name: 'Engraved Lens', desc: 'Cards with an effect are worth +3.' }
+        incisa: { name: 'Engraved Lens', desc: 'Cards with an effect are worth +3.' },
+        vetro: { name: 'Glass Eye', desc: 'The gaze is worth x4. But cards outside the gaze are worth three quarters.' },
+        insanguinata: { name: 'Bloodshot Lens', desc: 'Every strike is worth +50%. But after every blink the eye recovers 8% of the bar.' },
+        crepata: { name: 'Cracked Lens', desc: 'Every chain is worth +1. But the row has one slot fewer.' },
+        nero: { name: 'Black Monocle', desc: 'The first card of the row is worth x4. But the last one is worth 0.' },
+        pesante: { name: 'Heavy Lens', desc: '+2 blinks every session. But you hold 4 cards instead of 5.' }
       },
       SPECIALS: {
         lacrima: { name: 'TEAR', note: 'Takes the colour of the card before it', foot: '~ TEAR ~ ' },
-        battito: { name: 'BLINK', note: 'Reshuffles your hand. Does not go in the row', foot: '~ BLINK ~' }
+        battito: { name: 'BLINK', note: 'Reshuffles your hand. Does not go in the row', foot: '~ BLINK ~' },
+        lacrimanera: { name: 'BLACK TEAR', note: 'Worth 9 and continues any chain. But the eye takes offence: next blink the row holds 3 cards at most', foot: '~ BLACK ~' }
       },
       SHORT: {
         eco: 'repeats the card before', ciglio: '+2 cards next', slancio: 'counts as 2 links',
         pupilla: 'next one is x2', lampo: 'moves the gaze here', bicolore: 'counts as 2 colours',
-        lacrima: 'continues any chain', battito: 'new hand'
+        lacrima: 'continues any chain', battito: 'new hand',
+        lacrimanera: 'worth 9, then the eye sulks', spina: '+4, but breaks the chain', azzardo: '1 colour x2, mixed x0.75'
       },
       EFFECTS: {
         eco: { label: '  ~ECHO~ ', name: 'Echo', desc: 'Also adds the points of the card before it.' },
@@ -421,14 +440,21 @@ window.SGUARDO_I18N = {
         slancio: { label: ' SURGE+1 ', name: 'Surge', desc: 'Counts as 2 chain links: it and every later card in the same chain go up by 1.' },
         pupilla: { label: 'PUPIL x2 ', name: 'Pupil', desc: 'The card placed after it is worth double.' },
         lampo: { label: ' FLASH!  ', name: 'Flash', desc: 'This blink, the eye looks at this card\'s colour.' },
-        bicolore: { label: 'TWO-TONE ', name: 'Two-tone', desc: 'Has two colours: continues a chain of either.' }
+        bicolore: { label: 'TWO-TONE ', name: 'Two-tone', desc: 'Has two colours: continues a chain of either.' },
+        spina: { label: ' THORN!  ', name: 'Thorn', desc: 'Worth +4. But it breaks the chain: the next card restarts at x1.' },
+        azzardo: { label: ' GAMBLE? ', name: 'Gamble', desc: 'If the row has a single colour the strike is worth x2. With mixed colours, three quarters.' }
       },
       GIFTS: {
         eco: { name: 'Echo in the deck', desc: 'Start with a cyan 3 Echo card.' },
         pupilla: { name: 'Pupil in the deck', desc: 'Start with an amber 4 Pupil card.' },
         lente: { name: 'Lens in your pocket', desc: 'Start with a random lens.' },
         lacrime: { name: 'Tears saved up', desc: 'Start with 15 tears for the first Optician.' },
-        bicolore: { name: 'Double colour', desc: 'Start with two Two-tone cards.' }
+        bicolore: { name: 'Double colour', desc: 'Start with two Two-tone cards.' },
+        patto: { name: 'Dark pact', desc: 'Start with a random cursed lens and 10 tears.' },
+        lucido: { name: 'Glistening eye', desc: '+1 discard every session.' },
+        slancio: { name: 'Double surge', desc: 'Start with two Surge cards.' },
+        posto: { name: 'Extra pocket', desc: 'Start with 4 lens slots.' },
+        cuore: { name: 'Steady heart', desc: '+1 blink in the first 4 sessions.' }
       },
       EXPR: {
         neutro: { label: 'IS WATCHING' }, allegro: { label: 'IS CHEERFUL' }, ride: { label: 'LAUGHS AT YOU' },
@@ -511,6 +537,7 @@ window.SGUARDO_I18N = {
         eye_geloso: ['Who were you looking at before me?', 'Every colour you neglect, I look at.', 'I do not like how you treat that colour. Or me.'],
         eye_antico: ['I have seen a thousand rows like yours.', 'Repeat yourself, if you want. I remember everything.', 'I am older than your cards.'],
         eye_specchio: ['Look at me: you will see yourself.', 'Your best card is mine too.', 'Every strike you give, I give a little back.'],
+        curse: ['Do you feel it too? That thing does not like you.', 'Interesting. You just made a deal with something worse than me.', 'Take it. We will see who pays for it.', 'That thing is looking at me. I do not like how it looks at me.'],
         shop: ['The Optician. Go ahead, buy yourself better eyes.', 'I will wait. I have time. I always have time to wait.']
       }
     }

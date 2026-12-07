@@ -966,3 +966,30 @@ body.shot *, body.shot *::before, body.shot *::after { animation-duration: 0s !i
 body.slide-end .dir-logo { font-size: 13px; }
 body.slide-end #dir-center { gap: 30px; }
 body.tiktok .dir-bubble { background: rgba(5, 6, 10, 0.95); font-size: 20px; }
+
+/* ---------- Oggetti maledetti ---------- */
+.shop-item.curse { position: relative; outline: 1px dashed rgba(255, 92, 108, 0.7); outline-offset: 4px; }
+.curse-tag { color: var(--k-r); font-size: 10.5px; letter-spacing: 0.15em; text-align: center; text-shadow: 0 0 8px currentColor; margin-bottom: 2px; }
+.card.curse pre { text-shadow: 0 0 9px rgba(255, 92, 108, 0.85); }
+.card.curse .note { color: var(--k-r); }
+.lens-slot.curse b, .lens-slot.on.curse b { color: var(--k-r); }
+.cat-lens.curse { opacity: 0.95; }
+
+/* ---------- Colori dell'occhio sfidato: cornici, titoli, pulsanti, passaggi ---------- */
+body[data-eyetheme="bambino"] { --ui: #ff9ad5; --ui-dim: #6a3a5a; --frame: #7a4a68; }
+body[data-eyetheme="stanco"] { --ui: #e3b04a; --ui-dim: #5a4a2a; --frame: #6a5a34; }
+body[data-eyetheme="geloso"] { --ui: #5fe38a; --ui-dim: #2a5a3a; --frame: #3a6a4a; }
+body[data-eyetheme="antico"] { --ui: #b48cff; --ui-dim: #4a3a6a; --frame: #5a4a7a; }
+body[data-eyetheme="specchio"] { --ui: #e8eef6; --ui-dim: #4a5466; --frame: #8a96a8; }
+body[data-eyetheme] .ab.primary, body[data-eyetheme] .s-end, body[data-eyetheme] .vbar,
+body[data-eyetheme] .lens-slot.on:not(.curse) b, body[data-eyetheme] .catalog h3, body[data-eyetheme] .guide h3,
+body[data-eyetheme] .board b, body[data-eyetheme] ul.ach-list li.on b { color: var(--ui); }
+body[data-eyetheme] .s-mood { color: var(--ui); text-shadow: 0 0 10px var(--ui-dim); }
+body[data-eyetheme] .veil-num { color: var(--ui); }
+body[data-eyetheme] .veil .lid.top { border-bottom-color: var(--ui-dim); }
+body[data-eyetheme] .veil .lid.bot { border-top-color: var(--ui-dim); }
+body[data-eyetheme] .veil .lid.top::after, body[data-eyetheme] .veil .lid.bot::before { color: var(--ui-dim); }
+body[data-eyetheme] .drop-mark { background: var(--ui); box-shadow: 0 0 8px var(--ui); }
+body[data-eyetheme] .speech { border-color: var(--ui-dim); }
+body[data-eyetheme] .s-side { border-right-color: var(--ui-dim); }
+body[data-eyetheme] #modal h2 { color: var(--ui); text-shadow: 0 0 12px var(--ui-dim); }

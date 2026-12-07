@@ -302,6 +302,7 @@
     await sleep(500);
 
     // GANCIO: l'occhio si spalanca di colpo e ti fissa
+    D.setGaze([0, 0]);
     D.setPose('fissa');
     zoom(1.55, 0);
     black(false, true);
@@ -324,6 +325,7 @@
 
     // l'occhio si apre
     D.setPose('neutro');
+    D.setGaze((t) => [0.45 * Math.sin(t * 1.1), 0.12 * Math.sin(t * 0.7)]);
     black(false);
     M.to('build');
     M.stab();
@@ -331,6 +333,7 @@
     cap('bottom', T('c1'));
     await sleep(2200);
     D.setPose('ride');
+    D.setGaze([0, 0]);
     punch(1.15, 200);
     bubble(T('s1'));
     cap('bottom', T('c2'));
@@ -342,6 +345,7 @@
     M.whoosh();
     D.setPose(null);
     D.setLook(null);
+    D.setGaze(null);
     D.toggleCinema(false);
     D.startGame(false);
     let G = S.G;
@@ -445,9 +449,10 @@
     // MONTAGGIO: solo l'occhio, un taglio a battuta
     D.endFatal();
     D.toggleCinema(true);
-    const MONT = [['furia', 'm1', 'cyan', 'human'], ['piange', 'm2', 'violet', 'human'], ['sbadiglio', 'm3', 'hazel', 'human'],
-      ['fissa', 'm4', 'hazel', 'reptile'], ['ride', 'm5', 'emerald', 'bionic']];
-    for (const [pose, key, iris, morph] of MONT) {
+    const MONT = [['furia', 'm1', 'cyan', 'human', [0, 0]], ['piange', 'm2', 'violet', 'human', [-0.35, 0.45]], ['sbadiglio', 'm3', 'hazel', 'human', [0.5, -0.2]],
+      ['fissa', 'm4', 'hazel', 'reptile', [0, 0]], ['ride', 'm5', 'emerald', 'bionic', [0, 0]]];
+    for (const [pose, key, iris, morph, gaze] of MONT) {
+      D.setGaze(gaze);
       D.setLook({ iris, morph });
       D.setPose(pose);
       if (pose === 'piange' && D.eye) { D.eye.triggerTear(); D.eye.triggerTear(); }
@@ -463,6 +468,7 @@
     // le promesse, senza numeri
     D.setLook({ iris: 'cyan', morph: 'human' });
     D.setPose('fissa');
+    D.setGaze([0, 0]);
     black('half');
     M.to('build');
     const list = T('stats');
@@ -501,6 +507,7 @@
     await sleep(2200);
     // ULTIMO GANCIO: l'occhio si riapre di scatto e ti fissa
     center('');
+    D.setGaze([0, 0]);
     M.stop();
     await sleep(700);
     D.setPose('fissa');

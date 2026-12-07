@@ -994,6 +994,7 @@
   let cinema = false; // modalita' cinema: solo l'occhio, a tutto schermo
   let dirPose = null; // regista: espressione imposta
   let dirLook = null; // regista: { iris, morph } imposti
+  let dirGaze = null; // regista: [nx, ny] o funzione del tempo; null = copione predefinito
   let defeat = false; // sconfitta: sparisce tutto, resta l'occhio che ti fissa
   let fatal = 0;       // sguardo fatale: istante d'inizio della sequenza (0 = spenta)
   const EYE_OPTS = {
@@ -2991,6 +2992,7 @@
     if (lens) showLensTip(lens);
   });
   document.addEventListener('mouseover', (e) => {
+    if (DIRECTOR) return; // nel trailer il mouse non conta
     const lens = e.target.closest('.lens-slot[data-tip]');
     if (lens) { showLensTip(lens); return; }
     const node = e.target.closest('.card[data-cid]');
@@ -3370,6 +3372,21 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
   function steerGaze(exprName) {
     let nx = mouse.nx;
     let ny = mouse.ny;
+    // Trailer: lo sguardo segue il copione, mai il mouse
+    if (DIRECTOR) {
+      const g = typeof dirGaze === 'function' ? dirGaze(simTime) : dirGaze;
+      if (g) [nx, ny] = g;
+      else if (!cinema && G && G.mode === 'play' && G.gaze) [nx, ny] = GAZE_DIR[G.gaze];
+      else { nx = 0.22 * Math.sin(simTime * 0.55); ny = 0.08 * Math.sin(simTime * 0.37); }
+      eyeConfig.gazeMode = 'cursor';
+      if (exprName === 'ride') ny += 0.12 * Math.sin(simTime * 22);
+      if (exprName === 'crollo') { nx = 0; ny = 0.6; }
+      pointer.nx = nx;
+      pointer.ny = ny;
+      pointer.active = true;
+      pointer.lastMove = simTime;
+      return;
+    }
     // In cinema lo sguardo segue il mouse o vaga da solo (saccadi dell'occhio)
     eyeConfig.gazeMode = cinema && eyeSet.gaze === 'auto' ? 'auto' : 'cursor';
     if (!cinema && G && G.mode === 'play' && G.gaze) [nx, ny] = GAZE_DIR[G.gaze];
@@ -3564,6 +3581,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     window.Sguardo.dir = {
       startGame, play, closeBeat, toggleCinema, update, nextPhase, endFatal, applyLook, onSedutaStart, sayText, react, setLang,
       setPose(p) { dirPose = p; },
+      setGaze(g) { dirGaze = g; },
       setLook(l) { dirLook = l; applyLook(); },
       async music(on) { if (synth && !!synth.enabled !== on) await toggleAudio(); },
       get busy() { return busy; },

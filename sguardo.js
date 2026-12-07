@@ -58,6 +58,10 @@
   // 2 soglie +10% :: 3 uno scarto :: 4 Ottico +1 :: 5 noia piu' dura :: 6 piu' minacce
   // 7 occhi speciali ogni 3 sedute :: 8 tre battiti
   const MAX_LEVEL = 8;
+  // Posti per le lenti: si parte da 3, all'Ottico se ne comprano altri fino a 5
+  const LENS_SLOTS = 3;
+  const LENS_SLOTS_MAX = 5;
+  const SLOT_PRICE = { 3: 12, 4: 20 }; // prezzo del 4o e del 5o posto
   // Occhi da sfidare: ognuno ha una regola sua. Si sbloccano in ordine battendo il primo
   // occhio speciale (seduta 8) con l'occhio precedente.
   const EYES = {
@@ -111,7 +115,7 @@
     },
     lenses: {
       title: 'Le lenti',
-      text: 'L\'Ottico ora vende <b>lenti</b>: bonus permanenti che restano con te per tutta la partita. Puoi portarne al massimo 3. Arrivano anche effetti più forti: Pupilla, Lampo e Bicolore.'
+      text: 'L\'Ottico ora vende <b>lenti</b>: bonus permanenti che restano con te per tutta la partita. Ne puoi portare 3, e all\'Ottico puoi comprare altri posti con le lacrime, fino a 5. Arrivano anche effetti più forti: Pupilla, Lampo e Bicolore.'
     },
     rabbia: {
       title: 'La rabbia',
@@ -252,7 +256,7 @@
         lacrime: 0, lenses: [], gaze: null, boss: null,
         mode: 'play', shop: null, removedThisShop: false,
         lastGain: 0, stats: { cards: 0, best: 0, total: 0, bestHit: 0 },
-        level: clamp(level, 1, MAX_LEVEL), unlocked: unlocked.slice(), eye: EYES[eye] ? eye : 'occhio'
+        level: clamp(level, 1, MAX_LEVEL), unlocked: unlocked.slice(), eye: EYES[eye] ? eye : 'occhio', lensSlots: LENS_SLOTS
       };
       R.startSeduta(G, 1);
       return G;
@@ -658,7 +662,7 @@
           items.push({ type: 'card', card: mk(null, SPECIALS[k].value, k), price: SPECIALS[k].price });
         }
       }
-      if (next >= FEATURES.lenses && G.lenses.length < 3) {
+      if (next >= FEATURES.lenses && G.lenses.length < (G.lensSlots || LENS_SLOTS)) {
         const free = shuffle(R.lensPool(G).filter((id) => !G.lenses.includes(id))).slice(0, 2);
         for (const id of free) items.push({ type: 'lens', lens: id, price: 6 });
       }
@@ -699,11 +703,28 @@
     buy(G, idx) {
       const it = G.shop && G.shop[idx];
       if (!it || it.sold || G.lacrime < it.price) return false;
-      if (it.type === 'lens' && G.lenses.length >= 3) return false;
+      if (it.type === 'lens' && G.lenses.length >= (G.lensSlots || LENS_SLOTS)) return false;
       G.lacrime -= it.price;
       it.sold = true;
       if (it.type === 'card') G.deck.push(it.card);
       else G.lenses.push(it.lens);
+      return true;
+    },
+
+    slotPrice(G) {
+      const n = G.lensSlots || LENS_SLOTS;
+      return n >= LENS_SLOTS_MAX ? null : SLOT_PRICE[n] + (R.lv(G, 4) ? 1 : 0);
+    },
+    // Compra un posto in piu' per le lenti; se in vetrina non ci sono lenti, ne arrivano due
+    buySlot(G) {
+      const price = R.slotPrice(G);
+      if (G.mode !== 'shop' || price == null || G.lacrime < price || G.seduta + 1 < FEATURES.lenses) return false;
+      G.lacrime -= price;
+      G.lensSlots = (G.lensSlots || LENS_SLOTS) + 1;
+      if (!G.shop.some((it) => it.type === 'lens' && !it.sold)) {
+        const free = shuffle(R.lensPool(G).filter((id) => !G.lenses.includes(id))).slice(0, 2);
+        for (const id of free) G.shop.push({ type: 'lens', lens: id, price: 6 + (R.lv(G, 4) ? 1 : 0) });
+      }
       return true;
     },
 
@@ -762,6 +783,10 @@
             const order = G.shop.map((_, i) => i).sort((a, b) => (G.shop[b].type === 'lens') - (G.shop[a].type === 'lens') || (G.shop[b].card ? G.shop[b].card.value : 0) - (G.shop[a].card ? G.shop[a].card.value : 0));
             const low = G.deck.filter((c) => c.kind === 'normal').sort((x, y) => x.value - y.value)[0];
             if (low && low.value <= 2) R.removeCard(G, low.uid);
+            if (G.lenses.length >= (G.lensSlots || LENS_SLOTS) && R.slotPrice(G) != null && G.lacrime >= R.slotPrice(G) + 6) {
+              R.buySlot(G);
+              order.splice(0, order.length, ...G.shop.map((_, i) => i).sort((a, b) => (G.shop[b].type === 'lens') - (G.shop[a].type === 'lens')));
+            }
             for (const i of order) R.buy(G, i);
             R.leaveShop(G);
             continue;
@@ -1411,7 +1436,7 @@
     const show = G && (G.lenses.length || R.has(G, 'lenses'));
     if (!show) { box.innerHTML = ''; return; }
     let html = `<div class="lens-title">${t('lenses.title')}</div>`;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < (G.lensSlots || LENS_SLOTS); i++) {
       const l = G.lenses[i];
       html += l
         ? `<div class="lens-slot on" tabindex="0" data-tip="${esc(LENSES[l].name)}: ${esc(LENSES[l].desc)}"><b>(o)</b> ${esc(LENSES[l].name)}</div>`
@@ -1934,7 +1959,7 @@
         <div class="btn-row">${btn('continue', G.seduta + 1 >= FEATURES.shop ? t('won.shop') : t('common.next'), true)}</div>`;
     } else if (kind === 'shop') {
       const items = G.shop.map((it, i) => {
-        const can = !it.sold && G.lacrime >= it.price && !(it.type === 'lens' && G.lenses.length >= 3);
+        const can = !it.sold && G.lacrime >= it.price && !(it.type === 'lens' && G.lenses.length >= (G.lensSlots || LENS_SLOTS));
         const body = it.type === 'card'
           ? cardHtml(it.card, { cls: 'static', note: true })
           : `<div class="lens"><pre class="${lensArt(it.lens).cls}">${esc(lensArt(it.lens).art)}</pre><b>${LENSES[it.lens].name}</b><div class="note">${LENSES[it.lens].desc}</div></div>`;
@@ -1946,7 +1971,7 @@
         <p>${t('shop.text', { l: G.lacrime, t: R.targetOf(G, G.seduta + 1) })}</p>
         ${G.lastUpgrade ? `<div class="upgraded-note">${miniHtml(G.lastUpgrade.card)}<span>${t('up.done', { from: G.lastUpgrade.from, to: G.lastUpgrade.to })}</span></div>` : ''}
         <div class="row-c">${items}</div>
-        <div class="btn-row">${btn('reroll', t('shop.reroll', { n: G.rerollCost }), false, G.lacrime < G.rerollCost)}${btn('upgrade', t('shop.upgrade'), false, G.upgradedThisShop || G.lacrime < 3)}${btn('remove', t('shop.remove'), false, !canRemove)}${btn('leave', t('common.next'), true)}</div>`;
+        <div class="btn-row">${R.slotPrice(G) != null && G.seduta + 1 >= FEATURES.lenses ? btn('lens-slot', t('shop.slot', { n: R.slotPrice(G), a: G.lensSlots || LENS_SLOTS, b: (G.lensSlots || LENS_SLOTS) + 1 }), false, G.lacrime < R.slotPrice(G)) : ''}${btn('reroll', t('shop.reroll', { n: G.rerollCost }), false, G.lacrime < G.rerollCost)}${btn('upgrade', t('shop.upgrade'), false, G.upgradedThisShop || G.lacrime < 3)}${btn('remove', t('shop.remove'), false, !canRemove)}${btn('leave', t('common.next'), true)}</div>`;
     } else if (kind === 'upgrade') {
       const ups = G.deck.filter((c) => c.kind === 'normal' && c.value < 9).sort((x, y) => y.value - x.value);
       b.innerHTML = `<h2>${t('up.title')}</h2><p class="muted">${t('up.text')}</p>
@@ -2931,6 +2956,7 @@
     else if (a === 'discard-cancel') { discardMode = false; marked = []; update(); }
     else if (a === 'discard-ok') confirmDiscard();
     else if (a === 'reroll') { if (R.rerollShop(G)) sfx.shuffle(); update(); }
+    else if (a === 'lens-slot') { if (R.buySlot(G)) sfx.coin(); update(); }
     else if (a === 'upgrade') { modal = { kind: 'upgrade' }; update(); }
     else if (a === 'sfx-toggle') { sfx.toggle(); renderAudio(); }
     else if (a === 'sfx-vol') { sfx.setVolume(Math.round((sfx.volume + +t.dataset.val) * 6) / 6); renderAudio(); }

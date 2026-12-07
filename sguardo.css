@@ -705,3 +705,36 @@ body.fatal .s-modal { background: rgba(3, 4, 7, 0.5); animation: fadein-modal 0.
 }
 #rec-status b { animation: blinkt 0.8s steps(2) infinite; }
 .wall-url { width: 60ch; max-width: 70vw; font: inherit; color: var(--k-c); background: #0c0f16; border: 1px dashed var(--frame); padding: 2px 1ch; }
+
+/* ---------- Esempi con le mini carte ---------- */
+.exrow { display: flex; align-items: flex-end; gap: 1ch; margin: 6px 0 2px; }
+.exrow.single { margin: 4px 0; }
+.exlab, .excol, .extot { display: flex; flex-direction: column; align-items: center; }
+.exlab { align-items: flex-end; color: var(--dim); font-size: 11px; }
+.exlab span, .exm, .exp { line-height: 1.5; }
+.mini { font-size: 11px; line-height: 1.1; margin: 0; }
+.mini.bi { background: linear-gradient(90deg, var(--c1) 50%, var(--c2) 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.exm { color: var(--k-c); font-size: 11.5px; }
+.exp { color: var(--paper); font-size: 11.5px; }
+.extot { justify-content: flex-end; padding-bottom: 1px; font-size: 12.5px; }
+.exwo { color: var(--dim); font-size: 11.5px; }
+.card-tip .exrow { margin-top: 6px; }
+.card-tip .mini { font-size: 10px; }
+.cat-ex { color: var(--paper); }
+/* nel catalogo l'esempio si gioca da solo e ricomincia */
+.exrow.anim .excol, .exrow.anim .extot { animation: exin 7s infinite; animation-delay: calc(var(--i) * 0.7s); opacity: 0; }
+.exrow.anim .excol .exm, .exrow.anim .excol .exp { animation: exin 7s infinite; animation-delay: calc(var(--i) * 0.7s + 0.35s); opacity: 0; }
+@keyframes exin {
+  0% { opacity: 0; transform: translateY(8px); }
+  6% { opacity: 1; transform: none; }
+  86% { opacity: 1; }
+  94%, 100% { opacity: 0; }
+}
+
+/* ---------- Paura: l'occhio trema quando il colpo puo' essergli fatale ---------- */
+#eye-out.fear { animation: tremble 0.11s steps(2) infinite; }
+@keyframes tremble {
+  0% { transform: translate(-2px, 1px); }
+  50% { transform: translate(2px, -1px); }
+  100% { transform: translate(-1px, -2px); }
+}

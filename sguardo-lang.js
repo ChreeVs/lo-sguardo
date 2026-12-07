@@ -34,6 +34,7 @@ window.SGUARDO_I18N = {
       'wall.text': 'Ho scaricato <b>lo-sguardo-wallpaper.zip</b> con l\'occhio e le impostazioni di adesso.<br><br><b>Wallpaper Engine:</b> estrai lo zip, apri Wallpaper Engine, <i>Crea sfondo</i> (Wallpaper Editor) e scegli <b>index.html</b> dalla cartella estratta. Oppure copia la cartella in <i>Wallpaper Engine/projects/myprojects</i>.<br>Dalle proprieta\' dello sfondo puoi cambiare espressione, sguardo, iride, colori, caratteri e dimensione.',
       'wall.link': 'Oppure usa questo indirizzo in <b>Lively Wallpaper</b> o in un browser a schermo intero:',
       'wall.copy': 'copia',
+      'exr.chain': 'catena', 'exr.pts': 'punti', 'exr.without': 'senza {name}: {n} punti', 'exr.broken': 'con un colore diverso in mezzo: {n} punti',
       'tut.next': 'avanti', 'tut.hide': 'non mostrarla piu\'',
 
       'stat.session': 'seduta', 'stat.record': 'record', 'stat.beats': 'battiti', 'stat.tears': 'lacrime',
@@ -148,6 +149,7 @@ window.SGUARDO_I18N = {
       'wall.text': 'Downloaded <b>lo-sguardo-wallpaper.zip</b> with the eye and your current settings.<br><br><b>Wallpaper Engine:</b> unzip it, open Wallpaper Engine, <i>Create Wallpaper</i> (Wallpaper Editor) and pick <b>index.html</b> from the unzipped folder. Or copy the folder into <i>Wallpaper Engine/projects/myprojects</i>.<br>From the wallpaper properties you can change expression, gaze, iris, colours, characters and size.',
       'wall.link': 'Or use this address in <b>Lively Wallpaper</b> or a full-screen browser:',
       'wall.copy': 'copy',
+      'exr.chain': 'chain', 'exr.pts': 'points', 'exr.without': 'without {name}: {n} points', 'exr.broken': 'with a different colour in the middle: {n} points',
       'tut.next': 'next', 'tut.hide': 'don\'t show again',
 
       'stat.session': 'session', 'stat.record': 'record', 'stat.beats': 'blinks', 'stat.tears': 'tears',
@@ -245,15 +247,15 @@ window.SGUARDO_I18N = {
 
     data: {
       EXAMPLES: {
-        base: 'o2 o3 o4  ->  2x1 + 3x2 + 4x3 = 20',
-        eco: 'o3 o4(Echo)  ->  4x2 = 8, plus the 3 points of the card before = 11',
-        ciglio: 'Play it in one blink: in the next one you draw 7 cards instead of 5.',
-        slancio: 'o2(Surge) o3 o4  ->  2x2 + 3x3 + 4x4 = 29  (without Surge: 20). Best played first!',
-        pupilla: '^3(Pupil) ^4  ->  3 + 4x2x2 = 19',
-        lampo: 'The eye looks at violet: a cyan Flash makes every cyan card this blink worth x2.',
-        bicolore: '[o/^]2 ^3 ^4  ->  2 + 3x2 + 4x3 = 20  (or it continues a cyan chain)',
-        lacrima: 'o3 ~ o4  ->  3 + 3x2 + 4x3 = 21  (the Tear keeps the chain alive)',
-        battito: 'Does not go in the row: discards your hand and draws 5 new cards.'
+        base: 'Three cyan cards in a row: the chain grows with every card. Change colour in the middle and the chain restarts at x1.',
+        eco: 'Place it after a card of the same colour: on top of its own points it adds the points of the card before.',
+        ciglio: 'It does not change this blink\'s points: in the next one you draw 7 cards instead of 5.',
+        slancio: 'Counts as two links: it and every later card go up by one. Best as the first card.',
+        pupilla: 'Doubles the card you place right after it: put it before your strongest card.',
+        lampo: 'Here the eye was looking at violet: the cyan Flash moves the gaze to cyan, so every cyan card this blink is worth double.',
+        bicolore: 'Has two colours: the next card can be either one without breaking the chain.',
+        lacrima: 'Counts as any colour: keeps the chain alive even when you lack the right card.',
+        battito: 'Does not go in the row: throws away your hand and draws 5 new cards.'
       },
       EVENTS: {
         lacrima: { title: 'A TEAR FALLS', say: 'A tear slipped out. Keep it, if you need it.', desc: '+3 tears.' },
@@ -324,7 +326,7 @@ window.SGUARDO_I18N = {
       EXPR: {
         neutro: { label: 'IS WATCHING' }, allegro: { label: 'IS CHEERFUL' }, ride: { label: 'LAUGHS AT YOU' },
         nervoso: { label: 'IS NERVOUS' }, arrabbiato: { label: 'IS ANGRY' }, furia: { label: 'IS FURIOUS' },
-        piange: { label: 'IS CRYING' }, fissa: { label: 'STARES AT YOU' }, sbadiglio: { label: 'IS YAWNING' }, crollo: { label: 'HAS COLLAPSED' }
+        piange: { label: 'IS CRYING' }, fissa: { label: 'STARES AT YOU' }, sbadiglio: { label: 'IS YAWNING' }, paura: { label: 'IS AFRAID' }, crollo: { label: 'HAS COLLAPSED' }
       },
       LINES: {
         start: [
@@ -378,6 +380,7 @@ window.SGUARDO_I18N = {
           ['I am not crying. It is just... a memory coming out.', 'There is something in my eye. Maybe it is me.'],
           ['All right. I am about to collapse. At least look at me.', 'I have nothing left to show you. Or to hide.']
         ],
+        fear: ['No... not that card.', 'Wait. Let us talk about this.', 'Please. Not now.', 'I can feel it coming... do not do it.', 'I am shaking. Are you happy?'],
         empty: ['Playing nothing? Then I will watch you.', 'Silence. Silence is an answer too.', 'Are you ignoring me? No one ignores me.', 'Fine. I will wait. I know how to wait.'],
         rabbia: ['I narrow my lids. If I see less, I feel less. Four cards.'],
         win: ['...you saw me. Really. That has not happened in years.', 'I close my eyes. For the first time, not to defend myself.', 'Thank you. I do not know why I say it.', 'I am crying. And it is strange how light I feel.'],

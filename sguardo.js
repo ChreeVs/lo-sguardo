@@ -155,16 +155,31 @@
   };
 
   // Esempi pratici per la scheda della carta e il catalogo
+  // Frase semplice che accompagna l'esempio con le mini carte
   const EXAMPLES = {
-    base: 'o2 o3 o4  ->  2x1 + 3x2 + 4x3 = 20',
-    eco: 'o3 o4(Eco)  ->  4x2 = 8, piu\' i 3 punti della carta prima = 11',
-    ciglio: 'Giocala in un battito: in quello dopo peschi 7 carte invece di 5.',
-    slancio: 'o2(Slancio) o3 o4  ->  2x2 + 3x3 + 4x4 = 29  (senza Slancio: 20). Meglio all\'inizio!',
-    pupilla: '^3(Pupilla) ^4  ->  3 + 4x2x2 = 19',
-    lampo: 'L\'occhio guarda il viola: una Lampo ciano fa valere x2 tutte le ciano del battito.',
-    bicolore: '[o/^]2 ^3 ^4  ->  2 + 3x2 + 4x3 = 20  (oppure continua una catena ciano)',
-    lacrima: 'o3 ~ o4  ->  3 + 3x2 + 4x3 = 21  (la Lacrima tiene viva la catena)',
-    battito: 'Non va nella fila: butta la mano e ne pesca 5 nuove.'
+    base: 'Tre carte ciano di fila: la catena sale a ogni carta. Se in mezzo cambi colore, la catena riparte da x1.',
+    eco: 'Mettila dopo una carta dello stesso colore: oltre ai suoi punti aggiunge anche quelli della carta prima.',
+    ciglio: 'Non cambia i punti del battito: in quello dopo peschi 7 carte invece di 5.',
+    slancio: 'Conta come due anelli: lei e tutte le carte dopo salgono di uno. Rende di piu\' come prima carta.',
+    pupilla: 'Raddoppia la carta che metti subito dopo: mettila prima della tua carta piu\' forte.',
+    lampo: 'Qui l\'occhio guardava il viola: la Lampo ciano sposta lo sguardo sul ciano e tutte le ciano del battito valgono doppio.',
+    bicolore: 'Ha due colori: la carta dopo puo\' essere dell\'uno o dell\'altro senza spezzare la catena.',
+    lacrima: 'Vale come qualsiasi colore: tiene viva la catena anche quando non hai la carta giusta.',
+    battito: 'Non va nella fila: butta la tua mano e ne pesca 5 nuove.'
+  };
+
+  // Esempi con le mini carte: i punti si calcolano con le regole vere del gioco
+  // [colore, valore, effetto, secondo colore]; colore 'x' = carta speciale
+  const EXAMPLE_ROWS = {
+    base: { row: [['c', 2], ['c', 3], ['c', 4]], without: [['c', 2], ['a', 3], ['c', 4]], broken: true },
+    eco: { row: [['c', 3], ['c', 4, 'eco']], without: [['c', 3], ['c', 4]] },
+    slancio: { row: [['c', 2, 'slancio'], ['c', 3], ['c', 4]], without: [['c', 2], ['c', 3], ['c', 4]] },
+    pupilla: { row: [['a', 3, 'pupilla'], ['a', 4]], without: [['a', 3], ['a', 4]] },
+    lampo: { row: [['c', 3, 'lampo'], ['c', 4]], without: [['c', 3], ['c', 4]], gaze: 'v' },
+    bicolore: { row: [['c', 2, 'bicolore', 'a'], ['a', 3], ['a', 4]], without: [['c', 2], ['a', 3], ['a', 4]] },
+    lacrima: { row: [['c', 3], ['x', 3, 'lacrima'], ['c', 4]], without: [['c', 3], ['a', 3], ['c', 4]] },
+    ciglio: { single: ['c', 3, 'ciglio'] },
+    battito: { single: ['x', 0, 'battito'] }
   };
 
   // Doni iniziali: si sbloccano battendo il record (seduta raggiunta) e se ne sceglie uno a partita
@@ -808,7 +823,10 @@
       coin() { tone(988, 0.08, { type: 'square', gain: 0.05 }); tone(1318, 0.25, { type: 'square', gain: 0.05, at: 0.07 }); },
       record() { [0, 4, 7, 12, 7, 12, 16].forEach((n, k) => tone(note(n, 523), 0.18, { type: 'square', gain: 0.045, at: 0.9 + k * 0.09 })); },
       snap() { noise(0.12, { gain: 0.25, freq: 5000 }); tone(1800, 0.05, { type: 'square', gain: 0.04 }); },
-      newBeat() { tone(220, 0.12, { gain: 0.05, slide: 1.5 }); }
+      newBeat() { tone(220, 0.12, { gain: 0.05, slide: 1.5 }); },
+      heartbeat() {
+        [0, 0.18, 0.75, 0.93].forEach((at, k) => tone(k % 2 ? 48 : 58, 0.14, { gain: 0.32, at, slide: 0.7 }));
+      }
     };
   })();
 
@@ -870,8 +888,21 @@
     if (p < 0.82) return 'arrabbiato';
     return 'piange';
   }
+  // Paura: la fila pronta, o la fila piu' la carta sotto il mouse, basterebbe a farlo crollare
+  let fearOn = false;
+  function lethalNow() {
+    if (!G || G.mode !== 'play' || cinema || busy || discardMode) return false;
+    const need = G.target - G.score;
+    if (R.rowPoints(G).total >= need) return true;
+    const c = hoverIdx >= 0 ? G.hand[hoverIdx] : null;
+    if (!c || c.kind === 'battito' || R.rowFull(G)) return false;
+    return R.rowPoints(G, G.row.concat([c])).total >= need;
+  }
+
   function currentExpr() {
     if (defeat) return 'fissa';
+    if (fearOn && !reaction) return 'paura';
+    if (fearOn && reaction && reaction.until <= simTime) return 'paura';
     // sguardo fatale: prima la furia, poi l'occhio si spezza e crolla
     if (fatal) return simTime - fatal < 1.1 ? 'furia' : 'crollo';
     if (!G && !cinema && simTime < eyeWakeUntil) return 'crollo';
@@ -938,6 +969,7 @@
       ['Non sto piangendo. E\' solo... un ricordo che esce.', 'Ho qualcosa nell\'occhio. Forse sono io.'],
       ['Va bene. Sto per crollare. Guardami, almeno.', 'Non ho piu\' niente da mostrarti. Ne\' da nascondere.']
     ],
+    fear: ['No... non quella carta.', 'Aspetta. Parliamone.', 'Ti prego. Non adesso.', 'Lo sento arrivare... non farlo.', 'Sto tremando. Sei contento?'],
     empty: ['Non giochi niente? Allora ti guardo io.', 'Silenzio. Anche il silenzio e\' una risposta.', 'Mi stai ignorando? Nessuno mi ignora.', 'Va bene. Aspetto. So aspettare.'],
     rabbia: ['Stringo le palpebre. Se vedo meno, sento meno. Quattro carte.'],
     win: ['...mi hai visto. Davvero. Non succedeva da anni.', 'Chiudo gli occhi. Per la prima volta, non per difesa.', 'Grazie. Non so perche\' lo dico.', 'Piango. Ed e\' strano quanto mi senta leggero.'],
@@ -1249,6 +1281,49 @@
     el.rowInfo.innerHTML = G.row.length ? t('row.ready', { tot, ch: ch[ch.length - 1].chain }) : t('row.empty');
   }
 
+  // Carta in miniatura (9 x 4) per gli esempi
+  function exCard(spec) {
+    const [col, v, fx, col2] = spec;
+    if (col === 'x') return mk(null, SPECIALS[fx].value, fx);
+    return mk(col, v, 'normal', fx || null, col2 || null);
+  }
+  function miniArt(card) {
+    const s = cardSym(card);
+    const val = card.kind === 'lacrima' ? '~' : card.kind === 'battito' ? '@' : String(card.value);
+    const label = (card.kind !== 'normal' ? SPECIALS[card.kind].name : card.fx ? EFFECTS[card.fx].name : '').toUpperCase().slice(0, 7);
+    const pad = Math.floor((7 - label.length) / 2);
+    const mid = ' '.repeat(pad) + label + ' '.repeat(7 - label.length - pad);
+    const edge = card.fx ? '+=======+' : '+-------+';
+    return [edge, `|${s}     ${val}|`, `|${mid}|`, edge].join('\n');
+  }
+  function miniHtml(card) {
+    const bi = card.color2 ? ` style="--c1:var(--k-${card.color});--c2:var(--k-${card.color2})"` : '';
+    return `<pre class="mini k-${cardColor(card)}${card.color2 ? ' bi' : ''}"${bi}>${esc(miniArt(card))}</pre>`;
+  }
+  // Fila d'esempio: mini carte, catena e punti sotto ciascuna, totale e confronto
+  function exampleHtml(key, animated) {
+    const ex = EXAMPLE_ROWS[key];
+    if (!ex) return '';
+    if (ex.single) return `<div class="exrow single">${miniHtml(exCard(ex.single))}</div>`;
+    const fakeG = { row: [], lenses: [], gaze: ex.gaze || null, boss: null, seduta: 5, intent: null, event: null };
+    const row = ex.row.map(exCard);
+    const ch = R.chains(row);
+    const pts = row.map((_, i) => R.pointsAt(fakeG, row, i).pts);
+    const total = pts.reduce((a, b) => a + b, 0);
+    const wRow = ex.without.map(exCard);
+    const wTot = wRow.reduce((a, _, i) => a + R.pointsAt(fakeG, wRow, i).pts, 0);
+    let mult = ch.map((c) => c.chain);
+    let html = `<div class="exrow${animated ? ' anim' : ''}"><div class="exlab"><span>&nbsp;</span><span>${t('exr.chain')}</span><span>${t('exr.pts')}</span></div>`;
+    row.forEach((c, i) => {
+      html += `<div class="excol" style="--i:${i}">${miniHtml(c)}<span class="exm">x${mult[i]}</span><span class="exp">${i ? '+' : ''}${pts[i]}</span></div>`;
+    });
+    html += `<div class="extot" style="--i:${row.length}"><b class="k-a">= ${total}</b></div></div>`;
+    const raw = key === 'base' ? '' : (EFFECTS[key] ? EFFECTS[key].name : SPECIALS[key] ? SPECIALS[key].name : '');
+    const name = raw ? raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase() : '';
+    html += `<div class="exwo">${ex.broken ? t('exr.broken', { n: wTot }) : t('exr.without', { name, n: wTot })}</div>`;
+    return html;
+  }
+
   // Scheda della carta: compare subito accanto alla carta sotto il mouse
   function cardTipHtml(c, inHand) {
     const name = c.kind !== 'normal' ? SPECIALS[c.kind].name : `${COL[c.color].name}${c.color2 ? '/' + COL[c.color2].name : ''} ${c.value}`;
@@ -1257,7 +1332,7 @@
     if (c.fx) html += `<div class="tip-fx"><b>${esc(EFFECTS[c.fx].name)}</b> :: ${esc(EFFECTS[c.fx].desc)}</div>`;
     else if (c.kind !== 'normal') html += `<div class="tip-fx">${esc(SPECIALS[c.kind].note)}</div>`;
     else html += `<div class="tip-fx muted">${esc(t('tip.plain'))}</div>`;
-    if (key && EXAMPLES[key]) html += `<div class="tip-ex"><i>${esc(t('tip.example'))}</i> ${esc(EXAMPLES[key])}</div>`;
+    if (key && EXAMPLES[key]) html += `<div class="tip-ex">${esc(EXAMPLES[key])}</div>${exampleHtml(key, false)}`;
     if (inHand && G && G.mode === 'play') {
       const ex = R.explain(G, c);
       html += `<div class="tip-pts"><i>${esc(t('tip.now'))}</i> ${ex.parts.map(esc).join(' &middot; ')}${c.kind === 'battito' ? '' : ` = <b class="k-a">+${ex.pts}</b>`}</div>`;
@@ -1608,7 +1683,7 @@
         <p><input class="wall-url" id="wall-url" readonly value="${esc(wallpaperUrl())}" /> ${btn('wall-copy', t('wall.copy'))}</p></div>
         <div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'catalog') {
-      const ex = (k) => `<div class="cat-ex">${esc(EXAMPLES[k])}</div>`;
+      const ex = (k) => `<div class="cat-ex">${esc(EXAMPLES[k])}</div>${exampleHtml(k, true)}`;
       const fxCards = Object.keys(EFFECTS).map((k, n) => {
         const c = mk(['c', 'a', 'v'][n % 3], 3 + (n % 3), 'normal', k, k === 'bicolore' ? 'a' : null);
         if (k === 'bicolore') c.color = 'c';
@@ -2615,6 +2690,16 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     if (cinema && cineBar && !modal && simTime - cineIdle > 3) cineBar.classList.add('idle');
     renderSpeech();
     if (eye) {
+      // entra (o esce) dalla paura: trema, batte il cuore, supplica una volta
+      const fear = lethalNow();
+      if (fear !== fearOn) {
+        fearOn = fear;
+        el.eyeOut.classList.toggle('fear', fear);
+        if (fear) {
+          sfx.heartbeat();
+          sayText(pick(LINES.fear));
+        }
+      }
       const ex = currentExpr();
       const e = EXPR[ex];
       eye.expr = ex;

@@ -997,3 +997,16 @@ body[data-eyetheme] .drop-mark { background: var(--ui); box-shadow: 0 0 8px var(
 body[data-eyetheme] .speech { border-color: var(--ui-dim); }
 body[data-eyetheme] .s-side { border-right-color: var(--ui-dim); }
 body[data-eyetheme] #modal h2 { color: var(--ui); text-shadow: 0 0 12px var(--ui-dim); }
+
+/* ---------- Riepilogo di fine partita ---------- */
+.run-sum { display: grid; grid-template-columns: auto 1fr; gap: 3px 2ch; text-align: left; max-width: 62ch; margin: 0 auto 1em;
+  font-size: 12.5px; padding: 8px 2ch; border: 1px dashed var(--frame); }
+.run-sum span { color: var(--dim); }
+.run-sum b { color: #fff; font-weight: 600; }
+
+/* ---------- Effetti ridotti: niente lampi, scossoni, glitch, tremolii ---------- */
+body.calm-fx.glitch #eye-out, body.calm-fx.glitch .s-main { animation: none !important; }
+body.calm-fx .s-eye-stage.shake .s-eye-wrap, body.calm-fx #eye-out.punch, body.calm-fx #eye-out.fear { animation: none !important; }
+body.calm-fx.flash::after, body.calm-fx.hurt::before { display: none !important; }
+body.calm-fx #crt { animation: none !important; }
+body.calm-fx.fatal #eye-out, body.calm-fx.defeat #eye-out { animation-duration: 6s !important; }

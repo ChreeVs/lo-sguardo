@@ -685,6 +685,7 @@
     },
 
     win(G) {
+      if (G.boss) G.stats.bosses = (G.stats.bosses || 0) + 1;
       G.mode = 'won';
       G.reward = 5 + G.seduta + 2 * (G.battiti - 1) + (G.oneShot ? 5 : 0) + (R.lens(G, 'lacrimale') ? 4 : 0)
         + (G.eye === 'stanco' && G.battiti >= 3 ? 3 : 0);
@@ -1068,6 +1069,8 @@
       record() { [0, 4, 7, 12, 7, 12, 16, 24].forEach((n, k) => tone(note(n, 523), 0.16, { type: 'square', gain: 0.035, at: 0.9 + k * 0.07, fm: { r: 2, d: 0.3 } })); },
       snap() { noise(0.1, { gain: 0.25, freq: 6000, to: 1500, band: true }); tone(2400, 0.06, { type: 'square', gain: 0.03, slide: 0.4 }); },
       newBeat() { tone(160, 0.25, { gain: 0.06, slide: 3, fm: { r: 2, d: 0.5 } }); },
+      blink() { tone(2300, 0.03, { gain: 0.012, slide: 0.55 }); tone(900, 0.05, { type: 'triangle', gain: 0.01, at: 0.02, slide: 0.7 }); },
+      tear() { tone(1500, 0.3, { gain: 0.03, slide: 0.35, fm: { r: 2, d: 0.35 } }); tone(700, 0.12, { gain: 0.02, at: 0.22, slide: 0.6 }); },
       heartbeat() {
         [0, 0.18, 0.75, 0.93].forEach((at, k) => tone(k % 2 ? 48 : 58, 0.16, { gain: 0.32, at, slide: 0.6, fm: { r: 0.5, d: 0.3 } }));
       }
@@ -1090,7 +1093,7 @@
   // Impostazioni dell'occhio (salvate nel browser)
   const EYE_DEFAULTS = {
     zoom: 1.5, detail: 'alto', charset: 'engraving', theme: 'iride', iris: 'cyan', edges: true, dither: false,
-    morph: 'human', pose: 'auto', gaze: 'mouse', glint: 'tenue', cards: 'auto', crt: false
+    morph: 'human', pose: 'auto', gaze: 'mouse', glint: 'tenue', cards: 'auto', crt: false, calm: false
   };
   const eyeSet = Object.assign({}, EYE_DEFAULTS, store.get('eye', {}));
   let cinema = false; // modalita' cinema: solo l'occhio, a tutto schermo
@@ -1118,9 +1121,10 @@
     update();
   }
 
-  if (eye && synth) {
-    eye.onBlink = () => synth.playBlinkSound(eyeConfig.eyeMorph);
-    eye.onTearDetach = () => synth.playTearDropSound();
+  if (eye) {
+    // suonano con gli effetti sonori (non piu' legati alla musica)
+    eye.onBlink = () => sfx.blink();
+    eye.onTearDetach = () => sfx.tear();
   }
 
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -1998,7 +2002,8 @@
           <p class="tagline"${d(1.5)}>${t('start.tag')}</p>
           ${rec ? `<p class="muted"${d(1.75)}>${t('start.record', { rec, open, tot: GIFTS.length })}${nx ? t('start.nextGift', { n: nx.need }) : ''}</p>` : ''}
           <div class="start-menu">
-            <span${d(1.9)}>${btn('start', t('start.play'), true)}</span>
+            ${savedRun() ? `<span${d(1.85)}>${btn('continue-run', t('start.continue', { n: savedRun().seduta }), true)}</span>` : ''}
+            <span${d(1.9)}>${btn('start', t('start.play'), !savedRun())}</span>
             <span${d(2.0)}>${btn('start-tut', t('start.tutorial'))}</span>
             <span${d(2.1)}>${btn('board-open', t('start.board'))}</span>
             <span${d(2.15)}>${btn('catalog', t('start.catalog'))}</span>
@@ -2085,11 +2090,11 @@
         ${G.newEye ? `<span class="k-v">${t('eyes.unlocked', { n: esc(EYES[G.newEye].name) })} :: ${esc(EYES[G.newEye].desc)}</span><br>` : ''}
         ${G.newLevel ? `<span class="k-r">${t('lvl.unlocked', { n: G.newLevel })} :: ${t('lvl.' + G.newLevel)}</span><br>` : ''}
         ${nextGift ? `<span class="muted">${t('lost.nextGift', { n: nextGift.need, name: nextGift.name })}</span><br>` : ''}
-        <span class="muted">${t('lost.stats', { t: G.stats.total, c: G.stats.cards, b: G.stats.best, h: G.stats.bestHit || 0 })}</span></p>
+        </p>${runSummaryHtml()}
         ${form}
         ${board.error ? `<p class="k-r">${esc(board.error)}</p>` : ''}
         ${G.boardSent ? boardTable() : ''}
-        <div class="btn-row">${btn('again', t('lost.again'), true)}${btn('restart', t('lost.menu'))}</div>`;
+        <div class="btn-row">${btn('again', t('lost.again'), true)}${btn('share-img', t('sum.share'))}${btn('restart', t('lost.menu'))}</div>`;
     } else if (kind === 'gift') {
       const rec = store.get('record', 0);
       const open = GIFTS.filter((g) => g.need <= rec);
@@ -2122,7 +2127,7 @@
         <span>${t('set.stroke')}</span><div>${tog('edges', t('set.edges'))} ${tog('dither', t('set.dither'))}</div>
         <span>${t('set.glint')}</span><div>${opt('glint', EYE_OPTS.glint)}</div>
         <span>${t('set.cards')}</span><div>${opt('cards', EYE_OPTS.cards)}</div>
-        <span>${t('set.screen')}</span><div>${tog('crt', t('set.crt'))}</div>
+        <span>${t('set.screen')}</span><div>${tog('crt', t('set.crt'))} ${tog('calm', t('set.calm'))}</div>
         <span>${t('set.morph')}</span><div>${opt('morph', EYE_OPTS.morph)}${G && G.boss ? ` <i>${t('set.bossNote')}</i>` : ''}</div>
         ${cinema ? `<span>${t('set.pose')}</span><div>${opt('pose', EYE_OPTS.pose)}</div>
         <span>${t('set.gaze')}</span><div>${opt('gaze', EYE_OPTS.gaze)}</div>` : `<span>${t('set.cinema')}</span><div><i>${t('set.cinemaNote')}</i> ${btn('cinema', t('set.openCinema'))}</div>`}
@@ -2215,7 +2220,11 @@
         <h3>&gt; ${t('guide.h.rage')}</h3>${line('rabbia', t('guide.rage'))}
         <h3>&gt; ${t('guide.h.fx')}</h3>${line('shop', Object.values(EFFECTS).map((e) => `<b>${e.name}</b>: ${e.desc}`).join('<br>'))}
         <h3>&gt; ${t('guide.h.special')}</h3>${line('special', t('guide.special'))}
+        <h3>&gt; ${t('guide.h.curse')}</h3>${line('curse', t('guide.curse'))}
         <h3>&gt; ${t('guide.h.boss')}</h3>${line('boss', t('guide.boss'))}
+        <h3>&gt; ${t('guide.h.eyes')}</h3><p>${t('guide.eyes')}</p>
+        <h3>&gt; ${t('guide.h.levels')}</h3><p>${t('guide.levels')}</p>
+        <h3>&gt; ${t('guide.h.save')}</h3><p>${t('guide.save')}</p>
         <h3>&gt; ${t('guide.h.endless')}</h3><p>${t('guide.endless')}</p>
         <p class="muted">${t('guide.keys')}</p>
       </div><div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
@@ -2547,6 +2556,41 @@
     }
   }
 
+  // La partita si salva da sola a ogni aggiornamento; finita (o persa) si cancella
+  function saveRun() {
+    if (DIRECTOR || !G) return;
+    if (G.mode === 'lost') { if (store.get('run', null)) store.set('run', null); return; }
+    if (tut.active) return;
+    store.set('run', G);
+  }
+  function savedRun() {
+    const r = store.get('run', null);
+    return r && Array.isArray(r.deck) && r.seduta >= 1 && r.mode !== 'lost' ? r : null;
+  }
+  function continueRun() {
+    const r = savedRun();
+    if (!r) return;
+    endDefeat();
+    endFatal();
+    discardMode = false;
+    marked = [];
+    busy = false;
+    reaction = null;
+    modal = null;
+    // le carte in mano, in fila e nei mazzetti tornano a essere le stesse del mazzo
+    const byUid = new Map(r.deck.map((c) => [c.uid, c]));
+    for (const k of ['hand', 'row', 'drawPile', 'discard']) r[k] = (r[k] || []).map((c) => byUid.get(c.uid) || c);
+    let top = 0;
+    for (const k of ['deck', 'hand', 'row', 'drawPile', 'discard']) for (const c of r[k]) top = Math.max(top, c.uid || 0);
+    for (const it of r.shop || []) if (it.card) top = Math.max(top, it.card.uid || 0);
+    uid = top + 1;
+    G = r;
+    tut.active = false;
+    applyLook();
+    if (G.mode === 'play') onSedutaStart();
+    update();
+  }
+
   function update() {
     applyEyeTheme();
     render();
@@ -2554,6 +2598,7 @@
     flushFx();
     renderTut();
     checkAch();
+    saveRun();
   }
 
   /* ---- Obiettivi: restano salvati; alcuni sbloccano lenti nuove ---- */
@@ -2663,6 +2708,7 @@
     document.documentElement.setAttribute('data-iris', b ? b.iris : pe || eyeSet.iris);
     document.documentElement.setAttribute('data-theme', eyeSet.theme);
     document.body.classList.toggle('crt', !!eyeSet.crt);
+    document.body.classList.toggle('calm-fx', !!eyeSet.calm);
   }
 
   function onSedutaStart() {
@@ -2849,6 +2895,7 @@
 
   // Colpo enorme: per un attimo lo schermo "si rompe"
   function glitch(power) {
+    if (eyeSet.calm) return; // effetti ridotti: niente schermo che si rompe
     document.body.classList.remove('glitch');
     void document.body.offsetWidth;
     document.body.style.setProperty('--gl', String(clamp(power, 0.4, 1)));
@@ -3025,7 +3072,7 @@
       const k = t.dataset.set;
       const v = t.dataset.val;
       if (k === 'zoom') eyeSet.zoom = Math.round(clamp(eyeSet.zoom + +v, 1, 2.2) * 10) / 10;
-      else if (k === 'edges' || k === 'dither' || k === 'crt') eyeSet[k] = !eyeSet[k];
+      else if (k === 'edges' || k === 'dither' || k === 'crt' || k === 'calm') eyeSet[k] = !eyeSet[k];
       else if (k === 'reset') Object.assign(eyeSet, EYE_DEFAULTS);
       else eyeSet[k] = v;
       return saveEye();
@@ -3050,6 +3097,8 @@
     else if (a === 'catalog') { modal = { kind: 'catalog' }; update(); }
     else if (a === 'phrases') { modal = { kind: 'phrases' }; update(); }
     else if (a === 'ach') { modal = { kind: 'ach' }; update(); }
+    else if (a === 'continue-run') continueRun();
+    else if (a === 'share-img') shareImage();
     else if (a === 'eye-up' || a === 'eye-dn') {
       store.set('eyeSel', clamp(clamp(store.get('eyeSel', 0), 0, eyeMax()) + (a === 'eye-up' ? 1 : -1), 0, eyeMax()));
       update();
@@ -3212,6 +3261,76 @@
 
   // Disegna i caratteri dell'occhio (con i loro colori) su una tela e la scarica come JPG
   // Disegna i caratteri dell'occhio (con i loro colori) su una tela larga circa widthPx
+  // Riepilogo della partita finita
+  function runRows() {
+    const lens = G.lenses.length ? G.lenses.map((l) => (LENSES[l].curse ? '(x) ' : '') + LENSES[l].name).join(', ') : t('sum.none');
+    return [
+      [t('sum.eye'), `${EYES[G.eye] ? EYES[G.eye].name : ''}${G.level > 1 ? ` :: ${t('lvl.label')} ${G.level}` : ''}`],
+      [t('sum.session'), String(G.seduta)],
+      [t('sum.total'), String(G.stats.total)],
+      [t('sum.best'), '+' + (G.stats.bestHit || 0)],
+      [t('sum.cards'), String(G.stats.cards)],
+      [t('sum.bosses'), String(G.stats.bosses || 0)],
+      [t('sum.lenses'), lens]
+    ];
+  }
+  function runSummaryHtml() {
+    return `<div class="run-sum">${runRows().map(([k, v]) => `<span>${esc(k)}</span><b>${esc(v)}</b>`).join('')}</div>`;
+  }
+  // Immagine da condividere: l'occhio com'e' adesso e il riepilogo (PNG 1080 x 1350)
+  function shareImage() {
+    if (!G) return;
+    const W = 1080;
+    const H = 1350;
+    const cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = H;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#05060a';
+    g.fillRect(0, 0, W, H);
+    const eyeCv = drawEyeCanvas(W - 80, false);
+    const eh = Math.min(560, eyeCv.height * ((W - 80) / eyeCv.width));
+    g.drawImage(eyeCv, 40, 120, W - 80, eh);
+    const mono = "'JetBrains Mono', Consolas, monospace";
+    g.textAlign = 'center';
+    g.fillStyle = '#5fd4ef';
+    g.shadowColor = '#5fd4ef';
+    g.shadowBlur = 18;
+    g.font = `800 64px ${mono}`;
+    g.fillText('LO SGUARDO', W / 2, 92);
+    g.shadowBlur = 0;
+    g.textAlign = 'left';
+    let y = 120 + eh + 70;
+    for (const [k, v] of runRows()) {
+      g.fillStyle = '#7a8798';
+      g.font = `500 28px ${mono}`;
+      g.fillText(k, 80, y);
+      g.fillStyle = '#ffffff';
+      g.font = `700 34px ${mono}`;
+      const words = v.split(' ');
+      let line = '';
+      let yy = y;
+      for (const w of words) {
+        if (g.measureText(line + w).width > W - 560 && line) { g.fillText(line, 480, yy); line = ''; yy += 42; }
+        line += w + ' ';
+      }
+      g.fillText(line, 480, yy);
+      y = yy + 62;
+    }
+    g.textAlign = 'center';
+    g.fillStyle = '#f2b84b';
+    g.font = `600 28px ${mono}`;
+    g.fillText(t('sum.tag'), W / 2, H - 50);
+    cv.toBlob((blob) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'lo-sguardo-partita.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }, 'image/png');
+  }
+
   function drawEyeCanvas(widthPx, signature, canvas) {
     const cols = engine.cols;
     const rows = engine.rows;

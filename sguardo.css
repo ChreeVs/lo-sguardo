@@ -738,3 +738,8 @@ body.fatal .s-modal { background: rgba(3, 4, 7, 0.5); animation: fadein-modal 0.
   50% { transform: translate(2px, -1px); }
   100% { transform: translate(-1px, -2px); }
 }
+
+/* Ottico compatto: conferma del potenziamento su una riga, niente scorrimento */
+.upgraded-note { display: flex; align-items: center; justify-content: center; gap: 2ch; }
+.upgraded-note .mini { font-size: 11px; }
+.shop-item .note { max-width: 14ch; }

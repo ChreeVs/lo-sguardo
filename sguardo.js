@@ -1108,7 +1108,8 @@
     const cls = ['card', 'k-' + cardColor(card)].concat(card.color2 ? ['bi'] : [], card.fx ? ['fx'] : [], opts.cls || []).join(' ');
     const bi = card.color2 ? ` style="--c1:var(--k-${card.color});--c2:var(--k-${card.color2})"` : '';
     const desc = cardDesc(card);
-    const note = opts.note === true ? desc : opts.note;
+    const short = card.kind !== 'normal' ? SHORT[card.kind] : card.fx ? SHORT[card.fx] : '';
+    const note = opts.note === true ? short : opts.note;
     const style = opts.style ? ` style="${opts.style}"` : '';
     return `<div class="${cls}"${style} ${opts.data || ''} data-cid="${card.uid}">${opts.preview !== undefined ? `<div class="pv">${esc(opts.preview)}</div>` : ''}<pre${bi}>${esc(cardArt(card))}</pre>${note ? `<div class="note">${esc(note)}</div>` : ''}</div>`;
   }
@@ -1613,7 +1614,7 @@
       const canRemove = !G.removedThisShop && G.lacrime >= 2 && G.deck.length > 8;
       b.innerHTML = `<h2>${t('shop.title')}</h2>
         <p>${t('shop.text', { l: G.lacrime, t: targetFor(G.seduta + 1) })}</p>
-        ${G.lastUpgrade ? `<div class="upgraded-note">${t('up.done', { from: G.lastUpgrade.from, to: G.lastUpgrade.to })}<div class="row-c">${cardHtml(G.lastUpgrade.card, { cls: 'static', note: true })}</div></div>` : ''}
+        ${G.lastUpgrade ? `<div class="upgraded-note">${miniHtml(G.lastUpgrade.card)}<span>${t('up.done', { from: G.lastUpgrade.from, to: G.lastUpgrade.to })}</span></div>` : ''}
         <div class="row-c">${items}</div>
         <div class="btn-row">${btn('reroll', t('shop.reroll', { n: G.rerollCost }), false, G.lacrime < G.rerollCost)}${btn('upgrade', t('shop.upgrade'), false, G.upgradedThisShop || G.lacrime < 3)}${btn('remove', t('shop.remove'), false, !canRemove)}${btn('leave', t('common.next'), true)}</div>`;
     } else if (kind === 'upgrade') {

@@ -929,7 +929,8 @@
 
   if (/[?&]tiktok\b/.test(location.search)) {
     // dentro tiktok.html: niente menu, parte quando la pagina esterna lo chiede
-    document.body.classList.add('tiktok', 'shot');
+    document.body.classList.add('tiktok');
+    if (qShot && SHOTS[qShot]) document.body.classList.add('shot');
     menu.style.display = 'none';
     LANG = 'en';
     D.setLang('en');

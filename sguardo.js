@@ -482,7 +482,7 @@
       const inGaze = (G.event && G.event.id === 'eclisse') || (!!gaze && info.colors.includes(gaze));
       let pts = R.valueOf(G, card, info.colors) * mult;
       if (inGaze) pts *= R.lens(G, 'vetro') ? 4 : R.lens(G, 'spessa') ? 3 : 2;
-      else if (R.lens(G, 'vetro') && R.has(G, 'gaze')) pts = Math.floor(pts * 0.75);
+      else if (R.lens(G, 'vetro') && gaze) pts = Math.floor(pts * 0.75);
       if (G.boss === 'rettile' && !inGaze) pts = Math.floor(pts / 2);
       if (G.intent && G.intent.id === 'odio' && info.colors.length === 1 && info.colors[0] === G.intent.color) pts = Math.floor(pts / 2);
       if (i > 0 && row[i - 1].fx === 'pupilla') pts *= 2;
@@ -526,7 +526,14 @@
     preview(G, card) {
       if (card.kind === 'battito') return null;
       const row = G.row.concat([card]);
-      return R.pointsAt(G, row, row.length - 1);
+      const p = R.pointsAt(G, row, row.length - 1);
+      // col Monocolo nero l'ultima vale 0, ma la carta prima torna a valere: conta la differenza
+      if (R.lens(G, 'nero') && G.row.length) return Object.assign({}, p, { pts: R.rowGain(G, row) });
+      return p;
+    },
+    rowGain(G, row) {
+      const sum = (r) => r.reduce((a, _, i) => a + R.pointsAt(G, r, i).pts, 0);
+      return sum(row) - sum(row.slice(0, -1));
     },
 
     // Spiega da dove vengono i punti di una carta se giocata adesso
@@ -543,7 +550,7 @@
       const gz = R.gazeFor(G, row);
       const inGaze = (G.event && G.event.id === 'eclisse') || (!!gz && info.colors.includes(gz));
       if (inGaze) parts.push(t('ex.gaze', { m: R.lens(G, 'vetro') ? 4 : R.lens(G, 'spessa') ? 3 : 2 }) + (row.some((c) => c.fx === 'lampo') ? t('ex.flash') : ''));
-      else if (R.lens(G, 'vetro') && R.has(G, 'gaze')) parts.push(t('ex.glass'));
+      else if (R.lens(G, 'vetro') && gz) parts.push(t('ex.glass'));
       if (R.lens(G, 'crepata')) parts.push(t('ex.cracked'));
       if (i === 0 && R.lens(G, 'nero')) parts.push(t('ex.blackFirst'));
       if (R.lens(G, 'nero') && row.length > 1 && i === row.length - 1) parts.push(t('ex.blackLast'));
@@ -557,7 +564,7 @@
       if (i === 0 && R.lens(G, 'monocolo')) parts.push(t('ex.mono'));
       if (info.chain >= 5 && R.lens(G, 'prisma') && (i === 0 || R.chains(row)[i - 1].chain < 5)) parts.push(t('ex.prism'));
       if (card.fx === 'eco' && i > 0) parts.push(t('ex.echo', { n: R.pointsAt(G, row, i - 1).pts }));
-      return { parts, pts: R.pointsAt(G, row, i).pts };
+      return { parts, pts: R.lens(G, 'nero') && i > 0 ? R.rowGain(G, row) : R.pointsAt(G, row, i).pts };
     },
 
     addCard(G, card) {
@@ -2070,7 +2077,10 @@
         <div class="btn-row">${btn('back', t('common.back'))}</div>`;
     } else if (kind === 'remove') {
       b.innerHTML = `<h2>${t('remove.title')}</h2><p class="muted">${t('remove.text')}</p>
-        <div class="row-c">${G.deck.slice().sort((x, y) => x.value - y.value).map((c) => cardHtml(c, { cls: 'static pick', note: true, data: `data-remove="${c.uid}"` })).join('')}</div>
+        <div class="row-c">${G.deck.slice().sort((x, y) => x.value - y.value).map((c) => {
+          const cost = R.removeCost(c);
+          return cardHtml(c, { cls: 'static pick' + (G.lacrime < cost ? ' dim' : ''), note: cost > 2 ? `~${cost}` : true, data: `data-remove="${c.uid}"` });
+        }).join('')}</div>
         <div class="btn-row">${btn('back', t('common.back'))}</div>`;
     } else if (kind === 'deck') {
       b.innerHTML = `<h2>${t('deck.title')}</h2><p class="muted">${t('deck.count', { n: G.deck.length })}</p>
@@ -2557,7 +2567,12 @@
   }
 
   // La partita si salva da sola a ogni aggiornamento; finita (o persa) si cancella
+  let saveTimer = 0;
   function saveRun() {
+    if (DIRECTOR || !G || saveTimer) return;
+    saveTimer = setTimeout(() => { saveTimer = 0; saveRunNow(); }, 500);
+  }
+  function saveRunNow() {
     if (DIRECTOR || !G) return;
     if (G.mode === 'lost') { if (store.get('run', null)) store.set('run', null); return; }
     if (tut.active) return;
@@ -3078,7 +3093,11 @@
       return saveEye();
     }
     if (t.dataset.upgrade !== undefined) { if (R.upgradeCard(G, +t.dataset.upgrade)) sfx.coin(); modal = null; return update(); }
-    if (t.dataset.remove !== undefined) { R.removeCard(G, +t.dataset.remove); modal = null; return update(); }
+    if (t.dataset.remove !== undefined) {
+      if (R.removeCard(G, +t.dataset.remove)) modal = null;
+      else sfx.noia();
+      return update();
+    }
     const a = t.dataset.act;
     if (a === 'start') startGame(!store.get('tutDone', false) && !store.get('noHelp', false));
     else if (a === 'start-tut') startGame(true);
@@ -3215,10 +3234,13 @@
   if (music) music.setVolume(musicVol);
   // parte al primo clic o tasto (i browser non lasciano suonare prima), se non l'hai spenta
   if (music && !DIRECTOR && store.get('musicOn', true)) {
-    const kick = () => {
+    const kick = (e) => {
       removeEventListener('pointerdown', kick, true);
       removeEventListener('keydown', kick, true);
-      music.start().then(() => renderAudio());
+      // se il primo gesto e' proprio il pulsante musica (o M), ci pensa lui ad accenderla
+      const onToggle = (e.type === 'keydown' && String(e.key).toLowerCase() === 'm')
+        || (e.target && e.target.closest && e.target.closest('[data-act="music-toggle"]'));
+      if (!onToggle) music.start().then(() => renderAudio());
     };
     addEventListener('pointerdown', kick, true);
     addEventListener('keydown', kick, true);

@@ -636,6 +636,19 @@
       document.body.classList.add('shot-icon');
       zoom(1.5, 0);
     },
+    // miniatura YouTube: occhio furioso in primo piano, scritta enorme, logo
+    async thumb() {
+      D.toggleCinema(true);
+      D.setLook({ iris: 'cyan', morph: 'human' });
+      D.setPose('paura');
+      D.setGaze([0, 0]);
+      document.body.classList.add('shot-thumb');
+      zoom(1.35, 0);
+      await sleep(1200);
+      center(`<div class="thumb-top">${LANG === 'en' ? 'IT\'S WATCHING YOU' : 'TI STA GUARDANDO'}</div>
+        <div class="thumb-logo"><pre class="dir-logo"></pre></div>`);
+      $('dir-center').querySelector('.dir-logo').textContent = LOGO;
+    },
     // striscia larga (banner della pagina itch)
     async banner() { await SHOTS.cover(); document.body.classList.add('shot-banner'); },
     // solo il logo, sfondo trasparente

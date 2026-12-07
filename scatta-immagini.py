@@ -22,6 +22,7 @@ SHOTS = [
     ('banner-1920x480', 'banner', 1920, 480, 1, 5000, False),
     ('youtube-banner-2560x1440', 'banner', 2560, 1440, 1, 5000, False),
     ('icona-512', 'icon', 512, 512, 1, 4500, False),
+    ('youtube-miniatura-1280x720', 'thumb', 1280, 720, 1, 5000, False),
     ('logo-trasparente', 'logo', 1600, 400, 1, 2500, True),
     ('screen-1-catena', 'chain', 1920, 1080, 1, 5200, False),
     ('screen-2-paura', 'fear', 1920, 1080, 1, 5600, False),

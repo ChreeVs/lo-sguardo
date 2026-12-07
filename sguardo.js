@@ -2292,7 +2292,25 @@
 
   el.end.addEventListener('click', () => closeBeat());
   let hoverIdx = -1;
+  // Spiegazione delle lenti: usa la stessa scheda fissa delle carte, a destra della colonna
+  // (la colonna laterale scorre e taglierebbe un riquadro disegnato al suo interno)
+  function showLensTip(node) {
+    const tip = $('card-tip');
+    if (!tip) return;
+    tip.innerHTML = `<div class="tip-fx">${esc(node.dataset.tip)}</div>`;
+    tip.classList.remove('hidden');
+    const r = node.getBoundingClientRect();
+    const th = tip.offsetHeight;
+    tip.style.left = `${Math.round(r.right + 12)}px`;
+    tip.style.top = `${clamp(r.top - 4, 8, window.innerHeight - th - 8)}px`;
+  }
+  document.addEventListener('focusin', (e) => {
+    const lens = e.target.closest && e.target.closest('.lens-slot[data-tip]');
+    if (lens) showLensTip(lens);
+  });
   document.addEventListener('mouseover', (e) => {
+    const lens = e.target.closest('.lens-slot[data-tip]');
+    if (lens) { showLensTip(lens); return; }
     const node = e.target.closest('.card[data-cid]');
     if (!node) { hideTip(); return; }
     if (node.closest('.catalog')) { hideTip(); return; } // nel catalogo la spiegazione e' gia' accanto

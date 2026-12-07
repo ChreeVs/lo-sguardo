@@ -760,3 +760,7 @@ body.fatal .s-modal { background: rgba(3, 4, 7, 0.5); animation: fadein-modal 0.
 @media (max-height: 820px) {
   .s-side { font-size: 11px; gap: 0.45em; }
 }
+
+/* Il riquadro delle lenti ora e' la scheda fissa (#card-tip): niente pseudo-elementi tagliati */
+.lens-slot[data-tip]:hover::after, .lens-slot[data-tip]:focus::after,
+.lens-slot[data-tip]:hover::before, .lens-slot[data-tip]:focus::before { content: none; display: none; }

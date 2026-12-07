@@ -627,6 +627,15 @@
       await sleep(1500);
       logoBlock('shot-logo');
     },
+    // icona quadrata: solo l'occhio, da vicino
+    async icon() {
+      D.toggleCinema(true);
+      D.setLook({ iris: 'cyan', morph: 'human' });
+      D.setPose('fissa');
+      D.setGaze([0, 0]);
+      document.body.classList.add('shot-icon');
+      zoom(1.5, 0);
+    },
     // striscia larga (banner della pagina itch)
     async banner() { await SHOTS.cover(); document.body.classList.add('shot-banner'); },
     // solo il logo, sfondo trasparente

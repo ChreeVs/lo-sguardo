@@ -934,3 +934,4 @@ body.shot-logo-only > *:not(#dir-layer) { display: none !important; }
 body.shot-logo-only #mood-bg { display: none !important; }
 body.shot-logo-only .dir-logo { font-size: 2.45vw; text-shadow: 0 0 22px var(--k-c), 0 0 50px rgba(95, 212, 239, 0.5); animation: none; }
 body.shot .card.drawn > pre { animation: none !important; }
+body.shot-icon #mood-bg { display: none !important; }

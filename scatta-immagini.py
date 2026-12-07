@@ -20,6 +20,8 @@ CHROME = next(p for p in [
 SHOTS = [
     ('copertina-630x500', 'cover', 630, 500, 2, 5000, False),
     ('banner-1920x480', 'banner', 1920, 480, 1, 5000, False),
+    ('youtube-banner-2560x1440', 'banner', 2560, 1440, 1, 5000, False),
+    ('icona-512', 'icon', 512, 512, 1, 4500, False),
     ('logo-trasparente', 'logo', 1600, 400, 1, 2500, True),
     ('screen-1-catena', 'chain', 1920, 1080, 1, 5200, False),
     ('screen-2-paura', 'fear', 1920, 1080, 1, 5600, False),
@@ -52,6 +54,16 @@ def key_out_background(path):
     im.save(path)
 
 
+def make_small_icons(path):
+    """Icona: un po' piu' di contrasto, poi le versioni piccole (98 e 256)."""
+    from PIL import Image, ImageEnhance
+    im = Image.open(path).convert('RGB')
+    im = ImageEnhance.Contrast(ImageEnhance.Brightness(im).enhance(1.25)).enhance(1.15)
+    im.save(path)
+    for n in (256, 98):
+        im.resize((n, n), Image.LANCZOS).save(path.replace('-512', '-%d' % n))
+
+
 for lang in ('en', 'it'):
     os.makedirs(os.path.join(OUT, lang), exist_ok=True)
     for name, shot, w, h, scale, ms, transparent in SHOTS:
@@ -65,4 +77,6 @@ for lang in ('en', 'it'):
         subprocess.run(args, capture_output=True, timeout=120)
         if transparent and os.path.exists(path):
             key_out_background(path)
+        if shot == 'icon' and os.path.exists(path):
+            make_small_icons(path)
         print(('ok  ' if os.path.exists(path) else 'NO  ') + os.path.relpath(path, ROOT))

@@ -867,3 +867,4 @@ ul.ach-list li.on b { color: var(--k-c); }
 .start-level { display: flex; gap: 8px; align-items: center; justify-content: center; margin: 6px 0; font-size: 12px; }
 .start-level b { font-size: 15px; min-width: 1.5ch; text-align: center; }
 .cat-lens.locked { opacity: 0.6; }
+.eye-desc { max-width: 56ch; margin: 2px auto 6px; font-size: 11.5px; text-align: center; }

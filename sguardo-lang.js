@@ -74,6 +74,10 @@ window.SGUARDO_I18N = {
       'lvl.8': '3 battiti per seduta invece di 4',
       'ex.cyclops': 'max x2 ciclope', 'ex.blind': '+1 cieco', 'ex.contact': '+1 contatto', 'ex.incised': '+3 incisa',
       'cat.lensLock': '(si sblocca con l\'obiettivo "{a}")',
+      'eyes.label': 'Occhio', 'eyes.title': 'Occhi da sfidare', 'eyes.unlocked': 'NUOVO OCCHIO :: {n}',
+      'eyes.how': 'Batti il primo occhio speciale (seduta 8) con l\'ultimo occhio che hai sbloccato per sbloccare il successivo. Lo scegli nel menu iniziale.',
+      'eyes.repeat': '[sequenza gia\' vista: x0,5]', 'eyes.mirror': '[specchio -{n}]', 'phr.k.heal': 'Quando si consola',
+      'ach.n.tuttiocchi': 'Tutti gli sguardi', 'ach.d.tuttiocchi': 'Sblocca tutti gli occhi da sfidare.',
       'tut.next': 'avanti', 'tut.hide': 'non mostrarla piu\'',
 
       'stat.session': 'seduta', 'stat.record': 'record', 'stat.beats': 'battiti', 'stat.tears': 'lacrime',
@@ -230,6 +234,10 @@ window.SGUARDO_I18N = {
       'lvl.8': '3 blinks per session instead of 4',
       'ex.cyclops': 'max x2 cyclops', 'ex.blind': '+1 blind', 'ex.contact': '+1 contact', 'ex.incised': '+3 engraved',
       'cat.lensLock': '(unlocked by the "{a}" achievement)',
+      'eyes.label': 'Eye', 'eyes.title': 'Eyes to challenge', 'eyes.unlocked': 'NEW EYE :: {n}',
+      'eyes.how': 'Beat the first special eye (session 8) with the last eye you unlocked to unlock the next. Pick it on the start screen.',
+      'eyes.repeat': '[sequence already seen: x0.5]', 'eyes.mirror': '[mirror -{n}]', 'phr.k.heal': 'When it comforts itself',
+      'ach.n.tuttiocchi': 'Every gaze', 'ach.d.tuttiocchi': 'Unlock every eye to challenge.',
       'tut.next': 'next', 'tut.hide': 'don\'t show again',
 
       'stat.session': 'session', 'stat.record': 'record', 'stat.beats': 'blinks', 'stat.tears': 'tears',
@@ -371,6 +379,14 @@ window.SGUARDO_I18N = {
         cieco: { name: 'Blind Eye', desc: 'Looks at no colour: no gaze, not even with Flash. In exchange chains of 3 or more are worth +1.' },
         bendato: { name: 'Blindfolded Eye', desc: 'You cannot see card points until you close the gaze.' }
       },
+      EYES: {
+        occhio: { name: 'The Eye', desc: 'The first one. The rules you know.' },
+        bambino: { name: 'Child Eye', desc: 'Targets 20% lower, but after every blink it comforts itself and recovers 10% of the bar.' },
+        stanco: { name: 'Tired Eye', desc: 'Gets bored from the first session and boredom takes more. If it collapses with 3 blinks still unused: +3 tears.' },
+        geloso: { name: 'Jealous Eye', desc: 'Looks at the colour you played least in the previous blink. The one you played most is worth 1 less.' },
+        antico: { name: 'Ancient Eye', desc: 'Remembers your rows: if you repeat the same colour sequence in a session, the strike is worth half.' },
+        specchio: { name: 'Mirror Eye', desc: 'Reflects your strongest card: every strike loses a quarter of your best card\'s points.' }
+      },
       LENSES: {
         lenteC: { name: 'Cyan Lens', desc: 'Cyan (o) cards are worth +2.' },
         lenteA: { name: 'Amber Lens', desc: 'Amber (^) cards are worth +2.' },
@@ -487,6 +503,12 @@ window.SGUARDO_I18N = {
           'I have not looked at anything in years. But I feel every chain you tighten.',
           'They blindfolded me so I would not see. Now you cannot see how much you hurt me.'
         ],
+        heal: ['Shh... it all passes. It always passes.', 'I blow on the wound. It feels better.', 'I am not crying anymore. Almost.', 'Mum said you heal by sleeping.'],
+        eye_bambino: ['Shall we play? I count and you hide.', 'If you hurt me I cry. Then it passes.', 'I am small, but I see everything.'],
+        eye_stanco: ['You again... I have been sleepy for centuries.', 'Be quick. My eyelids are heavy.', 'I will fall asleep if you do not surprise me.'],
+        eye_geloso: ['Who were you looking at before me?', 'Every colour you neglect, I look at.', 'I do not like how you treat that colour. Or me.'],
+        eye_antico: ['I have seen a thousand rows like yours.', 'Repeat yourself, if you want. I remember everything.', 'I am older than your cards.'],
+        eye_specchio: ['Look at me: you will see yourself.', 'Your best card is mine too.', 'Every strike you give, I give a little back.'],
         shop: ['The Optician. Go ahead, buy yourself better eyes.', 'I will wait. I have time. I always have time to wait.']
       }
     }

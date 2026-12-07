@@ -58,6 +58,17 @@
   // 2 soglie +10% :: 3 uno scarto :: 4 Ottico +1 :: 5 noia piu' dura :: 6 piu' minacce
   // 7 occhi speciali ogni 3 sedute :: 8 tre battiti
   const MAX_LEVEL = 8;
+  // Occhi da sfidare: ognuno ha una regola sua. Si sbloccano in ordine battendo il primo
+  // occhio speciale (seduta 8) con l'occhio precedente.
+  const EYES = {
+    occhio: { name: 'L\'Occhio', iris: null, desc: 'Il primo. Le regole che conosci.' },
+    bambino: { name: 'Occhio Bambino', iris: 'cyan', desc: 'Soglie piu\' basse del 20%, ma dopo ogni battito si consola e recupera il 10% della barra.' },
+    stanco: { name: 'Occhio Stanco', iris: 'hazel', desc: 'Si annoia dalla prima seduta e la noia toglie di piu\'. Se crolla con 3 battiti ancora da usare: +3 lacrime.' },
+    geloso: { name: 'Occhio Geloso', iris: 'emerald', desc: 'Guarda il colore che hai giocato meno nel battito prima. Quello che hai giocato di piu\' vale 1 in meno.' },
+    antico: { name: 'Occhio Antico', iris: 'violet', desc: 'Ricorda le tue file: se ripeti la stessa sequenza di colori nella seduta, il colpo vale la meta\'.' },
+    specchio: { name: 'Occhio Specchio', iris: 'cyan', desc: 'Riflette la tua carta piu\' forte: ogni colpo perde un quarto dei punti della carta migliore.' }
+  };
+  const EYE_ORDER = Object.keys(EYES);
   // Lenti nuove: si sbloccano con gli obiettivi (le altre sono sempre disponibili)
   const LENS_LOCK = { contatto: 'catena5', caleidoscopio: 'oneshot', appannata: 'boss1', ciglia: 'nodiscard', lacrimale: 'ricco', incisa: 'colpo200' };
 
@@ -214,9 +225,13 @@
     fxHandler: null,
     fx(kind, ...args) { if (R.fxHandler) R.fxHandler(kind, ...args); },
 
-    has(G, f) { return G.seduta >= FEATURES[f]; },
+    has(G, f) { return (f === 'noia' && G.eye === 'stanco') || G.seduta >= FEATURES[f]; },
     lv(G, k) { return (G.level || 1) >= k; },
-    targetOf(G, n) { return R.lv(G, 2) ? Math.round((targetFor(n) * 1.1) / 5) * 5 : targetFor(n); },
+    targetOf(G, n) {
+      let k = R.lv(G, 2) ? 1.1 : 1;
+      if (G.eye === 'bambino') k *= 0.8;
+      return k === 1 ? targetFor(n) : Math.round((targetFor(n) * k) / 5) * 5;
+    },
     // Occhi speciali: alla seduta 8, poi ogni 4 sedute (ogni 3 da Sguardo 7)
     isBoss(G, n) { return n >= FEATURES.boss && (n - FEATURES.boss) % (R.lv(G, 7) ? 3 : 4) === 0; },
     lensPool(G) { return Object.keys(LENSES).filter((id) => !LENS_LOCK[id] || (G.unlocked || []).includes(id)); },
@@ -228,7 +243,7 @@
       return m;
     },
 
-    newRun(level = 1, unlocked = []) {
+    newRun(level = 1, unlocked = [], eye = 'occhio') {
       const deck = [];
       for (const c of COLORS) for (let v = 1; v <= 4; v++) deck.push(mk(c, v));
       const G = {
@@ -237,7 +252,7 @@
         lacrime: 0, lenses: [], gaze: null, boss: null,
         mode: 'play', shop: null, removedThisShop: false,
         lastGain: 0, stats: { cards: 0, best: 0, total: 0, bestHit: 0 },
-        level: clamp(level, 1, MAX_LEVEL), unlocked: unlocked.slice()
+        level: clamp(level, 1, MAX_LEVEL), unlocked: unlocked.slice(), eye: EYES[eye] ? eye : 'occhio'
       };
       R.startSeduta(G, 1);
       return G;
@@ -253,6 +268,9 @@
       G.boss = R.isBoss(G, n) ? pick(Object.keys(BOSSES)) : null;
       G.usedDiscard = false;
       G.playedColors = [];
+      G.memory = [];
+      G.lastCount = null;
+      G.jealousOf = null;
       G.drawPile = shuffle(G.deck.slice());
       G.hand = [];
       G.row = [];
@@ -336,6 +354,11 @@
 
     rollGaze(G) {
       G.gaze = !R.has(G, 'gaze') || G.boss === 'cieco' ? null : G.boss === 'ciclope' ? G.bossColor : pick(COLORS);
+      // Occhio Geloso: guarda il colore che hai trascurato nel battito prima
+      if (G.gaze && G.eye === 'geloso' && G.lastCount && G.boss !== 'ciclope') {
+        const min = Math.min(...COLORS.map((c) => G.lastCount[c] || 0));
+        G.gaze = pick(COLORS.filter((c) => (G.lastCount[c] || 0) === min));
+      }
     },
 
     drawTo(G, n) {
@@ -379,6 +402,7 @@
       let v = card.value;
       if (R.lens(G, 'graffiata') && card.kind === 'normal' && v <= 2) v = 4;
       if (R.lens(G, 'incisa') && card.fx) v += 3;
+      if (G.eye === 'geloso' && G.jealousOf && card.color === G.jealousOf && card.kind === 'normal') v = Math.max(1, v - 1);
       const LENS_OF = { c: 'lenteC', a: 'lenteA', v: 'lenteV' };
       if (colors.some((c) => R.lens(G, LENS_OF[c]))) v += 2;
       return v;
@@ -408,6 +432,7 @@
       if (G.boss === 'bionico') mult = Math.min(mult, 3);
       return mult;
     },
+    rowSig(row) { return row.map((c) => (c.kind === 'lacrima' ? 'x' : c.color + (c.color2 || ''))).join(''); },
     hidden(G) { return G.boss === 'bendato' || R.lens(G, 'appannata'); },
 
     pointsAt(G, row, i) {
@@ -440,8 +465,12 @@
         total += cols.size * 6;
       }
       if (R.lens(G, 'appannata')) bonus *= 1.4;
-      total = Math.round(total * bonus);
-      return { list, total, bonus };
+      let repeat = false;
+      let mirror = 0;
+      if (G.eye === 'antico' && row.length && (G.memory || []).includes(R.rowSig(row))) { bonus *= 0.5; repeat = true; }
+      if (G.eye === 'specchio' && list.length >= 2) { mirror = Math.floor(Math.max(...list) / 4); total -= mirror; }
+      total = Math.max(0, Math.round(total * bonus));
+      return { list, total, bonus, repeat, mirror };
     },
 
     preview(G, card) {
@@ -542,6 +571,11 @@
       const maxChain = G.row.length ? Math.max(...R.chains(G.row).map((c) => c.chain)) : 0;
       const firstBlink = G.battiti === G.maxBattiti + (G.adrenaline || 0);
       for (const c of G.row) for (const col of R.colorsOf(c) || []) if (!G.playedColors.includes(col)) G.playedColors.push(col);
+      if (G.row.length) G.memory.push(R.rowSig(G.row));
+      G.lastCount = {};
+      for (const c of G.row) if (c.color && c.kind === 'normal') G.lastCount[c.color] = (G.lastCount[c.color] || 0) + 1;
+      const most = Math.max(0, ...Object.values(G.lastCount));
+      G.jealousOf = most > 0 ? COLORS.find((c) => G.lastCount[c] === most) : null;
       R.fx('hit', hit);
       if (!G.row.length) R.fx('empty');
       if (maxChain >= 5) R.fx('perfect');
@@ -553,11 +587,17 @@
       }
       if (hit.total >= G.target * 0.4) R.fx('devastating');
       if (R.has(G, 'noia') && G.beatPts < G.target * (R.lv(G, 5) ? 0.15 : 0.12) && !R.lens(G, 'sole')) {
-        const loss = Math.min(G.score, Math.round(G.target * (R.lv(G, 5) ? 0.11 : 0.08)));
+        const loss = Math.min(G.score, Math.round(G.target * (R.lv(G, 5) ? 0.11 : 0.08) * (G.eye === 'stanco' ? 2 : 1)));
         if (loss > 0) {
           G.score -= loss;
           R.fx('noia', loss);
         }
+      }
+      // Occhio Bambino: tra un battito e l'altro si consola
+      if (G.eye === 'bambino' && G.score > 0) {
+        const heal = Math.min(G.score, Math.round(G.target * 0.1));
+        G.score -= heal;
+        R.fx('heal', heal);
       }
       G.discard.push(...G.row);
       G.row = [];
@@ -578,7 +618,8 @@
 
     win(G) {
       G.mode = 'won';
-      G.reward = 5 + G.seduta + 2 * (G.battiti - 1) + (G.oneShot ? 5 : 0) + (R.lens(G, 'lacrimale') ? 4 : 0);
+      G.reward = 5 + G.seduta + 2 * (G.battiti - 1) + (G.oneShot ? 5 : 0) + (R.lens(G, 'lacrimale') ? 4 : 0)
+        + (G.eye === 'stanco' && G.battiti >= 3 ? 3 : 0);
       G.lacrime += G.reward;
       R.fx('crollo');
     },
@@ -707,12 +748,12 @@
     return order.map((i) => G.hand[i].uid);
   }
 
-  function simulate(runs = 300, level = 1, allLenses = true) {
+  function simulate(runs = 300, level = 1, allLenses = true, eyeId = 'occhio') {
     const save = R.fxHandler;
     R.fxHandler = null;
     const res = { runs, avg: 0, best: 0, reached: {}, errors: [] };
     for (let r = 0; r < runs; r++) {
-      const G = R.newRun(level, allLenses ? Object.keys(LENS_LOCK) : []);
+      const G = R.newRun(level, allLenses ? Object.keys(LENS_LOCK) : [], eyeId);
       try {
         let guard = 0;
         while (G.mode !== 'lost' && G.seduta < 60 && guard++ < 40000) {
@@ -1087,6 +1128,12 @@
       'Non guardo piu\' niente da anni. Ma sento ogni catena che stringi.',
       'Mi hanno bendato perche\' non vedessi. Adesso nemmeno tu vedi quanto mi fai male.'
     ],
+    heal: ['Shh... passa tutto. Passa sempre.', 'Mi soffio sulla ferita. Va meglio.', 'Non piango piu\'. Quasi.', 'La mamma diceva che si guarisce dormendo.'],
+    eye_bambino: ['Giochiamo? Io conto e tu ti nascondi.', 'Se mi fai male piango. Poi mi passa.', 'Sono piccolo, ma guardo tutto.'],
+    eye_stanco: ['Ancora tu... ho sonno da secoli.', 'Fai presto. Le palpebre mi pesano.', 'Mi addormento se non mi stupisci.'],
+    eye_geloso: ['Chi stavi guardando prima di me?', 'Ogni colore che trascuri, lo guardo io.', 'Non mi piace come tratti quel colore. E nemmeno me.'],
+    eye_antico: ['Ho visto mille file come la tua.', 'Ripetiti, se vuoi. Io ricordo tutto.', 'Sono piu\' vecchio delle tue carte.'],
+    eye_specchio: ['Guardami: vedrai te stesso.', 'La tua carta migliore e\' anche la mia.', 'Ogni colpo che dai, un po\' te lo restituisco.'],
     shop: ['L\'Ottico. Vai pure a comprarti occhi migliori.', 'Ti aspetto. Ho tempo. Ho sempre tempo per aspettare.']
   };
 
@@ -1110,7 +1157,8 @@
     store.set('heard', [...heard]);
   }
   // Categorie del glossario, nell'ordine in cui compaiono
-  const GLOSS_KINDS = ['start', 'first', 'weak', 'mid', 'strong', 'beat', 'noia', 'tier', 'fear', 'empty', 'rabbia', 'shop', 'boss', 'win', 'lost'];
+  const GLOSS_KINDS = ['start', 'first', 'weak', 'mid', 'strong', 'beat', 'noia', 'tier', 'fear', 'empty', 'rabbia', 'shop', 'boss',
+    'eye_bambino', 'heal', 'eye_stanco', 'eye_geloso', 'eye_antico', 'eye_specchio', 'win', 'lost'];
 
   // Livello di danno: 0 intatto, 1 graffiato, 2 ferito, 3 grave, 4 a pezzi
   function tier() {
@@ -1376,6 +1424,7 @@
     const rec = store.get('record', 0);
     const parts = [
       `${t('stat.session')} <b>${G.seduta}</b>${G.level > 1 ? ` <span class="k-r">[S${G.level}]</span>` : ''}`,
+      ...(G.eye !== 'occhio' ? [`<span class="k-v" data-tip="${esc(EYES[G.eye].desc)}">${esc(EYES[G.eye].name)}</span>`] : []),
       `${t('stat.record')} <b>${Math.max(rec, G.seduta)}</b>`,
       `<span id="battiti">${t('stat.beats')}<br>${beats}</span>`
     ];
@@ -1471,7 +1520,9 @@
     el.row.innerHTML = html;
     const ch = R.chains(G.row);
     const tot = R.rowPoints(G).total;
-    el.rowInfo.innerHTML = G.row.length ? t('row.ready', { tot: R.hidden(G) ? '?' : tot, ch: ch[ch.length - 1].chain }) : t('row.empty');
+    const rp = R.rowPoints(G);
+    const warn = (rp.repeat ? ` <span class="k-r">${t('eyes.repeat')}</span>` : '') + (rp.mirror && !R.hidden(G) ? ` <span class="k-v">${t('eyes.mirror', { n: rp.mirror })}</span>` : '');
+    el.rowInfo.innerHTML = G.row.length ? t('row.ready', { tot: R.hidden(G) ? '?' : tot, ch: ch[ch.length - 1].chain }) + warn : t('row.empty');
   }
 
   // Carta in miniatura (9 x 4) per gli esempi
@@ -1839,6 +1890,15 @@
               <button class="ab" type="button" data-act="lvl-up" ${lv >= store.get('maxLevel', 1) ? 'disabled' : ''}>&gt;</button>
               <span class="muted">${t('lvl.' + lv)}${lv > 2 ? t('lvl.prev') : ''}</span></div>`;
           })() : ''}
+          ${eyeMax() > 0 ? (() => {
+            const ei = clamp(store.get('eyeSel', 0), 0, eyeMax());
+            const e = EYES[EYE_ORDER[ei]];
+            return `<div class="start-level"${d(2.35)}><span>${t('eyes.label')}</span>
+              <button class="ab" type="button" data-act="eye-dn" ${ei <= 0 ? 'disabled' : ''}>&lt;</button>
+              <b class="k-v">${esc(e.name)}</b>
+              <button class="ab" type="button" data-act="eye-up" ${ei >= eyeMax() ? 'disabled' : ''}>&gt;</button></div>
+              <p class="muted eye-desc"${d(2.36)}>${esc(e.desc)}</p>`;
+          })() : ''}
           <div class="start-opts"${d(2.4)}>
             <span>${t('start.lang')}:</span>
             <button class="ab ${LANG === 'it' ? 'primary' : ''}" type="button" data-act="lang-it">${LANG === 'it' ? '(o)' : '( )'} italiano</button>
@@ -1897,6 +1957,7 @@
       b.innerHTML = `${G.newRecord ? `<div class="tag-new">${t('lost.record')}</div>` : ''}<h2>${t('lost.title')}</h2>
         <p>${t('lost.text', { s: G.seduta, m: G.target - G.score, r: rec })}<br>
         ${(G.newGifts || []).map((g) => `<span class="k-a">${t('lost.gift', { name: g.name, desc: g.desc })}</span><br>`).join('')}
+        ${G.newEye ? `<span class="k-v">${t('eyes.unlocked', { n: esc(EYES[G.newEye].name) })} :: ${esc(EYES[G.newEye].desc)}</span><br>` : ''}
         ${G.newLevel ? `<span class="k-r">${t('lvl.unlocked', { n: G.newLevel })} :: ${t('lvl.' + G.newLevel)}</span><br>` : ''}
         ${nextGift ? `<span class="muted">${t('lost.nextGift', { n: nextGift.need, name: nextGift.name })}</span><br>` : ''}
         <span class="muted">${t('lost.stats', { t: G.stats.total, c: G.stats.cards, b: G.stats.best, h: G.stats.bestHit || 0 })}</span></p>
@@ -1959,7 +2020,9 @@
       b.innerHTML = `<h2>${t('ach.title')}</h2>
         <p class="muted">${t('ach.count', { n: achDone.size, t: ACH.length })}</p>
         <div class="catalog"><ul class="ach-list">${rows}</ul>
-        <h3>&gt; ${t('lvl.title')}</h3><p class="muted">${t('lvl.how')}</p><ul class="ach-list">${lv.join('')}</ul></div>
+        <h3>&gt; ${t('lvl.title')}</h3><p class="muted">${t('lvl.how')}</p><ul class="ach-list">${lv.join('')}</ul>
+        <h3>&gt; ${t('eyes.title')}</h3><p class="muted">${t('eyes.how')}</p><ul class="ach-list">${EYE_ORDER.map((k, i) =>
+          `<li class="${i <= eyeMax() ? 'on' : ''}"><b>${i <= eyeMax() ? '(o)' : '( )'} ${esc(EYES[k].name)}</b> <span class="muted">:: ${i <= eyeMax() ? esc(EYES[k].desc) : '? ? ?'}</span></li>`).join('')}</ul></div>
         <div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'phrases') {
       const tiers = [0, 1, 2, 3, 4].map((n) => t('phr.tier' + n));
@@ -1978,7 +2041,8 @@
         let items;
         if (Array.isArray(pool[0])) items = pool.map((list, lv) => list.map((x, i) => row(x, `${k}.${lv}.${i}`, tiers[lv])).join('')).join('');
         else items = pool.map((x, i) => row(x, `${k}.${i}`, k === 'boss' ? bossNames[i] : '')).join('');
-        return `<h3>&gt; ${t('phr.k.' + k)}</h3><ul class="phrases">${items}</ul>`;
+        const head = k.startsWith('eye_') && EYES[k.slice(4)] ? EYES[k.slice(4)].name : t('phr.k.' + k);
+        return `<h3>&gt; ${esc(head)}</h3><ul class="phrases">${items}</ul>`;
       }).join('');
       b.innerHTML = `<h2>${t('phr.title')}</h2>
         <p class="muted">${t('phr.count', { n: got, t: tot })}</p>
@@ -2104,7 +2168,7 @@
       return o;
     };
     return {
-      COL: keep(COL, ['name']), NEWS: keep(NEWS, ['title', 'text']), INTENTS: keep(INTENTS, ['say', 'desc']), EVENTS: keep(EVENTS, ['title', 'say', 'desc']), BOSSES: keep(BOSSES, ['name', 'desc']),
+      COL: keep(COL, ['name']), NEWS: keep(NEWS, ['title', 'text']), INTENTS: keep(INTENTS, ['say', 'desc']), EVENTS: keep(EVENTS, ['title', 'say', 'desc']), BOSSES: keep(BOSSES, ['name', 'desc']), EYES: keep(EYES, ['name', 'desc']),
       LENSES: keep(LENSES, ['name', 'desc']), SPECIALS: keep(SPECIALS, ['name', 'note', 'foot']),
       EFFECTS: keep(EFFECTS, ['label', 'name', 'desc']), EXPR: keep(EXPR, ['label']),
       GIFTS: Object.fromEntries(GIFTS.map((g) => [g.id, { name: g.name, desc: g.desc }])),
@@ -2113,7 +2177,7 @@
   })();
   function applyLangData() {
     const en = LANG === 'en' && I18N.en && I18N.en.data ? I18N.en.data : {};
-    const tables = { COL, NEWS, BOSSES, LENSES, SPECIALS, EFFECTS, EXPR, INTENTS, EVENTS };
+    const tables = { COL, NEWS, BOSSES, EYES, LENSES, SPECIALS, EFFECTS, EXPR, INTENTS, EVENTS };
     for (const [name, tbl] of Object.entries(tables)) {
       const from = en[name] || IT_DATA[name];
       for (const k of Object.keys(from)) if (tbl[k]) Object.assign(tbl[k], from[k]);
@@ -2309,6 +2373,10 @@
         banner(ev.title, eventDesc(G), 'event');
         sfx.coin();
         setTimeout(() => sayText(ev.say), 300);
+      } else if (kind === 'heal') {
+        floatText(`~ -${args[0]}`, 'k-c', 50, 30);
+        react('piange', 1.2);
+        setTimeout(() => say('heal', null, true), 300);
       } else if (kind === 'noia') {
         sfx.noia();
         floatText(`zzz -${args[0]}`, 'k-a', 50, 30);
@@ -2366,9 +2434,12 @@
     { id: 'catena5', lens: 'contatto' }, { id: 'oneshot', lens: 'caleidoscopio' }, { id: 'boss1', lens: 'appannata' },
     { id: 'nodiscard', lens: 'ciglia' }, { id: 'ricco', lens: 'lacrimale' }, { id: 'colpo200', lens: 'incisa' },
     { id: 'mono' }, { id: 'nolens' }, { id: 'silenzio' }, { id: 'seduta12' }, { id: 'seduta20' },
-    { id: 'tuttiboss' }, { id: 'frasi50' }, { id: 'liv3' }, { id: 'liv8' }
+    { id: 'tuttiboss' }, { id: 'frasi50' }, { id: 'liv3' }, { id: 'liv8' }, { id: 'tuttiocchi' }
   ];
   const achDone = new Set(store.get('ach', []));
+  // Occhi sbloccati: indice in EYE_ORDER dell'ultimo disponibile
+  function eyeMax() { return clamp(store.get('eyeMax', 0), 0, EYE_ORDER.length - 1); }
+  function selectedEye() { const i = clamp(store.get('eyeSel', 0), 0, eyeMax()); return EYE_ORDER[i]; }
   function unlockedLenses() { return ACH.filter((a) => a.lens && achDone.has(a.id)).map((a) => a.lens); }
   function toast(title, sub) {
     const d = document.createElement('div');
@@ -2407,6 +2478,13 @@
     store.set('bossBeaten', [...beaten]);
     if (Object.keys(BOSSES).every((k) => beaten.has(k))) achieve('tuttiboss');
     if (G.level >= 8) achieve('liv8');
+    const ei = EYE_ORDER.indexOf(G.eye);
+    if (ei === eyeMax() && ei < EYE_ORDER.length - 1) {
+      store.set('eyeMax', ei + 1);
+      G.newEye = EYE_ORDER[ei + 1];
+      if (ei + 1 === EYE_ORDER.length - 1) achieve('tuttiocchi');
+      setTimeout(() => { toast(t('eyes.unlocked', { n: EYES[G.newEye].name }), EYES[G.newEye].desc); sfx.coin(); }, 2600);
+    }
     const maxL = store.get('maxLevel', 1);
     if (G.level === maxL && maxL < MAX_LEVEL) {
       store.set('maxLevel', maxL + 1);
@@ -2436,7 +2514,8 @@
   function applyLook() {
     const b = G && G.boss ? BOSSES[G.boss] : null;
     eyeConfig.eyeMorph = b ? b.morph : eyeSet.morph;
-    document.documentElement.setAttribute('data-iris', b ? b.iris : eyeSet.iris);
+    const pe = G && EYES[G.eye] && EYES[G.eye].iris && !cinema ? EYES[G.eye].iris : null;
+    document.documentElement.setAttribute('data-iris', b ? b.iris : pe || eyeSet.iris);
     document.documentElement.setAttribute('data-theme', eyeSet.theme);
     document.body.classList.toggle('crt', !!eyeSet.crt);
   }
@@ -2446,6 +2525,7 @@
     lastRowMax = 5;
     lastTier = 0;
     if (G.boss) say('boss', G.boss, true);
+    else if (G.eye !== 'occhio' && (G.seduta === 1 || Math.random() < 0.5)) say('eye_' + G.eye, null, true);
     else say('start', null, true);
     // l'intenzione del primo battito arriva dopo il saluto
     if (G.intent && G.intent.id !== 'calma') {
@@ -2462,7 +2542,7 @@
     marked = [];
     busy = false;
     const lvl = withTut ? 1 : clamp(store.get('level', 1), 1, store.get('maxLevel', 1));
-    G = R.newRun(lvl, unlockedLenses());
+    G = R.newRun(lvl, unlockedLenses(), withTut ? 'occhio' : selectedEye());
     track('inizio');
     modal = null;
     reaction = null;
@@ -2818,6 +2898,10 @@
     else if (a === 'catalog') { modal = { kind: 'catalog' }; update(); }
     else if (a === 'phrases') { modal = { kind: 'phrases' }; update(); }
     else if (a === 'ach') { modal = { kind: 'ach' }; update(); }
+    else if (a === 'eye-up' || a === 'eye-dn') {
+      store.set('eyeSel', clamp(clamp(store.get('eyeSel', 0), 0, eyeMax()) + (a === 'eye-up' ? 1 : -1), 0, eyeMax()));
+      update();
+    }
     else if (a === 'lvl-up' || a === 'lvl-dn') {
       const mx = store.get('maxLevel', 1);
       store.set('level', clamp(clamp(store.get('level', 1), 1, mx) + (a === 'lvl-up' ? 1 : -1), 1, mx));

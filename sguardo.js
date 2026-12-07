@@ -1168,7 +1168,12 @@
     if (!G && !cinema && simTime < eyeWakeUntil) return 'crollo';
     if (cinema && eyeSet.pose !== 'auto' && EXPR[eyeSet.pose]) return eyeSet.pose;
     if (reaction && reaction.until > simTime && G && G.mode === 'play') return reaction.expr;
+    if (lastStand()) return 'minaccia';
     return baseExpr();
+  }
+  // ultimo battito e la vittoria non e' in vista: lo sguardo si fa fisso e minaccioso
+  function lastStand() {
+    return !!G && G.mode === 'play' && G.battiti === 1 && !cinema && !fearOn && R.progress(G) < 0.85;
   }
   function react(expr, secs) { reaction = { expr, until: simTime + secs }; }
 
@@ -1254,6 +1259,14 @@
     eye_antico: ['Ho visto mille file come la tua.', 'Ripetiti, se vuoi. Io ricordo tutto.', 'Sono piu\' vecchio delle tue carte.'],
     eye_specchio: ['Guardami: vedrai te stesso.', 'La tua carta migliore e\' anche la mia.', 'Ogni colpo che dai, un po\' te lo restituisco.'],
     curse: ['Lo senti anche tu? Quella non ti vuole bene.', 'Interessante. Hai appena fatto un patto con qualcosa di peggio di me.', 'Prendila pure. Vedremo chi la paga.', 'Quella cosa mi guarda. E non mi piace come mi guarda.'],
+    lastbeat: [
+      'Ultimo battito. Guardami bene, perche\' io ti sto guardando.',
+      'Ecco. Adesso si vede chi sbatte le palpebre per primo.',
+      'Un battito. Uno solo. Sento gia\' il sapore della tua sconfitta.',
+      'Non distogliere lo sguardo. Non adesso.',
+      'Ti resta un respiro. Sprecalo pure.',
+      'Lo senti? E\' il silenzio prima che io vinca.'
+    ],
     idle: [
       'Pensi ancora? Io ho tutto il tempo del mondo. Tu no.',
       'Lo so cosa stai facendo. Stai sperando.',
@@ -1313,7 +1326,7 @@
   }
   // Categorie del glossario, nell'ordine in cui compaiono
   const GLOSS_KINDS = ['start', 'first', 'weak', 'mid', 'strong', 'beat', 'noia', 'tier', 'fear', 'empty', 'rabbia', 'shop', 'boss',
-    'idle', 'place', 'drag', 'curse', 'eye_bambino', 'heal', 'eye_stanco', 'eye_geloso', 'eye_antico', 'eye_specchio', 'win', 'lost'];
+    'lastbeat', 'idle', 'place', 'drag', 'curse', 'eye_bambino', 'heal', 'eye_stanco', 'eye_geloso', 'eye_antico', 'eye_specchio', 'win', 'lost'];
 
   // Livello di danno: 0 intatto, 1 graffiato, 2 ferito, 3 grave, 4 a pezzi
   function tier() {
@@ -1587,7 +1600,26 @@
     box.innerHTML = html;
   }
 
+  function renderBeatsBig() {
+    const box = $('beats-big');
+    if (!box) return;
+    if (!G || G.mode !== 'play') { box.innerHTML = ''; box.className = 'beats-big'; return; }
+    const max = Math.max(G.maxBattiti || BATTITI, G.battiti);
+    let pips = '';
+    for (let i = 0; i < max; i++) pips += i < G.battiti ? '<b>(o)</b>' : '<i>(-)</i>';
+    const last = G.battiti === 1;
+    box.className = 'beats-big' + (last ? ' last' : '');
+    box.innerHTML = `<span class="bb-label">${t(last ? 'beats.last' : 'beats.left', { n: G.battiti })}</span><span class="bb-pips">${pips}</span>`;
+  }
+  // l'ultimo battito si annuncia: lampeggio rosso sul contatore e un battito di cuore
+  function lastBeatAlert() {
+    const box = $('beats-big');
+    if (box) { box.classList.remove('alert'); void box.offsetWidth; box.classList.add('alert'); }
+    sfx.heartbeat();
+  }
+
   function renderStats() {
+    renderBeatsBig();
     renderLenses();
     if (!G) { el.stats.innerHTML = ''; return; }
     const maxB = G.maxBattiti || BATTITI;
@@ -2596,7 +2628,11 @@
       } else if (kind === 'newBeat') {
         sfx.newBeat();
         if (eye) eye.triggerBlink(false, false);
-        if (G.event) { /* parla l'evento */ } else if (G.intent && G.intent.id !== 'calma') sayText(intentText(G, 'say'));
+        if (G.battiti === 1) {
+          // ultimo battito: avvisa (e minaccia)
+          lastBeatAlert();
+          setTimeout(() => say('lastbeat', null, true), 350);
+        } else if (G.event) { /* parla l'evento */ } else if (G.intent && G.intent.id !== 'calma') sayText(intentText(G, 'say'));
         else if (Math.random() < 0.7) say('beat');
       } else if (kind === 'battito') {
         if (eye) eye.triggerBlink(true, false);
@@ -3741,6 +3777,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     // In cinema lo sguardo segue il mouse o vaga da solo (saccadi dell'occhio)
     eyeConfig.gazeMode = cinema && eyeSet.gaze === 'auto' ? 'auto' : 'cursor';
     if (!cinema && G && G.mode === 'play' && G.gaze) [nx, ny] = GAZE_DIR[G.gaze];
+    if (exprName === 'minaccia') { nx = 0; ny = 0; } // dritto verso di te
     if (cinema && eyeSet.gaze === 'center') { nx = 0; ny = 0; }
     if (exprName === 'ride') ny += 0.12 * Math.sin(simTime * 22);
     if (exprName === 'crollo') { nx = 0; ny = 0.6; }

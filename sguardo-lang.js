@@ -93,6 +93,7 @@ window.SGUARDO_I18N = {
       'guide.h.levels': 'Livelli e obiettivi', 'guide.levels': 'Battendo il primo occhio speciale al livello piu\' alto si sblocca il successivo (Sguardo 1-8). Gli obiettivi sbloccano lenti nuove.',
       'guide.h.save': 'Salvataggio', 'guide.save': 'La partita si salva da sola: se chiudi la pagina, la riprendi con Continua dal menu.',
       'phr.k.idle': 'Quando esiti', 'phr.k.place': 'Quando giochi una carta', 'phr.k.drag': 'Quando riordini le carte',
+      'beats.left': 'battiti: {n}', 'beats.last': 'ULTIMO BATTITO', 'phr.k.lastbeat': 'All\'ultimo battito',
       'tut.next': 'avanti', 'tut.hide': 'non mostrarla piu\'',
 
       'stat.session': 'seduta', 'stat.record': 'record', 'stat.beats': 'battiti', 'stat.tears': 'lacrime',
@@ -268,6 +269,7 @@ window.SGUARDO_I18N = {
       'guide.h.levels': 'Levels and achievements', 'guide.levels': 'Beating the first special eye on your highest level unlocks the next (Gaze 1-8). Achievements unlock new lenses.',
       'guide.h.save': 'Saving', 'guide.save': 'Your run saves itself: if you close the page, resume it with Continue on the start screen.',
       'phr.k.idle': 'When you hesitate', 'phr.k.place': 'When you play a card', 'phr.k.drag': 'When you rearrange cards',
+      'beats.left': 'blinks: {n}', 'beats.last': 'LAST BLINK', 'phr.k.lastbeat': 'On the last blink',
       'tut.next': 'next', 'tut.hide': 'don\'t show again',
 
       'stat.session': 'session', 'stat.record': 'record', 'stat.beats': 'blinks', 'stat.tears': 'tears',
@@ -479,7 +481,7 @@ window.SGUARDO_I18N = {
       EXPR: {
         neutro: { label: 'IS WATCHING' }, allegro: { label: 'IS CHEERFUL' }, ride: { label: 'LAUGHS AT YOU' },
         nervoso: { label: 'IS NERVOUS' }, arrabbiato: { label: 'IS ANGRY' }, furia: { label: 'IS FURIOUS' },
-        piange: { label: 'IS CRYING' }, fissa: { label: 'STARES AT YOU' }, sbadiglio: { label: 'IS YAWNING' }, paura: { label: 'IS AFRAID' }, crollo: { label: 'HAS COLLAPSED' }
+        piange: { label: 'IS CRYING' }, fissa: { label: 'STARES AT YOU' }, sbadiglio: { label: 'IS YAWNING' }, minaccia: { label: 'GLARES AT YOU' }, paura: { label: 'IS AFRAID' }, crollo: { label: 'HAS COLLAPSED' }
       },
       LINES: {
         start: [
@@ -558,6 +560,14 @@ window.SGUARDO_I18N = {
         eye_antico: ['I have seen a thousand rows like yours.', 'Repeat yourself, if you want. I remember everything.', 'I am older than your cards.'],
         eye_specchio: ['Look at me: you will see yourself.', 'Your best card is mine too.', 'Every strike you give, I give a little back.'],
         curse: ['Do you feel it too? That thing does not like you.', 'Interesting. You just made a deal with something worse than me.', 'Take it. We will see who pays for it.', 'That thing is looking at me. I do not like how it looks at me.'],
+        lastbeat: [
+          'Last blink. Look at me closely, because I am looking at you.',
+          'There. Now we see who blinks first.',
+          'One blink. Just one. I can already taste your defeat.',
+          'Do not look away. Not now.',
+          'You have one breath left. Go ahead, waste it.',
+          'Do you hear it? It is the silence before I win.'
+        ],
         idle: [
           'Still thinking? I have all the time in the world. You do not.',
           'I know what you are doing. You are hoping.',

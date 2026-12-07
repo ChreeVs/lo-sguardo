@@ -1010,3 +1010,19 @@ body.calm-fx .s-eye-stage.shake .s-eye-wrap, body.calm-fx #eye-out.punch, body.c
 body.calm-fx.flash::after, body.calm-fx.hurt::before { display: none !important; }
 body.calm-fx #crt { animation: none !important; }
 body.calm-fx.fatal #eye-out, body.calm-fx.defeat #eye-out { animation-duration: 6s !important; }
+
+/* ---------- Contatore grande dei battiti ---------- */
+.beats-big { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border: 1px dashed var(--frame); background: rgba(5, 6, 10, 0.82); }
+.beats-big:empty { display: none; }
+.beats-big .bb-label { font-size: 11px; letter-spacing: 0.2em; color: var(--dim); text-transform: uppercase; }
+.beats-big .bb-pips { font-size: 16px; font-weight: 800; letter-spacing: 0; white-space: nowrap; }
+.beats-big .bb-pips b { color: var(--k-c); text-shadow: 0 0 10px currentColor; }
+.beats-big .bb-pips i { color: #2e3644; font-style: normal; }
+body[data-eyetheme] .beats-big .bb-pips b { color: var(--ui); }
+.beats-big.last { border: 1px solid var(--k-r); box-shadow: 0 0 18px rgba(255, 92, 108, 0.35); }
+.beats-big.last .bb-label { color: var(--k-r); font-weight: 800; }
+.beats-big.last .bb-pips b { color: var(--k-r); animation: lastpulse 0.9s ease-in-out infinite; }
+@keyframes lastpulse { 50% { opacity: 0.45; text-shadow: 0 0 22px currentColor; } }
+.beats-big.alert { animation: beatalert 0.7s steps(2) 3; }
+@keyframes beatalert { 50% { background: rgba(255, 92, 108, 0.35); } }
+body.calm-fx .beats-big.last .bb-pips b, body.calm-fx .beats-big.alert { animation: none; }

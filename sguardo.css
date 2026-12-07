@@ -1026,3 +1026,13 @@ body[data-eyetheme] .beats-big .bb-pips b { color: var(--ui); }
 .beats-big.alert { animation: beatalert 0.7s steps(2) 3; }
 @keyframes beatalert { 50% { background: rgba(255, 92, 108, 0.35); } }
 body.calm-fx .beats-big.last .bb-pips b, body.calm-fx .beats-big.alert { animation: none; }
+
+/* ---------- Ciclo dello sguardo ---------- */
+.cyc { margin-right: 1ch; }
+.cyc-off { color: #4a5466; }
+.cyc-on { font-weight: 800; letter-spacing: 0.06em; }
+.tier-distratto { color: #8fd4a0; }
+.tier-attento { color: var(--k-c); }
+.tier-fisso { color: var(--k-a); }
+.tier-boss { color: var(--k-r); }
+.veil-tier { letter-spacing: 0.3em; font-size: 14px; text-shadow: 0 0 10px currentColor; }

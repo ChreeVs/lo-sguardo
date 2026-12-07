@@ -77,7 +77,11 @@
   const LENS_LOCK = { contatto: 'catena5', caleidoscopio: 'oneshot', appannata: 'boss1', ciglia: 'nodiscard', lacrimale: 'ricco', incisa: 'colpo200' };
 
   // Seduta da cui ogni regola entra in gioco (una novità alla volta)
-  const FEATURES = { gaze: 2, shop: 3, intent: 3, noia: 4, lenses: 5, rabbia: 6, curse: 6, special: 7, boss: 8 };
+  const FEATURES = { gaze: 2, shop: 3, intent: 3, noia: 4, lenses: 5, skip: 5, rabbia: 6, curse: 6, special: 7, boss: 8 };
+  // Ciclo di 4 sedute, come i "buio" di Balatro: la tensione sale dentro ogni ciclo
+  const TIERS = ['distratto', 'attento', 'fisso', 'boss'];
+  const TIER_K = { distratto: 0.7, attento: 0.9, fisso: 1.05, boss: 1.15 };
+  const SKIP_REWARDS = ['lacrime', 'card', 'lens', 'discard'];
 
   // Intenzioni dell'occhio: a ogni battito annuncia cosa fara' (minacce e occasioni)
   const INTENTS = {
@@ -128,6 +132,10 @@
     intent: {
       title: 'Le intenzioni',
       text: 'Da ora a ogni battito l\'occhio <b>annuncia cosa fara\'</b>: lo leggi sotto la barra. A volte e\' una <b>minaccia</b> (fila corta, un colore che odia, una carta rubata), a volte un\'<b>occasione</b> (colpo x1,5, catena lunga x2). Gioca di conseguenza.'
+    },
+    skip: {
+      title: 'Il ciclo dello sguardo',
+      text: 'Le sedute vanno a cicli di 4: <b>distratto</b> (soglia bassa), <b>attento</b>, <b>fisso</b> (soglia alta) e, dalla seduta 8, un <b>occhio speciale</b>. Le sedute distratte e attente si possono <b>saltare</b>: non le giochi e salti l\'Ottico, ma ricevi subito un premio.'
     },
     curse: {
       title: 'Oggetti maledetti',
@@ -256,13 +264,52 @@
 
     has(G, f) { return (f === 'noia' && G.eye === 'stanco') || G.seduta >= FEATURES[f]; },
     lv(G, k) { return (G.level || 1) >= k; },
-    targetOf(G, n) {
-      let k = R.lv(G, 2) ? 1.1 : 1;
-      if (G.eye === 'bambino') k *= 0.8;
-      return k === 1 ? targetFor(n) : Math.round((targetFor(n) * k) / 5) * 5;
+    // Posto nel ciclo: 1a distratto, 2a attento, 3a fisso, 4a occhio speciale (dalla seduta 8; prima, fisso)
+    tier(n) {
+      const pos = (n - 1) % 4;
+      return pos === 3 ? (n >= FEATURES.boss ? 'boss' : 'fisso') : TIERS[pos];
     },
-    // Occhi speciali: alla seduta 8, poi ogni 4 sedute (ogni 3 da Sguardo 7)
-    isBoss(G, n) { return n >= FEATURES.boss && (n - FEATURES.boss) % (R.lv(G, 7) ? 3 : 4) === 0; },
+    targetOf(G, n) {
+      const tr = R.tier(n);
+      let k = (R.lv(G, 2) ? 1.1 : 1) * TIER_K[tr];
+      if (G.eye === 'bambino') k *= 0.8;
+      if (tr === 'boss' && R.lv(G, 7)) k *= 1.2;
+      return Math.max(5, Math.round((targetFor(n) * k) / 5) * 5);
+    },
+    // Occhi speciali: alla seduta 8, poi ogni 4 sedute
+    isBoss(G, n) { return R.tier(n) === 'boss'; },
+    // Le sedute distratte e attente si possono saltare, in cambio di un premio (dalla seduta 5)
+    canSkip(G) {
+      const tr = R.tier(G.seduta);
+      return G.mode === 'play' && G.seduta >= FEATURES.skip && (tr === 'distratto' || tr === 'attento')
+        && !G.row.length && G.battiti === G.maxBattiti && G.score === 0;
+    },
+    rollSkipReward(G) {
+      let kind = pick(SKIP_REWARDS);
+      if (kind === 'lens' && (G.lenses.length >= (G.lensSlots || LENS_SLOTS) || G.seduta < FEATURES.lenses)) kind = 'lacrime';
+      const r = { kind };
+      if (kind === 'lacrime') r.n = 12 + G.seduta;
+      if (kind === 'card') {
+        const pool = Object.keys(EFFECTS).filter((k) => !EFFECTS[k].curse && G.seduta >= EFFECTS[k].from);
+        r.card = mk(pick(COLORS), pick([5, 6, 7]), 'normal', pick(pool));
+        if (r.card.fx === 'bicolore') r.card.color2 = pick(COLORS.filter((c) => c !== r.card.color));
+      }
+      if (kind === 'lens') r.lens = pick(R.lensPool(G).filter((id) => !G.lenses.includes(id)));
+      if (kind === 'lens' && !r.lens) { r.kind = 'lacrime'; r.n = 12 + G.seduta; }
+      G.skipReward = r;
+    },
+    skipSeduta(G) {
+      if (!R.canSkip(G) || !G.skipReward) return false;
+      const r = G.skipReward;
+      if (r.kind === 'lacrime') G.lacrime += r.n;
+      else if (r.kind === 'card') G.deck.push(r.card);
+      else if (r.kind === 'lens') { G.lenses.push(r.lens); }
+      else if (r.kind === 'discard') G.bonusDiscardNext = 2;
+      G.stats.skipped = (G.stats.skipped || 0) + 1;
+      G.discard.push(...G.hand, ...G.row);
+      R.startSeduta(G, G.seduta + 1);
+      return true;
+    },
     lensPool(G) { return Object.keys(LENSES).filter((id) => !LENSES[id].curse && (!LENS_LOCK[id] || (G.unlocked || []).includes(id))); },
     handSize(G) { return HAND - (R.lens(G, 'pesante') ? 1 : 0); },
     isTear(c) { return c.kind === 'lacrima' || c.kind === 'lacrimanera'; },
@@ -309,7 +356,11 @@
       G.row = [];
       G.discard = [];
       G.mode = 'play';
-      G.discards = (R.lv(G, 3) ? 1 : DISCARDS) + (R.lens(G, 'ciglia') ? 1 : 0) + (G.giftDiscard || 0);
+      G.discards = (R.lv(G, 3) ? 1 : DISCARDS) + (R.lens(G, 'ciglia') ? 1 : 0) + (G.giftDiscard || 0) + (G.bonusDiscardNext || 0);
+      G.bonusDiscardNext = 0;
+      G.skipReward = null;
+      G.skipOffered = false;
+      if (G.seduta >= FEATURES.skip && (R.tier(n) === 'distratto' || R.tier(n) === 'attento')) R.rollSkipReward(G);
       G.bossColor = G.boss === 'ciclope' ? pick(COLORS) : null;
       G.adrenaline = 0;
       G.event = null;
@@ -876,6 +927,7 @@
             R.leaveShop(G);
             continue;
           }
+          if (G.simSkip && R.canSkip(G) && Math.random() < G.simSkip) { R.skipSeduta(G); continue; }
           const b = G.hand.findIndex((c) => c.kind === 'battito');
           if (b >= 0 && Math.random() < 0.5) R.playCard(G, b);
           for (const id of bestOrder(G)) {
@@ -1667,6 +1719,19 @@
     box.innerHTML = html;
   }
 
+  // Il ciclo di 4 sedute: distratto > attento > fisso > occhio speciale, la corrente evidenziata
+  function cycleHtml() {
+    const start = G.seduta - ((G.seduta - 1) % 4);
+    const parts = [];
+    for (let k = 0; k < 4; k++) {
+      const n = start + k;
+      const tr = R.tier(n);
+      const name = t('tier.s.' + tr);
+      parts.push(n === G.seduta ? `<b class="cyc-on tier-${tr}">${name.toUpperCase()}</b>` : `<span class="cyc-off">${name}</span>`);
+    }
+    return `<span class="cyc">${parts.join(' > ')}</span>`;
+  }
+
   function renderProgress() {
     renderIntent();
     if (!G || G.mode === 'shop') {
@@ -1680,7 +1745,7 @@
     el.mood.textContent = `-- ${who} ${e.label} --`;
     const staged = G.mode === 'play' && G.row.length ? R.rowPoints(G).total : 0;
     el.bar.innerHTML = `${barHtml(R.progress(G), 38, staged / G.target)} <b>${G.score}</b>${staged ? `<b class="ghost"> +${staged}</b>` : ''}/${G.target}`;
-    const chips = [t('chip.chain')];
+    const chips = [cycleHtml(), t('chip.chain')];
     if (R.has(G, 'gaze')) chips.push(t('chip.gaze', { n: R.lens(G, 'spessa') ? 3 : 2 }));
     if (R.has(G, 'noia')) chips.push(t('chip.noia', { n: Math.ceil(G.target * 0.12) }));
     if (R.has(G, 'rabbia')) chips.push(`<span class="${R.rowMax(G) === 4 ? 'k-r' : ''}">${t('chip.rage')}</span>`);
@@ -2243,6 +2308,15 @@
         <h3>&gt; ${t('eyes.title')}</h3><p class="muted">${t('eyes.how')}</p><ul class="ach-list">${EYE_ORDER.map((k, i) =>
           `<li class="${i <= eyeMax() ? 'on' : ''}"><b>${i <= eyeMax() ? '(o)' : '( )'} ${esc(EYES[k].name)}</b> <span class="muted">:: ${i <= eyeMax() ? esc(EYES[k].desc) : '? ? ?'}</span></li>`).join('')}</ul></div>
         <div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
+    } else if (kind === 'blind') {
+      const tr = R.tier(G.seduta);
+      b.innerHTML = `<h2>${t('tier.' + tr)}</h2>
+        <p>${t('skip.text', { t: G.target })}</p>
+        ${G.skipReward && G.skipReward.card ? `<div class="row-c">${cardHtml(G.skipReward.card, { cls: 'static', note: true })}</div>` : ''}
+        ${G.skipReward && G.skipReward.lens ? `<div class="row-c"><div class="lens"><pre class="${lensArt(G.skipReward.lens).cls}">${esc(lensArt(G.skipReward.lens).art)}</pre></div></div>` : ''}
+        <p class="k-a">${t('skip.reward', { r: esc(skipRewardText(G.skipReward)) })}</p>
+        <p class="muted">${t('skip.note')}</p>
+        <div class="btn-row">${btn('blind-play', t('skip.play'), true)}${btn('blind-skip', t('skip.skip'))}</div>`;
     } else if (kind === 'phrases') {
       const tiers = [0, 1, 2, 3, 4].map((n) => t('phr.tier' + n));
       const bossNames = Object.keys(BOSSES).map((k) => BOSSES[k].name);
@@ -2809,8 +2883,28 @@
     document.body.classList.toggle('calm-fx', !!eyeSet.calm);
   }
 
+  function skipRewardText(r) {
+    if (!r) return '';
+    if (r.kind === 'lacrime') return t('skip.r.lacrime', { n: r.n });
+    if (r.kind === 'card') return t('skip.r.card', { c: `${COL[r.card.color].name} ${r.card.value} ${EFFECTS[r.card.fx].name}` });
+    if (r.kind === 'lens') return t('skip.r.lens', { l: LENSES[r.lens].name });
+    return t('skip.r.discard');
+  }
   function onSedutaStart() {
     sessionVeil();
+    // seduta saltabile: dopo il passaggio si sceglie se giocarla o saltarla
+    if (!DIRECTOR && !tut.active && G.skipReward && !G.skipOffered && R.canSkip(G)) {
+      G.skipOffered = true;
+      busy = true;
+      const run = G;
+      const n = G.seduta;
+      setTimeout(() => {
+        busy = false;
+        if (G !== run || G.seduta !== n || G.mode !== 'play') return;
+        modal = { kind: 'blind' };
+        update();
+      }, 1900);
+    }
     chat.last = simTime; // le chiacchiere ripartono dall'inizio della seduta
     lastRowMax = 5;
     lastTier = 0;
@@ -3011,9 +3105,10 @@
     const digits = String(G.seduta).split('').map((d) => digitRows(+d));
     const big = digits[0].map((_, r) => digits.map((g) => g[r]).join('  ')).join('\n');
     const boss = G.boss ? BOSSES[G.boss].name : '';
+    const tr = R.tier(G.seduta);
     v.innerHTML = `<div class="lid top"></div><div class="lid bot"></div>
       <div class="veil-in"><div class="veil-sub">${esc(t('veil.seduta'))}</div><pre class="veil-num">${esc(big)}</pre>
-      ${boss ? `<div class="veil-boss">${esc(boss)}</div>` : ''}</div>`;
+      ${boss ? `<div class="veil-boss">${esc(boss)}</div>` : `<div class="veil-tier tier-${tr}">${esc(t('tier.' + tr))}</div>`}</div>`;
     document.body.appendChild(v);
     setTimeout(() => v.remove(), 2400);
   }
@@ -3205,6 +3300,8 @@
     else if (a === 'phrases') { modal = { kind: 'phrases' }; update(); }
     else if (a === 'ach') { modal = { kind: 'ach' }; update(); }
     else if (a === 'continue-run') continueRun();
+    else if (a === 'blind-play') { modal = null; update(); }
+    else if (a === 'blind-skip') { modal = null; sfx.coin(); nextPhase(() => R.skipSeduta(G)); }
     else if (a === 'share-img') shareImage();
     else if (a === 'eye-up' || a === 'eye-dn') {
       store.set('eyeSel', clamp(clamp(store.get('eyeSel', 0), 0, eyeMax()) + (a === 'eye-up' ? 1 : -1), 0, eyeMax()));
@@ -3381,6 +3478,7 @@
       [t('sum.best'), '+' + (G.stats.bestHit || 0)],
       [t('sum.cards'), String(G.stats.cards)],
       [t('sum.bosses'), String(G.stats.bosses || 0)],
+      [t('sum.skipped'), String(G.stats.skipped || 0)],
       [t('sum.lenses'), lens]
     ];
   }

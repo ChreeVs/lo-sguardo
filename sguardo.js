@@ -3376,7 +3376,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     if (DIRECTOR) {
       const g = typeof dirGaze === 'function' ? dirGaze(simTime) : dirGaze;
       if (g) [nx, ny] = g;
-      else if (!cinema && G && G.mode === 'play' && G.gaze) [nx, ny] = GAZE_DIR[G.gaze];
+      // nel gioco accenna appena al colore guardato, cosi' l'iride resta ben visibile
+      else if (!cinema && G && G.mode === 'play' && G.gaze) { nx = GAZE_DIR[G.gaze][0] * 0.3; ny = GAZE_DIR[G.gaze][1] * 0.3 + 0.08 * Math.sin(simTime * 0.6); }
       else { nx = 0.22 * Math.sin(simTime * 0.55); ny = 0.08 * Math.sin(simTime * 0.37); }
       eyeConfig.gazeMode = 'cursor';
       if (exprName === 'ride') ny += 0.12 * Math.sin(simTime * 22);

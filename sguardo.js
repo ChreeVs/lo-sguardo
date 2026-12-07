@@ -810,9 +810,11 @@
     probe: $('font-probe')
   };
 
+  // Modalita' regista (sguardo.html?trailer): il trailer gioca da solo, senza salvare niente
+  const DIRECTOR = /[?&]trailer\b/.test(location.search);
   const store = {
     get(k, d) { try { const v = localStorage.getItem('sguardo_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
-    set(k, v) { try { localStorage.setItem('sguardo_' + k, JSON.stringify(v)); } catch (e) { /* niente */ } }
+    set(k, v) { if (DIRECTOR) return; try { localStorage.setItem('sguardo_' + k, JSON.stringify(v)); } catch (e) { /* niente */ } }
   };
 
 
@@ -990,6 +992,8 @@
   };
   const eyeSet = Object.assign({}, EYE_DEFAULTS, store.get('eye', {}));
   let cinema = false; // modalita' cinema: solo l'occhio, a tutto schermo
+  let dirPose = null; // regista: espressione imposta
+  let dirLook = null; // regista: { iris, morph } imposti
   let defeat = false; // sconfitta: sparisce tutto, resta l'occhio che ti fissa
   let fatal = 0;       // sguardo fatale: istante d'inizio della sequenza (0 = spenta)
   const EYE_OPTS = {
@@ -1041,6 +1045,7 @@
   }
 
   function currentExpr() {
+    if (dirPose && EXPR[dirPose]) return dirPose;
     if (defeat) return 'fissa';
     if (fearOn && !reaction) return 'paura';
     if (fearOn && reaction && reaction.until <= simTime) return 'paura';
@@ -1772,6 +1777,7 @@
 
   // Partita finita senza nome: si salva comunque come "Sconosciuto" quando si esce dalla schermata
   function boardAutoSave() {
+    if (DIRECTOR) return;
     if (G && G.mode === 'lost' && !G.boardSent) boardPost(t('board.unknown'), true);
   }
   window.addEventListener('pagehide', boardAutoSave);
@@ -1782,7 +1788,7 @@
     return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
   }
   function track(evento) {
-    if (!TRACK_ON || !G) return;
+    if (DIRECTOR || !TRACK_ON || !G) return;
     if (!G.runId) G.runId = newRunId();
     const body = { run: G.runId, evento, seduta: evento === 'inizio' ? 0 : G.seduta, punti: G.stats.total || 0 };
     try {
@@ -2458,7 +2464,7 @@
     setTimeout(() => d.remove(), 4200);
   }
   function achieve(id) {
-    if (achDone.has(id) || !ACH.some((a) => a.id === id)) return;
+    if (DIRECTOR || achDone.has(id) || !ACH.some((a) => a.id === id)) return;
     achDone.add(id);
     store.set('ach', [...achDone]);
     const a = ACH.find((x) => x.id === id);
@@ -2475,6 +2481,7 @@
   }
   // Seduta vinta: obiettivi, occhi speciali battuti, livello successivo
   function onWinAch() {
+    if (DIRECTOR) return;
     if (G.seduta >= 3 && G.playedColors.length === 1) achieve('mono');
     if (G.seduta >= 5 && !G.usedDiscard) achieve('nodiscard');
     if (G.seduta >= 8 && !G.lenses.length) achieve('nolens');
@@ -2505,7 +2512,7 @@
   // Le novità dell'Ottico si spiegano quando entri nel negozio, le altre a inizio seduta
   const SHOP_FEATURES = ['shop', 'lenses', 'special'];
   function maybeNews() {
-    if (!G || store.get('noHelp', false)) return;
+    if (!G || DIRECTOR || store.get('noHelp', false)) return;
     const seen = store.get('seen', []);
     const inShop = G.mode === 'shop';
     const at = inShop ? G.seduta + 1 : G.seduta;
@@ -2519,6 +2526,11 @@
   }
 
   function applyLook() {
+    if (dirLook) {
+      eyeConfig.eyeMorph = dirLook.morph || 'human';
+      document.documentElement.setAttribute('data-iris', dirLook.iris || 'cyan');
+      return;
+    }
     const b = G && G.boss ? BOSSES[G.boss] : null;
     eyeConfig.eyeMorph = b ? b.morph : eyeSet.morph;
     const pe = G && EYES[G.eye] && EYES[G.eye].iris && !cinema ? EYES[G.eye].iris : null;
@@ -2567,7 +2579,7 @@
     applyLook();
     onSedutaStart();
     // Il dono si sceglie quando le palpebre si sono riaperte, dopo l'animazione della prima seduta
-    if (!withTut && GIFTS.some((g) => g.need <= store.get('record', 0))) {
+    if (!DIRECTOR && !withTut && GIFTS.some((g) => g.need <= store.get('record', 0))) {
       busy = true;
       const run = G;
       setTimeout(() => {
@@ -3546,4 +3558,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
   requestAnimationFrame(frame);
 
   window.Sguardo = { R, TARGETS, targetFor, simulate, store, react, say, speech, achieve, get G() { return G; } };
+  // Comandi per il regista del trailer (trailer-director.js)
+  if (DIRECTOR) {
+    document.body.classList.add('director');
+    window.Sguardo.dir = {
+      startGame, play, closeBeat, toggleCinema, update, nextPhase, endFatal, applyLook, onSedutaStart, sayText, react,
+      setPose(p) { dirPose = p; },
+      setLook(l) { dirLook = l; applyLook(); },
+      async music(on) { if (synth && !!synth.enabled !== on) await toggleAudio(); },
+      get busy() { return busy; },
+      get eye() { return eye; },
+      LANG
+    };
+  }
 })();

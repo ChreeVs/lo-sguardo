@@ -3071,7 +3071,7 @@
     else if (a === 'music-vol') {
       musicVol = clamp(Math.round((musicVol + +t.dataset.val) * 6) / 6, 0, 1);
       store.set('musicVol', musicVol);
-      if (synth) synth.setVolume(musicVol);
+      if (music) music.setVolume(musicVol);
       renderAudio();
     } else if (a === 'lang-it') setLang('it');
     else if (a === 'lang-en') setLang('en');
@@ -3150,7 +3150,30 @@
 
   // Audio: effetti e musica (il drone), ognuno acceso/spento e con il suo volume
   let musicVol = store.get('musicVol', 0.5);
-  if (synth) synth.setVolume(musicVol);
+  // Musica del gioco (game-music.js): segue la partita, battuta per battuta
+  const music = window.SguardoMusic ? window.SguardoMusic.create(musicSection) : null;
+  function musicSection() {
+    if (defeat || fatal) return 'outro';
+    if (!G || cinema) return 'intro';
+    if (G.mode === 'lost') return 'outro';
+    if (G.mode === 'shop' || G.mode === 'won') return 'build';
+    if (G.mode !== 'play') return 'intro';
+    const p = R.progress(G) + (G.row.length ? R.rowPoints(G).total / Math.max(1, G.target) : 0);
+    if (fearOn || p >= 0.75) return 'drop';
+    if (p >= 0.35 || G.boss) return 'main';
+    return 'build';
+  }
+  if (music) music.setVolume(musicVol);
+  // parte al primo clic o tasto (i browser non lasciano suonare prima), se non l'hai spenta
+  if (music && !DIRECTOR && store.get('musicOn', true)) {
+    const kick = () => {
+      removeEventListener('pointerdown', kick, true);
+      removeEventListener('keydown', kick, true);
+      music.start().then(() => renderAudio());
+    };
+    addEventListener('pointerdown', kick, true);
+    addEventListener('keydown', kick, true);
+  }
   function volBar(v, on) {
     const n = Math.round(v * 6);
     return `<span class="vbar ${on ? '' : 'off'}">${'#'.repeat(n)}${'.'.repeat(6 - n)}</span>`;
@@ -3158,17 +3181,18 @@
   function renderAudio() {
     const box = $('s-audio');
     if (!box) return;
-    const music = !!(synth && synth.enabled);
+    const musicOn = !!(music && music.enabled);
     box.innerHTML = `
       <div class="vol"><button class="ab ${sfx.on ? 'primary' : ''}" type="button" data-act="sfx-toggle">${t('side.sfx')}</button></div>
       <div class="vol"><button class="vb" type="button" data-act="sfx-vol" data-val="-0.17">-</button>${volBar(sfx.volume, sfx.on)}<button class="vb" type="button" data-act="sfx-vol" data-val="0.17">+</button></div>
-      <div class="vol"><button class="ab ${music ? 'primary' : ''}" type="button" data-act="music-toggle">${t('side.music')} [m]</button></div>
-      <div class="vol"><button class="vb" type="button" data-act="music-vol" data-val="-0.17">-</button>${volBar(musicVol, music)}<button class="vb" type="button" data-act="music-vol" data-val="0.17">+</button></div>`;
+      <div class="vol"><button class="ab ${musicOn ? 'primary' : ''}" type="button" data-act="music-toggle">${t('side.music')} [m]</button></div>
+      <div class="vol"><button class="vb" type="button" data-act="music-vol" data-val="-0.17">-</button>${volBar(musicVol, musicOn)}<button class="vb" type="button" data-act="music-vol" data-val="0.17">+</button></div>`;
   }
   async function toggleAudio() {
-    if (!synth) return;
-    await synth.toggle();
-    synth.setVolume(musicVol);
+    if (!music) return;
+    await music.toggle();
+    music.setVolume(musicVol);
+    store.set('musicOn', music.enabled);
     renderAudio();
   }
   paintSfx = renderAudio;
@@ -3717,7 +3741,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
       setPose(p) { dirPose = p; },
       setGaze(g) { dirGaze = g; },
       setLook(l) { dirLook = l; applyLook(); },
-      async music(on) { if (synth && !!synth.enabled !== on) await toggleAudio(); },
+      async music(on) { if (music && !!music.enabled !== on) await toggleAudio(); },
       get busy() { return busy; },
       get eye() { return eye; },
       get LANG() { return LANG; }

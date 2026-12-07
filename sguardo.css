@@ -218,13 +218,17 @@ b.k-c, b.k-a, b.k-v, b.k-o, b.k-r { text-shadow: 0 0 8px currentColor; }
   --frame: #8090a8;
   max-width: min(980px, 94vw);
   max-height: 88vh;
-  overflow: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   background: #07080d;
   text-align: center;
   box-sizing: border-box;
 }
 .s-modal-box h2 { margin: 0.2em 0 0.6em; font-size: 20px; letter-spacing: 0.15em; color: #fff; text-transform: uppercase; }
-.s-modal-box > p { margin: 0 0 1em; line-height: 1.6; }
+.s-modal-box > p, .s-modal-scroll > p { margin: 0 0 1em; line-height: 1.6; }
+/* la cornice resta ferma: scorre solo il contenuto */
+.s-modal-scroll { overflow: auto; min-height: 0; max-height: calc(88vh - 2 * var(--lh)); scrollbar-width: thin; }
 .s-modal-box .muted, .muted { color: var(--dim); font-size: 12px; }
 .title-art { line-height: 1.1; text-shadow: 0 0 10px currentColor; display: inline-block; text-align: left; }
 .tag-new { color: var(--k-a); letter-spacing: 0.15em; animation: blinkt 1s steps(2) infinite; }

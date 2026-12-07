@@ -14,7 +14,7 @@ OUT = os.path.join(OUT_DIR, 'lo-sguardo-itch.zip')
 # file del gioco (sguardo.html diventa index.html)
 FILES = [
     'style.css', 'sguardo.css',
-    'ascii-engine.js', 'scenes.js', 'synth-audio.js', 'eye-expressive.js', 'export-tools.js',
+    'ascii-engine.js', 'scenes.js', 'synth-audio.js', 'eye-expressive.js', 'export-tools.js', 'game-music.js',
     'sguardo-lang.js', 'sguardo-frasi.js', 'classifica-config.js', 'sguardo.js', 'trailer-director.js',
     # servono all'export dello sfondo animato (Wallpaper Engine)
     'wallpaper.html', 'wallpaper.js',

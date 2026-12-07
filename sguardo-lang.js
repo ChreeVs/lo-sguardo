@@ -92,6 +92,7 @@ window.SGUARDO_I18N = {
       'guide.h.eyes': 'Occhi da sfidare', 'guide.eyes': 'Battendo il primo occhio speciale sblocchi un occhio nuovo, con una regola sua. Lo scegli nel menu iniziale.',
       'guide.h.levels': 'Livelli e obiettivi', 'guide.levels': 'Battendo il primo occhio speciale al livello piu\' alto si sblocca il successivo (Sguardo 1-8). Gli obiettivi sbloccano lenti nuove.',
       'guide.h.save': 'Salvataggio', 'guide.save': 'La partita si salva da sola: se chiudi la pagina, la riprendi con Continua dal menu.',
+      'phr.k.idle': 'Quando esiti', 'phr.k.place': 'Quando giochi una carta', 'phr.k.drag': 'Quando riordini le carte',
       'tut.next': 'avanti', 'tut.hide': 'non mostrarla piu\'',
 
       'stat.session': 'seduta', 'stat.record': 'record', 'stat.beats': 'battiti', 'stat.tears': 'lacrime',
@@ -266,6 +267,7 @@ window.SGUARDO_I18N = {
       'guide.h.eyes': 'Eyes to challenge', 'guide.eyes': 'Beating the first special eye unlocks a new eye with a rule of its own. Pick it on the start screen.',
       'guide.h.levels': 'Levels and achievements', 'guide.levels': 'Beating the first special eye on your highest level unlocks the next (Gaze 1-8). Achievements unlock new lenses.',
       'guide.h.save': 'Saving', 'guide.save': 'Your run saves itself: if you close the page, resume it with Continue on the start screen.',
+      'phr.k.idle': 'When you hesitate', 'phr.k.place': 'When you play a card', 'phr.k.drag': 'When you rearrange cards',
       'tut.next': 'next', 'tut.hide': 'don\'t show again',
 
       'stat.session': 'session', 'stat.record': 'record', 'stat.beats': 'blinks', 'stat.tears': 'tears',
@@ -556,6 +558,41 @@ window.SGUARDO_I18N = {
         eye_antico: ['I have seen a thousand rows like yours.', 'Repeat yourself, if you want. I remember everything.', 'I am older than your cards.'],
         eye_specchio: ['Look at me: you will see yourself.', 'Your best card is mine too.', 'Every strike you give, I give a little back.'],
         curse: ['Do you feel it too? That thing does not like you.', 'Interesting. You just made a deal with something worse than me.', 'Take it. We will see who pays for it.', 'That thing is looking at me. I do not like how it looks at me.'],
+        idle: [
+          'Still thinking? I have all the time in the world. You do not.',
+          'I know what you are doing. You are hoping.',
+          'Tick tock. Eyes get old too. You first.',
+          'Take your time. It always ends the same way.',
+          'Your hesitation is the most honest thing you did today.',
+          'Watching you think bores me. And watching is my job.',
+          'Have you ever finished anything in your life? A run, maybe?',
+          'Everyone thinks they are strategic. Then they play violet.',
+          'Staring at the cards will not make you smarter. Trust me, I have been staring forever.',
+          'I can hear your heart from here. It beats louder than mine.',
+          'The cards do not change if you look at them longer.',
+          'Think it over. Or do not: the result is the same.',
+          'Take your time. Meanwhile I take yours.',
+          'You know the difference between us? I never have to decide anything.'
+        ],
+        place: [
+          'That one? Really?',
+          'Brave. Or desperate. From here I cannot tell.',
+          'Interesting choice. For a beginner.',
+          'Ah, the famous "let us hope" strategy.',
+          'Go ahead, put it in the row. Rows never scared me.',
+          'Hm. I have seen worse. Not much worse.',
+          'You like that colour? I do not.',
+          'Keep going. You are almost entertaining me.',
+          'Every card you put down is a confession.',
+          'Nice move. I say it to everyone, out of kindness.'
+        ],
+        drag: [
+          'Rearranging your cards will not rearrange your life.',
+          'Move it around. Fate does not drag with a mouse.',
+          'Changing your mind again? How tiring, being you.',
+          'Back and forth. Like your thoughts.',
+          'Line them up however you like. I read them anyway.'
+        ],
         shop: ['The Optician. Go ahead, buy yourself better eyes.', 'I will wait. I have time. I always have time to wait.']
       }
     }

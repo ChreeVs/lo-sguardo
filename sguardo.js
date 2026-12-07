@@ -1254,6 +1254,41 @@
     eye_antico: ['Ho visto mille file come la tua.', 'Ripetiti, se vuoi. Io ricordo tutto.', 'Sono piu\' vecchio delle tue carte.'],
     eye_specchio: ['Guardami: vedrai te stesso.', 'La tua carta migliore e\' anche la mia.', 'Ogni colpo che dai, un po\' te lo restituisco.'],
     curse: ['Lo senti anche tu? Quella non ti vuole bene.', 'Interessante. Hai appena fatto un patto con qualcosa di peggio di me.', 'Prendila pure. Vedremo chi la paga.', 'Quella cosa mi guarda. E non mi piace come mi guarda.'],
+    idle: [
+      'Pensi ancora? Io ho tutto il tempo del mondo. Tu no.',
+      'Lo so cosa stai facendo. Stai sperando.',
+      'Tic tac. Anche gli occhi invecchiano. Tu prima.',
+      'Scegli pure con calma. Tanto finisce sempre allo stesso modo.',
+      'La tua esitazione e\' la cosa piu\' sincera che hai fatto oggi.',
+      'Mi annoio a guardarti pensare. E io guardo per mestiere.',
+      'Hai mai finito qualcosa, nella vita? Una partita, magari?',
+      'Tutti credono di essere strategici. Poi giocano il viola.',
+      'Fissare le carte non ti rende piu\' intelligente. Fidati, io fisso da sempre.',
+      'Sento il tuo cuore da qui. Batte piu\' forte del mio.',
+      'Le carte non cambiano se le guardi piu\' a lungo.',
+      'Pensaci bene. Oppure no: il risultato e\' lo stesso.',
+      'Prenditi il tuo tempo. Io intanto mi prendo il tuo.',
+      'Sai qual e\' la differenza tra noi? Io non devo decidere niente.'
+    ],
+    place: [
+      'Quella? Davvero?',
+      'Coraggioso. O disperato. Da qui non vedo la differenza.',
+      'Scelta interessante. Per un principiante.',
+      'Ah, la famosa strategia del "speriamo".',
+      'Mettila pure in fila. Le file non mi hanno mai fatto paura.',
+      'Mmh. Ho visto di peggio. Non molto peggio.',
+      'Ti piace quel colore? A me no.',
+      'Continua cosi\'. Mi stai quasi divertendo.',
+      'Ogni carta che metti giu\' e\' una confessione.',
+      'Bella mossa. Lo dico a tutti, per gentilezza.'
+    ],
+    drag: [
+      'Riordinare le carte non riordina la tua vita.',
+      'Sposta pure. Il destino non si trascina col mouse.',
+      'Ancora a cambiare idea? Che fatica, essere te.',
+      'Avanti e indietro. Come i tuoi pensieri.',
+      'Mettile in fila come vuoi. Io le leggo lo stesso.'
+    ],
     shop: ['L\'Ottico. Vai pure a comprarti occhi migliori.', 'Ti aspetto. Ho tempo. Ho sempre tempo per aspettare.']
   };
 
@@ -1278,7 +1313,7 @@
   }
   // Categorie del glossario, nell'ordine in cui compaiono
   const GLOSS_KINDS = ['start', 'first', 'weak', 'mid', 'strong', 'beat', 'noia', 'tier', 'fear', 'empty', 'rabbia', 'shop', 'boss',
-    'curse', 'eye_bambino', 'heal', 'eye_stanco', 'eye_geloso', 'eye_antico', 'eye_specchio', 'win', 'lost'];
+    'idle', 'place', 'drag', 'curse', 'eye_bambino', 'heal', 'eye_stanco', 'eye_geloso', 'eye_antico', 'eye_specchio', 'win', 'lost'];
 
   // Livello di danno: 0 intatto, 1 graffiato, 2 ferito, 3 grave, 4 a pezzi
   function tier() {
@@ -1288,6 +1323,18 @@
   }
 
   const speech = { text: '', shown: 0, until: 0, cool: 0, last: '' };
+  // Chiacchiere: l'occhio commenta se esiti, a volte quando giochi una carta o riordini
+  const chat = { last: 0, next: 11, cool: 0 };
+  function playerActed() { chat.last = simTime; }
+  function canChat() {
+    return !!G && G.mode === 'play' && !busy && !modal && !cinema && !tut.active && !DIRECTOR && !defeat && !fatal
+      && simTime > speech.until + 1.5 && simTime > chat.cool;
+  }
+  function chatter(kind, chance) {
+    if (!canChat() || Math.random() > chance) return;
+    chat.cool = simTime + 9;
+    setTimeout(() => { if (canChat() || kind !== 'idle') say(kind, null, true); }, 450);
+  }
   function say(kind, arg, force) {
     if (!force && simTime < speech.cool) return;
     let pool = LINES[kind];
@@ -2728,6 +2775,7 @@
 
   function onSedutaStart() {
     sessionVeil();
+    chat.last = simTime; // le chiacchiere ripartono dall'inizio della seduta
     lastRowMax = 5;
     lastTier = 0;
     if (G.boss) say('boss', G.boss, true);
@@ -2821,6 +2869,7 @@
     const res = R.playCard(G, i);
     if (res && res.kind === 'stage') {
       sfx.place(res.mult);
+      chatter('place', 0.22);
       // L'occhio intuisce il colpo in arrivo
       const share = R.rowPoints(G).total / G.target;
       if (share >= 0.16) react('nervoso', 0.8);
@@ -2986,6 +3035,8 @@
     document.body.classList.remove('is-dragging');
     Object.assign(drag, { src: null, node: null, on: false, ghost: null, mark: null });
   }
+  addEventListener('pointerdown', () => playerActed(), true);
+  addEventListener('keydown', () => playerActed(), true);
   document.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || !G || G.mode !== 'play' || busy || modal || discardMode || cinema || tut.active) return;
     const n = e.target.closest('[data-hand],[data-row]');
@@ -3049,6 +3100,7 @@
       if (to > from) to--;
       if (to === from) return;
       arr.splice(to, 0, arr.splice(from, 1)[0]);
+      chatter('drag', 0.3);
       if (src === 'row') sfx.place(R.pointsAt(G, G.row, to).mult);
       else sfx.ui();
     } else if (tg.zone === 'row') {
@@ -3825,6 +3877,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     if (speech.text && speech.shown < speech.text.length) speech.shown += dt * 38;
     if (cinema && cineBar && !modal && simTime - cineIdle > 3) cineBar.classList.add('idle');
     renderSpeech();
+    // se il giocatore esita, l'occhio dice la sua (una volta ogni tanto, mai sopra altre frasi)
+    if (canChat() && simTime - chat.last > chat.next) {
+      say('idle', null, true);
+      chat.last = simTime;
+      chat.cool = simTime + 9;
+      chat.next = 12 + Math.random() * 10;
+      if (Math.random() < 0.5) react('ride', 1.2);
+    }
     if (eye) {
       // entra (o esce) dalla paura: trema, batte il cuore, supplica una volta
       const fear = lethalNow();

@@ -54,7 +54,7 @@
     const k = n - TARGETS.length;
     return Math.round((TARGETS[TARGETS.length - 1] * Math.pow(1.12, k) + 12 * k) / 5) * 5;
   }
-  // Livelli di difficolta' "Sguardo 1-8": ogni livello aggiunge una regola a quelle prima
+  // Livelli di difficolta' "Intensità 1-8": ogni livello aggiunge una regola a quelle prima
   // 2 soglie +10% :: 3 uno scarto :: 4 Ottico +1 :: 5 noia piu' dura :: 6 piu' minacce
   // 7 occhi speciali ogni 3 sedute :: 8 tre battiti
   const MAX_LEVEL = 8;
@@ -276,7 +276,7 @@
     curveOf(G, n) {
       const tr = R.tier(n);
       let k = R.levelK(G, tr) * TIER_K[tr];
-      if (R.lv(G, 8)) k *= 0.75; // Sguardo 8: 3 battiti, ma soglie piu' basse
+      if (R.lv(G, 8)) k *= 0.75; // Intensità 8: 3 battiti, ma soglie piu' basse
       return Math.max(5, Math.round((targetFor(n) * k) / 5) * 5);
     },
     levelK(G, tr) {
@@ -1303,7 +1303,7 @@
     if (fatal) return simTime - fatal < 1.1 ? 'furia' : 'crollo';
     if (!G && !cinema && simTime < eyeWakeUntil) return 'crollo';
     if (cinema && eyeSet.pose !== 'auto' && EXPR[eyeSet.pose]) return eyeSet.pose;
-    if (reaction && reaction.until > simTime && G && G.mode === 'play') return reaction.expr;
+    if (reaction && reaction.until > simTime && ((G && G.mode === 'play') || (!G && modal && modal.kind === 'setup'))) return reaction.expr;
     if (lastStand()) return 'minaccia';
     return baseExpr();
   }
@@ -1394,6 +1394,79 @@
     eye_geloso: ['Chi stavi guardando prima di me?', 'Ogni colore che trascuri, lo guardo io.', 'Non mi piace come tratti quel colore. E nemmeno me.'],
     eye_antico: ['Ho visto mille file come la tua.', 'Ripetiti, se vuoi. Io ricordo tutto.', 'Sono piu\' vecchio delle tue carte.'],
     eye_specchio: ['Guardami: vedrai te stesso.', 'La tua carta migliore e\' anche la mia.', 'Ogni colpo che dai, un po\' te lo restituisco.'],
+    // Schermata di scelta prima della partita: l'occhio commenta intensita' e avversario
+    su_open: [
+      'Prima di cominciare, decidi quanto vuoi soffrire. Io ho gia\' deciso.',
+      'Scegli pure. Io intanto fingo di non guardare.',
+      'Ah, la schermata delle scelte. L\'unico momento in cui ti senti al comando.',
+      'Prenditi il tempo che vuoi. Tanto il tempo lo conto io.',
+      'Dimmi chi vuoi affrontare. Ti rovino la sorpresa: sono sempre io.'
+    ],
+    su_up: [
+      'Piu\' forte? Ti piace farti male, eh.',
+      'Alzi l\'asticella. Io alzo lo sguardo.',
+      'Coraggio o vanita\'? Lo scopriamo tra quattro battiti.',
+      'Bene. Finalmente qualcuno che mi prende sul serio.',
+      'Ogni livello in piu\' e\' una scusa in meno.'
+    ],
+    su_down: [
+      'Scendi? Nessuno lo sapra\'. Tranne me.',
+      'Saggio. O pauroso. Da qui sembrano uguali.',
+      'Anche io a volte vorrei essere piu\' facile.',
+      'Va bene, ti tratto con i guanti. Solo per oggi.',
+      'Un passo indietro non e\' una sconfitta. Di solito la precede.'
+    ],
+    su_min: [
+      'Il livello dei principianti. Nessun giudizio. Va bene, un po\'.',
+      'Da qui partono tutti. Quasi tutti ci restano.',
+      'Le regole nude. Vediamo se le hai capite davvero.'
+    ],
+    su_max: [
+      'Intensità 8. Tre battiti. Sai cosa stai chiedendo?',
+      'Sopra questo non c\'e\' niente. Solo io, al massimo.',
+      'Chi arriva qui di solito smette di parlare. Vediamo te.'
+    ],
+    su_lock: [
+      'Quella porta e\' chiusa. Non ti ho ancora visto meritarla.',
+      'Ambizioso. Prima batti quello che hai davanti.',
+      'Puoi guardare ma non toccare. Come me con la gente.',
+      'Ci arriverai. O forse no. Mi piace non saperlo.'
+    ],
+    su_eyelock: [
+      'Non lo conosci ancora. Lui invece conosce te.',
+      'Quell\'occhio dorme. Svegliarlo ti costera\' una seduta 8.',
+      'Bloccato. Anche tra noi occhi c\'e\' una gerarchia.'
+    ],
+    su_eye_occhio: [
+      'Io. L\'originale. Niente trucchi, solo cattiveria onesta.',
+      'Torni da me? Lo sapevo. Tornano tutti.',
+      'Nessuna regola strana. Solo io, e tutto quello che non dico.'
+    ],
+    su_eye_bambino: [
+      'Sono piccolo, ma guarisco in fretta. Piu\' di te.',
+      'La mamma dice che non devo fissare la gente. Io la fisso lo stesso.',
+      'Soglie basse, perche\' sono piccolo. Non approfittarne. Anzi si\', ma piano.'
+    ],
+    su_eye_stanco: [
+      'Mi hai scelto? Che fatica. Anche essere scelto.',
+      'Mi annoio in fretta. Con te ancora prima.',
+      'Fammi crollare presto e ti lascio tre lacrime. Cosi\' poi dormo.'
+    ],
+    su_eye_geloso: [
+      'Scegli me. Solo me. Gli altri occhi non ti meritano.',
+      'Ogni colore che trascuri lo guardo io. Qualcuno deve pur farlo.',
+      'Il colore che usi di piu\' vale meno. Cosi\' impari a fare preferenze.'
+    ],
+    su_eye_antico: [
+      'Ho visto nascere il primo mazzo di carte. Giocava meglio di te.',
+      'Rigioca la stessa fila e te la dimezzo. La noia la punisco io.',
+      'Ricordo tutto. E\' una condanna, non un talento.'
+    ],
+    su_eye_specchio: [
+      'Guardami bene. Quello che vedi non ti piacera\'.',
+      'La tua carta migliore? La prendo in prestito. Un quarto, per ora.',
+      'Io non ho una faccia. Uso la tua.'
+    ],
     curse: ['Lo senti anche tu? Quella non ti vuole bene.', 'Interessante. Hai appena fatto un patto con qualcosa di peggio di me.', 'Prendila pure. Vedremo chi la paga.', 'Quella cosa mi guarda. E non mi piace come mi guarda.'],
     lastbeat: [
       'Ultimo battito. Guardami bene, perche\' io ti sto guardando.',
@@ -1462,7 +1535,9 @@
   }
   // Categorie del glossario, nell'ordine in cui compaiono
   const GLOSS_KINDS = ['start', 'first', 'weak', 'mid', 'strong', 'beat', 'noia', 'tier', 'fear', 'empty', 'rabbia', 'shop', 'boss',
-    'lastbeat', 'idle', 'place', 'drag', 'curse', 'eye_bambino', 'heal', 'eye_stanco', 'eye_geloso', 'eye_antico', 'eye_specchio', 'win', 'lost'];
+    'lastbeat', 'idle', 'place', 'drag', 'curse', 'eye_bambino', 'heal', 'eye_stanco', 'eye_geloso', 'eye_antico', 'eye_specchio', 'win', 'lost',
+    'su_open', 'su_up', 'su_down', 'su_min', 'su_max', 'su_lock', 'su_eyelock',
+    'su_eye_occhio', 'su_eye_bambino', 'su_eye_stanco', 'su_eye_geloso', 'su_eye_antico', 'su_eye_specchio'];
 
   // Livello di danno: 0 intatto, 1 graffiato, 2 ferito, 3 grave, 4 a pezzi
   function tier() {
@@ -1764,7 +1839,7 @@
     for (let i = 0; i < Math.max(maxB, G.battiti); i++) beats += i < G.battiti ? '<b class="k-c">o</b> ' : '<i>-</i> ';
     const rec = store.get('record', 0);
     const parts = [
-      `${t('stat.session')} <b>${G.seduta}</b>${G.level > 1 ? ` <span class="k-r">[S${G.level}]</span>` : ''}`,
+      `${t('stat.session')} <b>${G.seduta}</b>${G.level > 1 ? ` <span class="heat-tag" data-tip="${esc(t('lvl.label') + ' ' + G.level)}">[${t('lvl.short')}${G.level}]</span>` : ''}`,
       ...(G.eye !== 'occhio' ? [`<span class="k-v" data-tip="${esc(EYES[G.eye].desc)}">${esc(EYES[G.eye].name)}</span>`] : []),
       `${t('stat.record')} <b>${Math.max(rec, G.seduta)}</b>`,
       `<span id="battiti">${t('stat.beats')}<br>${beats}</span>`
@@ -2139,7 +2214,7 @@
     return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
   }
   // Telemetria (supabase-partite.sql + supabase-telemetria.sql): anonima, solo per bilanciare il gioco
-  const BUILD = '2026-12-08';
+  const BUILD = '2026-12-08b';
   function deckInfo() {
     const fx = {};
     let sum = 0;
@@ -2192,10 +2267,10 @@
     if (!list.length) return `<pre class="board">${t('board.empty')}</pre>`;
     const byHit = board.view === 'colpo';
     const head = byHit ? t('board.headHit') : t('board.head');
-    // livello e occhio: "S3 ANT" (vuoto per Sguardo 1 con l'occhio normale)
+    // intensita' e occhio: "I3 Antico" (l'occhio normale non si scrive)
     const tag = (e) => {
-      const lv = e.livello > 1 ? 'S' + e.livello : '  ';
-      const oc = e.occhio && e.occhio !== 'occhio' && EYES[e.occhio] ? e.occhio.slice(0, 3).toUpperCase() : '';
+      const lv = t('lvl.short') + (e.livello || 1);
+      const oc = e.occhio && e.occhio !== 'occhio' && EYES[e.occhio] ? EYES[e.occhio].name.replace(/^Occhio /, '').replace(/ Eye$/, '') : '';
       return `${lv} ${oc}`.trimEnd();
     };
     const lines = list.map((e, i) => {
@@ -2251,9 +2326,11 @@
       else if (G.mode === 'lost') kind = 'lost';
     }
     document.body.classList.toggle('title-screen', kind === 'title' && !G);
+    document.body.classList.toggle('setup-screen', kind === 'setup' && !G);
     el.modal.classList.toggle('hidden', !kind);
     el.modal.classList.toggle('see', kind === 'settings');
     el.modal.classList.toggle('start', kind === 'title');
+    el.modal.classList.toggle('setup', kind === 'setup');
     if (!kind) return;
     const b = el.box;
     const sample = [mk('c', 2), mk('c', 3), mk('c', 4)];
@@ -2281,23 +2358,6 @@
             <span${d(2.19)}>${btn('ach', t('start.ach', { n: achDone.size, t: ACH.length }))}</span>
             <span${d(2.2)}>${btn('cinema', t('start.cinema'))}</span>
           </div>
-          ${store.get('maxLevel', 1) > 1 ? (() => {
-            const lv = clamp(store.get('level', 1), 1, store.get('maxLevel', 1));
-            return `<div class="start-level"${d(2.3)}><span>${t('lvl.label')}</span>
-              <button class="ab" type="button" data-act="lvl-dn" ${lv <= 1 ? 'disabled' : ''}>&lt;</button>
-              <b class="${lv > 1 ? 'k-r' : 'k-c'}">${lv}</b>
-              <button class="ab" type="button" data-act="lvl-up" ${lv >= store.get('maxLevel', 1) ? 'disabled' : ''}>&gt;</button>
-              <span class="muted">${t('lvl.' + lv)}${lv > 2 ? t('lvl.prev') : ''}</span></div>`;
-          })() : ''}
-          ${eyeMax() > 0 ? (() => {
-            const ei = clamp(store.get('eyeSel', 0), 0, eyeMax());
-            const e = EYES[EYE_ORDER[ei]];
-            return `<div class="start-level"${d(2.35)}><span>${t('eyes.label')}</span>
-              <button class="ab" type="button" data-act="eye-dn" ${ei <= 0 ? 'disabled' : ''}>&lt;</button>
-              <b class="k-v">${esc(e.name)}</b>
-              <button class="ab" type="button" data-act="eye-up" ${ei >= eyeMax() ? 'disabled' : ''}>&gt;</button></div>
-              <p class="muted eye-desc"${d(2.36)}>${esc(e.desc)}</p>`;
-          })() : ''}
           <div class="start-opts"${d(2.4)}>
             <span>${t('start.lang')}:</span>
             <button class="ab ${LANG === 'it' ? 'primary' : ''}" type="button" data-act="lang-it">${LANG === 'it' ? '(o)' : '( )'} italiano</button>
@@ -2307,6 +2367,39 @@
           </div>
         </div>`;
       if (intro) logoIntro(b.querySelector('.logo'));
+    } else if (kind === 'setup') {
+      // Prima della partita: intensita' (difficolta') e occhio (avversario), l'occhio vero a destra commenta
+      const { lv, ei } = modal;
+      const mx = store.get('maxLevel', 1);
+      const lvLock = lv > mx;
+      const eyeLock = ei > eyeMax();
+      const id = EYE_ORDER[ei];
+      const rules = lv === 1 ? [t('lvl.1')] : Array.from({ length: lv - 1 }, (_, i) => t('lvl.' + (i + 2)));
+      const meter = '#'.repeat(lv) + '.'.repeat(MAX_LEVEL - lv);
+      const lvWhy = lv === mx + 1 ? t('su.lvLockNext', { n: mx }) : t('su.lvLockFar', { n: lv - 1 });
+      const eyeWhy = !eyeLock ? '' : ei === eyeMax() + 1 ? t('su.eyeLockNext', { e: esc(EYES[EYE_ORDER[eyeMax()]].name) }) : t('su.eyeLockFar', { e: esc(EYES[EYE_ORDER[ei - 1]].name) });
+      const arrow = (act, off) => `<button class="ab" type="button" data-act="${act}" ${off ? 'disabled' : ''}>${act.endsWith('dn') ? '&lt;' : '&gt;'}</button>`;
+      b.innerHTML = `<div class="setup-box">
+        <h2>${t('su.title')}</h2>
+        <section class="su-block su-lv">
+          <div class="su-h">${t('lvl.label')}</div>
+          <div class="su-pick">${arrow('su-lv-dn', lv <= 1)}<b class="su-num">${lv}</b>${arrow('su-lv-up', lv >= MAX_LEVEL)}
+            <pre class="su-meter">[${meter}]</pre>${lvLock ? `<span class="su-lock">${t('su.locked')}</span>` : ''}</div>
+          <p class="muted">${t('su.lvWhat')}</p>
+          <ul class="su-rules">${rules.map((r, i) => `<li${i === rules.length - 1 && lv > 1 ? ' class="new"' : ''}>${r}</li>`).join('')}</ul>
+          ${lvLock ? `<p class="su-why">${lvWhy}</p>` : ''}
+        </section>
+        <section class="su-block su-eye">
+          <div class="su-h">${t('eyes.label')}</div>
+          <div class="su-pick">${arrow('su-eye-dn', ei <= 0)}<b class="su-name">${esc(EYES[id].name)}</b>${arrow('su-eye-up', ei >= EYE_ORDER.length - 1)}
+            <span class="muted">${ei + 1}/${EYE_ORDER.length}</span>${eyeLock ? `<span class="su-lock">${t('su.locked')}</span>` : ''}</div>
+          <p class="muted">${t('su.eyeWhat')}</p>
+          <p class="su-desc">${esc(EYES[id].desc)}</p>
+          ${eyeLock ? `<p class="su-why">${eyeWhy}</p>` : ''}
+        </section>
+        <div class="btn-row">${btn('su-play', lvLock || eyeLock ? t('su.playLocked') : t('su.play'), true, lvLock || eyeLock)}${btn('su-back', t('su.back'))}</div>
+        <p class="muted su-keys">${t('su.keys')}</p>
+      </div>`;
     } else if (kind === 'news') {
       const n = NEWS[modal.feature];
       b.innerHTML = `<div class="tag-new">${t('news.tag', { n: G.seduta })}</div><h2>${n.title}</h2><p>${n.text}</p>
@@ -2985,8 +3078,15 @@
   }
 
   // L'occhio sfidato colora l'interfaccia: cornici, titoli, pulsanti, passaggi tra le sedute
+  // Occhio scelto nella schermata prima della partita (anche se ancora bloccato: se ne vede il colore)
+  function setupEye() { return !G && modal && modal.kind === 'setup' ? EYE_ORDER[modal.ei] : null; }
   function applyEyeTheme() {
-    const e = G ? G.eye : eyeMax() > 0 ? selectedEye() : 'occhio';
+    const e = G ? G.eye : setupEye() || (eyeMax() > 0 ? selectedEye() : 'occhio');
+    // l'intensita' scalda i colori: dal ciano del livello 1 al rosso del livello 8
+    const heat = G ? String(G.level || 1) : setupEye() ? String(modal.lv) : '';
+    if ((document.body.dataset.heat || '') !== heat) {
+      if (heat) document.body.dataset.heat = heat; else delete document.body.dataset.heat;
+    }
     const v = e && e !== 'occhio' && !cinema ? e : '';
     if (document.body.dataset.eyetheme !== v) {
       if (v) document.body.dataset.eyetheme = v; else delete document.body.dataset.eyetheme;
@@ -3003,7 +3103,8 @@
     }
     const b = G && G.boss ? BOSSES[G.boss] : null;
     eyeConfig.eyeMorph = b ? b.morph : eyeSet.morph;
-    const pe = G && EYES[G.eye] && EYES[G.eye].iris && !cinema ? EYES[G.eye].iris : null;
+    const se = setupEye();
+    const pe = G && EYES[G.eye] && EYES[G.eye].iris && !cinema ? EYES[G.eye].iris : se && EYES[se].iris ? EYES[se].iris : null;
     document.documentElement.setAttribute('data-iris', b ? b.iris : pe || eyeSet.iris);
     document.documentElement.setAttribute('data-theme', eyeSet.theme);
     document.body.classList.toggle('crt', !!eyeSet.crt);
@@ -3043,6 +3144,63 @@
       const run = G;
       setTimeout(() => { if (G === run && G.mode === 'play') sayText(intentText(G, 'say')); }, 2600);
     }
+  }
+
+  /* ---- Schermata di scelta prima della partita ---- */
+  // "Gioca": la prima volta parte la guida, poi si sceglie intensita' e occhio
+  function playPressed() {
+    if (!store.get('tutDone', false) && !store.get('noHelp', false)) return startGame(true);
+    modal = {
+      kind: 'setup',
+      lv: clamp(store.get('level', 1), 1, store.get('maxLevel', 1)),
+      ei: clamp(store.get('eyeSel', 0), 0, eyeMax())
+    };
+    say('su_open', null, true);
+    applyLook();
+    update();
+  }
+  function setupMove(key, dir) {
+    if (!modal || modal.kind !== 'setup') return;
+    const max = key === 'lv' ? MAX_LEVEL : EYE_ORDER.length - 1;
+    const min = key === 'lv' ? 1 : 0;
+    const next = clamp(modal[key] + dir, min, max);
+    if (next === modal[key]) return;
+    modal[key] = next;
+    // l'occhio risponde con una frase e una faccia
+    let line;
+    let face;
+    if (key === 'lv') {
+      if (next > store.get('maxLevel', 1)) { line = 'su_lock'; face = 'ride'; }
+      else if (next === MAX_LEVEL) { line = 'su_max'; face = 'furia'; }
+      else if (next === 1) { line = 'su_min'; face = 'sbadiglio'; }
+      else if (dir > 0) { line = 'su_up'; face = next >= 5 ? 'arrabbiato' : 'allegro'; }
+      else { line = 'su_down'; face = 'sbadiglio'; }
+    } else {
+      const id = EYE_ORDER[next];
+      const FACE = { occhio: 'fissa', bambino: 'allegro', stanco: 'sbadiglio', geloso: 'nervoso', antico: 'fissa', specchio: 'ride' };
+      line = next > eyeMax() ? 'su_eyelock' : 'su_eye_' + id;
+      face = next > eyeMax() ? 'nervoso' : FACE[id];
+      // cambia occhio: battito di palpebre mentre l'iride cambia colore
+      if (eye) eye.triggerBlink(false, false);
+      sfx.blink();
+    }
+    say(line, null, true);
+    react(face, 2.4);
+    applyLook();
+    update();
+  }
+  function setupPlay() {
+    if (!modal || modal.kind !== 'setup') return;
+    if (modal.lv > store.get('maxLevel', 1) || modal.ei > eyeMax()) { say(modal.lv > store.get('maxLevel', 1) ? 'su_lock' : 'su_eyelock', null, true); return; }
+    store.set('level', modal.lv);
+    store.set('eyeSel', modal.ei);
+    startGame(false);
+  }
+  function setupBack() {
+    modal = null;
+    speech.text = '';
+    applyLook();
+    update();
   }
 
   function startGame(withTut) {
@@ -3409,7 +3567,7 @@
       return update();
     }
     const a = t.dataset.act;
-    if (a === 'start') startGame(!store.get('tutDone', false) && !store.get('noHelp', false));
+    if (a === 'start') playPressed();
     else if (a === 'start-tut') startGame(true);
     else if (a === 'continue') nextPhase(() => R.afterWin(G));
     else if (a === 'leave') { track('ottico', { comprati: (G.shopLog || []).slice(0, 30), lacrime: G.lacrime }); nextPhase(() => R.leaveShop(G)); }
@@ -3430,15 +3588,10 @@
     else if (a === 'blind-play') { modal = null; update(); }
     else if (a === 'blind-skip1' || a === 'blind-skip2') { modal = null; sfx.coin(); const n = a === 'blind-skip2' ? 2 : 1; track('salto', { saltate: n, premi: (G.skipRewards || []).slice(0, n).map((r) => r.kind) }); nextPhase(() => R.skipSeduta(G, n)); }
     else if (a === 'share-img') shareImage();
-    else if (a === 'eye-up' || a === 'eye-dn') {
-      store.set('eyeSel', clamp(clamp(store.get('eyeSel', 0), 0, eyeMax()) + (a === 'eye-up' ? 1 : -1), 0, eyeMax()));
-      update();
-    }
-    else if (a === 'lvl-up' || a === 'lvl-dn') {
-      const mx = store.get('maxLevel', 1);
-      store.set('level', clamp(clamp(store.get('level', 1), 1, mx) + (a === 'lvl-up' ? 1 : -1), 1, mx));
-      update();
-    }
+    else if (a === 'su-lv-up' || a === 'su-lv-dn') setupMove('lv', a === 'su-lv-up' ? 1 : -1);
+    else if (a === 'su-eye-up' || a === 'su-eye-dn') setupMove('ei', a === 'su-eye-up' ? 1 : -1);
+    else if (a === 'su-play') setupPlay();
+    else if (a === 'su-back') setupBack();
     else if (a === 'discard') { discardMode = true; marked = []; update(); }
     else if (a === 'discard-cancel') { discardMode = false; marked = []; update(); }
     else if (a === 'discard-ok') confirmDiscard();
@@ -3911,7 +4064,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     }
     if (!modal && e.key.toLowerCase() === 'c' && !(e.target && e.target.tagName === 'INPUT')) return toggleCinema(true);
     if (G && G.mode === 'lost' && !holdModal && e.key.toLowerCase() === 'r' && !(e.target && e.target.tagName === 'INPUT')) return startGame(false);
-    if (!G && !modal && !cinema && e.key === 'Enter') return startGame(!store.get('tutDone', false) && !store.get('noHelp', false));
+    if (!G && !modal && !cinema && e.key === 'Enter') return playPressed();
+    // Schermata di scelta: frecce per intensita' e occhio, invio gioca, esc torna al menu
+    if (modal && modal.kind === 'setup' && !G) {
+      const sk = e.key;
+      if (sk === 'ArrowLeft' || sk === 'ArrowRight') { e.preventDefault(); return setupMove('lv', sk === 'ArrowRight' ? 1 : -1); }
+      if (sk === 'ArrowUp' || sk === 'ArrowDown') { e.preventDefault(); return setupMove('ei', sk === 'ArrowDown' ? 1 : -1); }
+      if (sk === 'Enter') { e.preventDefault(); return setupPlay(); }
+      if (sk === 'Escape') return setupBack();
+    }
     // Mentre scrivi il nome i tasti del gioco non devono scattare
     if (e.target && e.target.tagName === 'INPUT') {
       if (e.key === 'Enter') boardSubmit();
@@ -3951,11 +4112,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     const rowTop = document.querySelector('.s-bottom').getBoundingClientRect().top;
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const full = cinema || defeat || !!fatal || document.body.classList.contains('title-screen');
-    const padL = full ? 0 : side.right;
-    const padT = full ? 0 : prog.bottom;
+    const setup = document.body.classList.contains('setup-screen');
+    const full = cinema || defeat || !!fatal || setup || document.body.classList.contains('title-screen');
+    // schermata di scelta: l'occhio sta a destra (sotto, sugli schermi stretti) e le scelte a sinistra
+    const narrow = vw < 760;
+    const padL = setup ? (narrow ? 0 : vw * 0.46) : full ? 0 : side.right;
+    const padT = setup && narrow ? vh * 0.52 : full ? 0 : prog.bottom;
     const padB = full ? 0 : Math.max(0, vh - rowTop);
-    const key = [vw, vh, padL, padT, padB, eyeSet.zoom * 10].map((v) => Math.round(+v || 0)).join('|') + eyeSet.detail + cinema + defeat + !!fatal + document.body.classList.contains('title-screen');
+    const key = [vw, vh, padL, padT, padB, eyeSet.zoom * 10].map((v) => Math.round(+v || 0)).join('|') + eyeSet.detail + cinema + defeat + !!fatal + setup + document.body.classList.contains('title-screen');
     if (key === lastLayoutKey && !force) return;
     lastLayoutKey = key;
     el.eyeWrap.style.padding = `${padT}px 0 ${padB}px ${padL}px`;

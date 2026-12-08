@@ -390,7 +390,7 @@ window.SGUARDO_I18N = {
         base: 'Three cyan cards in a row: the chain grows with every card. Change colour in the middle and the chain restarts at x1.',
         eco: 'Place it after a card of the same colour so the chain continues: on top of its own points it repeats the points of the card before.',
         ciglio: 'It doesn\'t change this blink\'s points: in the next one you hold 7 cards instead of 5.',
-        slancio: 'Makes the chain go up by 2: it and every later card get one more multiplier. Best as the first card in the row.',
+        slancio: 'Makes the chain go up by 2: it and every later card get one more multiplier. Best as the first card in the row. Play two in the same blink and the second one counts as a normal card.',
         pupilla: 'Doubles the card you place right after it: put it before your strongest card.',
         lampo: 'Here the eye was looking at violet: the cyan Flash moves the gaze to cyan, so every cyan card this blink is worth double.',
         bicolore: 'Has two colours: the next card can be either one without breaking the chain.',
@@ -480,7 +480,7 @@ window.SGUARDO_I18N = {
       EFFECTS: {
         eco: { label: '  ~ECHO~ ', name: 'Echo', desc: 'On top of its own points, it repeats the points of the card right before it.' },
         ciglio: { label: ' LASH+2  ', name: 'Lash', desc: 'Next blink you hold 2 extra cards.' },
-        slancio: { label: ' SURGE+1 ', name: 'Surge', desc: 'Makes the chain go up by 2 instead of 1: it and every later card in the same chain get +1 to the multiplier.' },
+        slancio: { label: ' SURGE+1 ', name: 'Surge', desc: 'Makes the chain go up by 2 instead of 1: it and every later card in the same chain get +1 to the multiplier. Only the first Surge in the row works: a second one counts as a normal card.' },
         pupilla: { label: 'PUPIL x2 ', name: 'Pupil', desc: 'The card placed after it is worth double.' },
         lampo: { label: ' FLASH!  ', name: 'Flash', desc: 'This blink the eye looks at this card\'s colour, also for the cards placed before it.' },
         bicolore: { label: 'TWO-TONE ', name: 'Two-tone', desc: 'Has two colours: continues a chain of either.' },
@@ -495,7 +495,7 @@ window.SGUARDO_I18N = {
         bicolore: { name: 'Double colour', desc: 'Start with two Two-tone cards worth 5.' },
         patto: { name: 'Dark pact', desc: 'Start with a random cursed lens.' },
         lucido: { name: 'Glistening eye', desc: '+2 discards every session.' },
-        slancio: { name: 'Double surge', desc: 'Start with two Surge cards.' },
+        slancio: { name: 'Surge and pupil', desc: 'Start with a Surge and a Pupil of different colours, each worth 4 or 5.' },
         posto: { name: 'Extra pocket', desc: 'Start with 4 lens slots.' },
         cuore: { name: 'Steady heart', desc: '+1 blink in the first 4 sessions.' }
       },

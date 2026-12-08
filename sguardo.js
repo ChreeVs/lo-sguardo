@@ -199,7 +199,7 @@
   const EFFECTS = {
     eco:      { label: '  ~ECO~  ', name: 'Eco', desc: 'Oltre ai suoi punti, ripete i punti della carta subito prima.', from: 3, price: 2 },
     ciglio:   { label: ' CIGLIO+ ', name: 'Ciglio', desc: 'Al prossimo battito hai 2 carte in piu\' in mano.', from: 3, price: 2 },
-    slancio:  { label: ' SLANCIO ', name: 'Slancio', desc: 'Fa salire la catena di 2 invece che di 1: lei e tutte le carte dopo nella stessa catena hanno +1 al moltiplicatore.', from: 3, price: 2 },
+    slancio:  { label: ' SLANCIO ', name: 'Slancio', desc: 'Fa salire la catena di 2 invece che di 1: lei e tutte le carte dopo nella stessa catena hanno +1 al moltiplicatore. Funziona solo il primo Slancio della fila: un secondo vale come una carta normale.', from: 3, price: 2 },
     pupilla:  { label: 'PUPILLA2x', name: 'Pupilla', desc: 'La carta giocata dopo vale il doppio.', from: 5, price: 3 },
     lampo:    { label: ' LAMPO!  ', name: 'Lampo', desc: 'In questo battito l\'occhio guarda il colore di questa carta, anche per le carte messe prima.', from: 5, price: 3 },
     bicolore: { label: 'BICOLORE ', name: 'Bicolore', desc: 'Ha due colori: continua la catena di entrambi.', from: 5, price: 3 },
@@ -213,7 +213,7 @@
     base: 'Tre carte ciano di fila: la catena sale a ogni carta. Se in mezzo cambi colore, la catena riparte da x1.',
     eco: 'Mettila dopo una carta dello stesso colore, cosi\' la catena continua: oltre ai suoi punti ripete quelli della carta prima.',
     ciglio: 'Non cambia i punti di questo battito: in quello dopo hai 7 carte in mano invece di 5.',
-    slancio: 'Fa salire la catena di 2: lei e tutte le carte dopo hanno un moltiplicatore in piu\'. Rende di piu\' come prima carta della fila.',
+    slancio: 'Fa salire la catena di 2: lei e tutte le carte dopo hanno un moltiplicatore in piu\'. Rende di piu\' come prima carta della fila. Se ne giochi due nello stesso battito, il secondo vale come una carta normale.',
     pupilla: 'Raddoppia la carta che metti subito dopo: mettila prima della tua carta piu\' forte.',
     lampo: 'Qui l\'occhio guardava il viola: la Lampo ciano sposta lo sguardo sul ciano e tutte le ciano del battito valgono doppio.',
     bicolore: 'Ha due colori: la carta dopo puo\' essere dell\'uno o dell\'altro senza spezzare la catena.',
@@ -250,7 +250,7 @@
     { id: 'bicolore', need: 12, name: 'Doppio colore', desc: 'Parti con due carte Bicolore da 5.' },
     { id: 'patto', need: 10, name: 'Patto oscuro', desc: 'Parti con una lente maledetta a caso.' },
     { id: 'lucido', need: 14, name: 'Occhio lucido', desc: '+2 scarti in ogni seduta.' },
-    { id: 'slancio', need: 16, name: 'Doppio slancio', desc: 'Parti con due carte Slancio.' },
+    { id: 'slancio', need: 16, name: 'Slancio e pupilla', desc: 'Parti con uno Slancio e una Pupilla di colori diversi, da 4 o 5.' },
     { id: 'posto', need: 18, name: 'Tasca in piu\'', desc: 'Parti con 4 posti per le lenti.' },
     { id: 'cuore', need: 20, name: 'Cuore saldo', desc: '+1 battito nelle prime 4 sedute.' }
   ];
@@ -539,6 +539,7 @@
       let cur = null; // colori che possono continuare la catena (null = qualsiasi)
       let chain = 0;
       let prev = null;
+      let surged = false; // solo il primo Slancio della fila conta: gli altri sono carte normali
       for (const card of row) {
         if (prev && prev.fx === 'spina') { chain = 0; cur = null; }
         prev = card;
@@ -550,9 +551,10 @@
           if (meet.length) { chain++; cur = meet; } else { chain = 1; cur = own; }
         }
         // Slancio conta come due anelli: alza lei e tutte le carte dopo nella stessa catena
-        if (card.fx === 'slancio') chain++;
+        const surge = card.fx === 'slancio' && !surged;
+        if (surge) { chain++; surged = true; }
         const colors = cur ? cur.slice() : COLORS.slice();
-        out.push({ chain, colors, color: colors[0] });
+        out.push({ chain, colors, color: colors[0], surge });
       }
       return out;
     },
@@ -581,7 +583,7 @@
     // Questa carta fa parte della prima catena del battito? (per la Lente a contatto)
     inFirstChain(row, i) {
       const chs = R.chains(row);
-      for (let j = 1; j <= i; j++) if (chs[j].chain <= (row[j].fx === 'slancio' ? 2 : 1)) return false;
+      for (let j = 1; j <= i; j++) if (chs[j].chain <= (chs[j].surge ? 2 : 1)) return false;
       return true;
     },
     multAt(G, row, i, info) {
@@ -669,7 +671,7 @@
       const base = R.valueOf(G, card, info.colors);
       parts.push(t('ex.value', { v: base }) + (base !== card.value ? t('ex.base', { b: card.value }) : ''));
       const mult = R.multAt(G, row, i, info);
-      parts.push(t('ex.chain', { m: mult }) + (card.fx === 'slancio' ? t('ex.surge') : '') + (info.chain === 1 ? t('ex.new') : ''));
+      parts.push(t('ex.chain', { m: mult }) + (info.surge ? t('ex.surge') : '') + (info.chain === 1 ? t('ex.new') : ''));
       const gz = R.gazeFor(G, row);
       const inGaze = (G.event && G.event.id === 'eclisse') || (!!gz && info.colors.includes(gz));
       if (inGaze) parts.push(t('ex.gaze', { m: R.lens(G, 'vetro') ? 4 : R.lens(G, 'spessa') ? 3 : 2 }) + (row.some((c) => c.fx === 'lampo') ? t('ex.flash') : ''));
@@ -708,8 +710,10 @@
         if (l === 'pesante') { G.battiti += 2; G.maxBattiti += 2; }
       } else if (id === 'lucido') { G.giftDiscard = 2; G.discards += 2; }
       else if (id === 'slancio') {
-        R.addCard(G, mk('c', 3, 'normal', 'slancio'));
-        R.addCard(G, mk('v', 3, 'normal', 'slancio'));
+        // uno Slancio e una Pupilla di colori diversi, da 4 o 5
+        const [c1, c2] = shuffle(COLORS.slice());
+        R.addCard(G, mk(c1, 4 + Math.floor(Math.random() * 2), 'normal', 'slancio'));
+        R.addCard(G, mk(c2, 4 + Math.floor(Math.random() * 2), 'normal', 'pupilla'));
       } else if (id === 'posto') G.lensSlots = 4;
       else if (id === 'cuore') { G.giftHeart = true; G.battiti += 1; G.maxBattiti += 1; }
       else if (id === 'bicolore') {

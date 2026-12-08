@@ -300,6 +300,8 @@ b.k-c, b.k-a, b.k-v, b.k-o, b.k-r { text-shadow: 0 0 8px currentColor; }
 .s-modal.see .s-modal-box { pointer-events: auto; margin: 0 0 14px 19ch; max-width: min(78ch, 80vw); text-align: left; }
 .set-grid { display: grid; grid-template-columns: 11ch 1fr; gap: 0.7em 1ch; align-items: baseline; }
 .set-grid > span { color: var(--dim); }
+.set-grid .set-h { grid-column: 1 / -1; margin: 0.8em 0 0; padding-bottom: 0.25em; border-bottom: 1px dashed var(--frame); color: var(--ui, var(--k-c)); font-size: 1em; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; }
+.set-grid .set-h:first-child { margin-top: 0; }
 .set-grid .ab { padding: 1px 0; }
 
 /* ---------- Occhio a schermo intero: i pannelli gli stanno sopra, semitrasparenti ---------- */
@@ -1012,10 +1014,13 @@ body.calm-fx #crt { animation: none !important; }
 body.calm-fx.fatal #eye-out, body.calm-fx.defeat #eye-out { animation-duration: 6s !important; }
 
 /* ---------- Contatore grande dei battiti ---------- */
-.beats-big { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border: 1px dashed var(--frame); background: rgba(5, 6, 10, 0.82); }
+.beats-big { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border: 1px dashed var(--frame); background: rgba(5, 6, 10, 0.82); box-sizing: border-box; max-width: 100%; min-width: 0; overflow: hidden; }
 .beats-big:empty { display: none; }
-.beats-big .bb-label { font-size: 11px; letter-spacing: 0.2em; color: var(--dim); text-transform: uppercase; }
-.beats-big .bb-pips { font-size: 16px; font-weight: 800; letter-spacing: 0; white-space: nowrap; }
+.beats-big .bb-label { font-size: 11px; letter-spacing: 0.2em; color: var(--dim); text-transform: uppercase; text-align: center; }
+/* i battiti vanno a capo se sono tanti (lenti, adrenalina): mai fuori dal riquadro */
+.beats-big .bb-pips { font-size: 16px; font-weight: 800; letter-spacing: 0; display: flex; flex-wrap: wrap; justify-content: center; max-width: 100%; }
+.beats-big .bb-pips > * { white-space: nowrap; }
+.beats-big .bb-pips.many { font-size: 13px; }
 .beats-big .bb-pips b { color: var(--k-c); text-shadow: 0 0 10px currentColor; }
 .beats-big .bb-pips i { color: #2e3644; font-style: normal; }
 body[data-eyetheme] .beats-big .bb-pips b { color: var(--ui); }

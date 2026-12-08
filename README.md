@@ -20,6 +20,8 @@ Senza configurazione il gioco usa una classifica locale nel browser.
 ## Statistiche delle partite (facoltative)
 Incolla `supabase-partite.sql` nello SQL Editor e premi **Run**: il gioco registra in forma anonima ogni partita iniziata, ogni seduta vinta e ogni fine partita (tabella `partite`, riepilogo per giorno nella vista `partite_riepilogo`). Le righe non sono leggibili dal gioco, solo dalla dashboard. In locale (localhost) non viene inviato nulla.
 
+Per la telemetria dettagliata incolla anche `supabase-telemetria.sql` e premi **Run**. Ogni seduta giocata manda soglia, punti, colpi di ogni battito, lenti, composizione del mazzo, occhio speciale, livello e occhio sfidato; in più arrivano gli eventi `salto` (sedute saltate e premi) e `ottico` (cosa si compra). I riepiloghi sono nelle viste `tele_sedute`, `tele_boss`, `tele_lenti`, `tele_livelli` e `tele_ottico`. Finché lo script non è eseguito il gioco continua a mandare i dati di base.
+
 ## Modalita' cinema, GIF e sfondi animati
 Nel gioco premi **C**: occhio a tutto schermo, personalizzabile. **J** scatta un JPG, **G** registra una GIF di 4 secondi, **W** scarica un pacchetto per **Wallpaper Engine** (zip con `index.html` autonomo e `project.json`).
 `wallpaper.html` e' lo sfondo animato come pagina web (va bene anche per Lively Wallpaper), es. `wallpaper.html#pose=piange&iris=violet&gaze=auto`.

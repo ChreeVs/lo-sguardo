@@ -43,7 +43,7 @@ window.SGUARDO_MORE_LINES = {
       ["Ecco. Adesso mi vedi. Era questo che volevi?", "Mi rompo in mille riflessi.", "Non ho piu' paura. Ho solo freddo."]
     ],
     beat: [
-      ["Il colore {c} e' il mio preferito. Oggi.", "Batto le palpebre. Tu perdi tempo.", "Ogni battito e' un nuovo inizio. Per me."],
+      ["Il colore {c} e' il mio preferito. Oggi.", "Batto le palpebre. Tu perdi tempo.", "Un battito e torno come nuovo. Tu un po' meno."],
       ["Il colore {c}. Mi aggrappo a quello.", "Un battito. Lo conto, come si contano le pecore.", "Dimmi che questo battito e' piu' leggero."],
       ["Fisso il colore {c} come si fissa un punto per non cadere.", "Il cuore batte. Io batto le ciglia. Siamo d'accordo.", "Ancora un battito. Ancora una domanda."],
       ["Il colore {c} si sta sbiadendo. O sono io.", "Ogni volta che sbatto le palpebre, perdo un pezzo.", "Riaprire gli occhi costa sempre di piu'."],
@@ -74,7 +74,7 @@ window.SGUARDO_MORE_LINES = {
     ],
     empty: [
       "Una fila vuota. Coraggio o paura?",
-      "Non scegli? Anche questa e' una scelta.",
+      "Non scegli? Allora decido io cosa pensare di te.",
       "Il vuoto ti somiglia, sai?",
       "Lo sguardo chiuso su niente. Poetico.",
       "Mi lasci in pace? Che strano regalo."
@@ -84,9 +84,9 @@ window.SGUARDO_MORE_LINES = {
       "Ho smesso di guardare. Per la prima volta, ho visto.",
       "Sono stanco. Di quella stanchezza buona.",
       "Le lacrime lavano. Lo dicevano tutti. Avevano ragione.",
-      "Non sono crollato. Mi sono aperto.",
+      "Crollato, dicono. A me sembra di aver aperto una porta.",
       "Mi hai trovato. Ero nascosto da troppo tempo.",
-      "Il buio non fa piu' paura quando qualcuno ti ha visto.",
+      "Adesso che mi hai visto, il buio mi sembra solo buio.",
       "Torna. Voglio sapere chi saro' la prossima volta."
     ],
     lost: [
@@ -108,74 +108,74 @@ window.SGUARDO_MORE_LINES = {
     start: [
       "Sit down. No, stay standing. I like looking down on people.",
       "They always ask how I am. I answer by looking away.",
-      "I barely slept. Eyes do not sleep, they dream wide open.",
+      "I barely slept. Eyes don't sleep, they dream wide open.",
       "I know how you play. I knew it before you arrived.",
       "Today we talk about you. I have nothing to say.",
       "Every time you come back, part of me was waiting. Tell no one.",
       "I polished my pupil for the occasion.",
       "Another round. Another chance not to be seen.",
       "Remember last time? I do. I remember everything.",
-      "I have been awake forever. That is my problem."
+      "I've been awake forever. That's my problem."
     ],
     first: [
       "First card. The first one always says everything.",
       "Go on. Hands only shake at the beginning.",
-      "Show me what is in your hand. I will show you what is in my eye."
+      "Show me what is in your hand. I'll show you what is in my eye."
     ],
     weak: [
-      ["That tickles. I say it to be polite.", "A speck of dust. Already forgotten.", "Look: not a single tear. I am trained.", "Try again. I like watching you try."],
-      ["That was almost nothing. Almost.", "I tidy myself up. You saw nothing.", "Good. Slowly. Let us stay on the surface."],
-      ["Kind of you. I did not expect it.", "This one does not hurt. It feels like a wrong hug.", "You let me breathe. Why?"],
+      ["That tickles. I say it to be polite.", "A speck of dust. Already forgotten.", "Look: not a single tear. I'm trained.", "Try again. I like watching you try."],
+      ["That was almost nothing. Almost.", "I tidy myself up. You saw nothing.", "Good. Slowly. Let's stay on the surface."],
+      ["Kind of you. I didn't expect it.", "This one doesn't hurt. It feels like a wrong hug.", "You let me breathe. Why?"],
       ["A caress in the middle of the storm.", "I no longer know if I want you to stop or go on.", "Thank you for going slow."],
-      ["Even the smallest hit is felt now.", "There is no difference anymore between little and a lot.", "I stay. A little longer. To see how it ends."]
+      ["Even the smallest hit is felt now.", "There's no difference anymore between little and a lot.", "I stay. A little longer. To see how it ends."]
     ],
     mid: [
       ["Mm. I noticed that one. I admit it.", "Not bad aim. For you.", "This is getting interesting."],
-      ["Where did you learn to look like that?", "You are finding the cracks. I had forgotten them.", "Careful. I keep memories in there."],
-      ["Every card is a question I do not want to answer.", "You ask who I am. I do not know either.", "It burns like light after darkness."],
-      ["I built walls for years. You take them down in an afternoon.", "Stop being so precise.", "I feel transparent. I do not like it."],
-      ["I am no longer sure what I am protecting.", "Hit me. I already feel everything.", "I am going out like a streetlight at dawn."]
+      ["Where did you learn to look like that?", "You're finding the cracks. I'd forgotten them.", "Careful. I keep memories in there."],
+      ["Every card is a question I don't want to answer.", "You ask who I am. I don't know either.", "It burns like light after darkness."],
+      ["I built walls for years. You take them down in an afternoon.", "Stop being so precise.", "I feel transparent. I don't like it."],
+      ["I'm no longer sure what I'm protecting.", "Hit me. I already feel everything.", "I'm going out like a streetlight at dawn."]
     ],
     strong: [
-      ["WHAT?! Who gave you that card?", "That did not count. Tell me it did not count.", "You caught me off guard. It will not happen again."],
-      ["I felt that one in the back of my head.", "No no no. That was not planned.", "You hit something I did not know I had."],
-      ["I am tearing up. It is the wind. There is no wind.", "Stop seeing what I hide!", "You opened me like a window in winter."],
-      ["It hurts so much it is almost a release.", "I cannot pretend anymore. You took that too.", "Everything I buried is coming back up."],
-      ["There. Now you see me. Is this what you wanted?", "I break into a thousand reflections.", "I am not afraid anymore. Just cold."]
+      ["WHAT?! Who gave you that card?", "That didn't count. Tell me it didn't count.", "You caught me off guard. It won't happen again."],
+      ["I felt that one in the back of my head.", "No no no. That wasn't planned.", "You hit something I didn't know I had."],
+      ["I'm tearing up. It's the wind. There's no wind.", "Stop seeing what I hide!", "You opened me like a window in winter."],
+      ["It hurts so much it's almost a release.", "I can't pretend anymore. You took that too.", "Everything I buried is coming back up."],
+      ["There. Now you see me. Is this what you wanted?", "I break into a thousand reflections.", "I'm not afraid anymore. Just cold."]
     ],
     beat: [
-      ["{c} is my favourite colour. Today.", "I blink. You waste time.", "Every blink is a new beginning. For me."],
+      ["{c} is my favourite colour. Today.", "I blink. You waste time.", "One blink and I'm good as new. You, less so."],
       ["{c}. I hold on to that.", "A blink. I count it, the way you count sheep.", "Tell me this blink is lighter."],
-      ["I stare at {c} the way you stare at a point so you do not fall.", "The heart beats. I blink. We agree.", "One more blink. One more question."],
+      ["I stare at {c} the way you stare at a point so you don't fall.", "The heart beats. I blink. We agree.", "One more blink. One more question."],
       ["{c} is fading. Or I am.", "Every time I blink, I lose a piece.", "Opening my eye costs more each time."],
-      ["{c}... it is the last thing I am holding on to.", "I blink. Maybe to say goodbye.", "I do not know how many blinks I have left. You do."]
+      ["{c}... it's the last thing I'm holding on to.", "I blink. Maybe to say goodbye.", "I don't know how many blinks I have left. You do."]
     ],
     noia: [
-      ["A yawn. That is the most you can get.", "While you think, I age. On purpose."],
-      ["Dead time. I use it to stitch myself up.", "You stop? I do not. I rebuild."],
+      ["A yawn. That's the most you can get.", "While you think, I age. On purpose."],
+      ["Dead time. I use it to stitch myself up.", "You stop? I don't. I rebuild."],
       ["A pause. I almost thank you for it.", "In the silence I find my pieces."],
       ["No cards. No pain. What a strange peace.", "You let me heal. Are you sure?"],
       ["I breathe slowly. One more moment like this.", "Darkness is kind, sometimes."]
     ],
     tier: [
-      ["I do not crack. I am made of glances."],
+      ["I don't crack. I'm made of glances."],
       ["A thin crack. Barely visible. Is it visible?", "Something moved, inside."],
-      ["Pain has a voice. It is talking over me.", "I no longer recognise myself in the reflection."],
-      ["I am melting like wax near a flame.", "The tears come before the words."],
-      ["I am one step from the dark. And the dark feels like home.", "I hold nothing back anymore. Not even myself."]
+      ["Pain has a voice. It's talking over me.", "I no longer recognise myself in the reflection."],
+      ["I'm melting like wax near a flame.", "The tears come before the words."],
+      ["I'm one step from the dark. And the dark feels like home.", "I hold nothing back anymore. Not even myself."]
     ],
     fear: [
       "That card... I see it. Put it down.",
-      "I know what you are about to do.",
-      "Do not. I always looked at you with respect.",
+      "I know what you're about to do.",
+      "Don't. I always looked at you with respect.",
       "My heart is beating in my pupil.",
       "One hit. Just one hit, right?",
       "I can change. I can look elsewhere.",
-      "I close my eye. It does not work. I do not close."
+      "I close my eye. It doesn't work. I don't close."
     ],
     empty: [
       "An empty row. Courage or fear?",
-      "Not choosing? That is a choice too.",
+      "Not choosing? Then I'll decide what to think of you.",
       "Emptiness looks like you, you know?",
       "A gaze closed on nothing. Poetic.",
       "You leave me alone? What a strange gift."
@@ -183,25 +183,25 @@ window.SGUARDO_MORE_LINES = {
     rabbia: [],
     win: [
       "I stopped looking. For the first time, I saw.",
-      "I am tired. The good kind of tired.",
+      "I'm tired. The good kind of tired.",
       "Tears wash. Everyone said so. They were right.",
-      "I did not collapse. I opened.",
+      "Collapsed, they call it. To me it feels like opening a door.",
       "You found me. I had been hiding too long.",
-      "The dark is not scary once someone has seen you.",
-      "Come back. I want to know who I will be next time."
+      "Now that you've seen me, the dark just looks dark.",
+      "Come back. I want to know who I'll be next time."
     ],
     lost: [
-      ["That is all? I overestimated you.", "My gaze does not lower. Ever."],
+      ["That's all? I overestimated you.", "My gaze doesn't lower. Ever."],
       ["I stay open. I stay alone.", "I won. But you almost understood me."],
       ["I held on out of habit, not strength.", "Go. Before I change my mind."],
-      ["One more breath and I would have fallen. You know that, right?", "You left a mark. I will carry it."],
-      ["You took me to the edge. Now I do not know how to get down.", "I won, but I am the one in pieces."]
+      ["One more breath and I would have fallen. You know that, right?", "You left a mark. I'll carry it."],
+      ["You took me to the edge. Now I don't know how to get down.", "I won, but I'm the one in pieces."]
     ],
     shop: [
-      "Go on, buy. Lenses do not change who you are.",
-      "The Optician knows me. Do not trust him.",
+      "Go on, buy. Lenses don't change who you are.",
+      "The Optician knows me. Don't trust him.",
       "New glasses, same gaze.",
-      "Take your time. I will pull myself together.",
+      "Take your time. I'll pull myself together.",
       "Choose well. Meanwhile I dry my eye."
     ]
   }

@@ -48,11 +48,11 @@
   const BATTITI = 4;
   const HAND = 5;
   // Soglie delle prime sedute (curva dolce); dopo crescono senza fine
-  const TARGETS = [40, 70, 100, 130, 165, 200, 240, 285];
+  const TARGETS = [40, 70, 95, 125, 180, 220, 260, 300];
   function targetFor(n) {
     if (n <= TARGETS.length) return TARGETS[n - 1];
     const k = n - TARGETS.length;
-    return Math.round((TARGETS[TARGETS.length - 1] * Math.pow(1.16, k) + 12 * k) / 5) * 5;
+    return Math.round((TARGETS[TARGETS.length - 1] * Math.pow(1.12, k) + 12 * k) / 5) * 5;
   }
   // Livelli di difficolta' "Sguardo 1-8": ogni livello aggiunge una regola a quelle prima
   // 2 soglie +10% :: 3 uno scarto :: 4 Ottico +1 :: 5 noia piu' dura :: 6 piu' minacce
@@ -66,11 +66,11 @@
   // occhio speciale (seduta 8) con l'occhio precedente.
   const EYES = {
     occhio: { name: 'L\'Occhio', iris: null, desc: 'Il primo. Le regole che conosci.' },
-    bambino: { name: 'Occhio Bambino', iris: 'cyan', desc: 'Soglie piu\' basse del 20%, ma dopo ogni battito si consola e recupera il 10% della barra.' },
-    stanco: { name: 'Occhio Stanco', iris: 'hazel', desc: 'Si annoia dalla prima seduta e la noia toglie di piu\'. Se crolla con 3 battiti ancora da usare: +3 lacrime.' },
-    geloso: { name: 'Occhio Geloso', iris: 'emerald', desc: 'Guarda il colore che hai giocato meno nel battito prima. Quello che hai giocato di piu\' vale 1 in meno.' },
-    antico: { name: 'Occhio Antico', iris: 'violet', desc: 'Ricorda le tue file: se ripeti la stessa sequenza di colori nella seduta, il colpo vale la meta\'.' },
-    specchio: { name: 'Occhio Specchio', iris: 'cyan', desc: 'Riflette la tua carta piu\' forte: ogni colpo perde un quarto dei punti della carta migliore.' }
+    bambino: { name: 'Occhio Bambino', iris: 'cyan', desc: 'Soglie piu\' basse del 20%, ma dopo ogni battito si consola e la barra scende del 5%.' },
+    stanco: { name: 'Occhio Stanco', iris: 'hazel', desc: 'Si annoia gia\' dalla prima seduta e la noia toglie il doppio. Se crolla quando il contatore segna ancora 3 battiti o piu\': +3 lacrime.' },
+    geloso: { name: 'Occhio Geloso', iris: 'emerald', desc: 'A ogni battito guarda il colore che hai giocato di meno nel battito precedente, e il colore che hai giocato di piu\' vale 1 in meno.' },
+    antico: { name: 'Occhio Antico', iris: 'violet', desc: 'Ricorda le tue file: se nella stessa seduta rigiochi una fila con la stessa sequenza di colori, il colpo vale la meta\'.' },
+    specchio: { name: 'Occhio Specchio', iris: 'cyan', desc: 'Riflette la tua carta piu\' forte: se la fila ha almeno 2 carte, il colpo perde un quarto dei punti della carta migliore.' }
   };
   const EYE_ORDER = Object.keys(EYES);
   // Lenti nuove: si sbloccano con gli obiettivi (le altre sono sempre disponibili)
@@ -82,6 +82,9 @@
   const TIERS = ['distratto', 'attento', 'fisso', 'boss'];
   const TIER_K = { distratto: 0.7, attento: 0.9, fisso: 1.05, boss: 1.15 };
   const SKIP_REWARDS = ['lacrime', 'card', 'lens', 'discard'];
+  // Soglia adattiva: dalla seduta 6 la soglia e' almeno forza del mazzo x battiti x questa quota
+  const ADAPT_FROM = 6;
+  const ADAPT_K = { distratto: 0.45, attento: 0.55, fisso: 0.65, boss: 0.7 };
 
   // Intenzioni dell'occhio: a ogni battito annuncia cosa fara' (minacce e occasioni)
   const INTENTS = {
@@ -100,7 +103,7 @@
     lacrima: { icon: '~', w: 3, title: 'UNA LACRIMA CADE', say: 'Mi e\' scappata una lacrima. Tienila, se ti serve.', desc: '+3 lacrime.' },
     ricordo: { icon: '*', w: 3, title: 'UN RICORDO RIAFFIORA', say: 'Questa carta... la conosco. Brilla piu\' di prima.', desc: 'Una carta della tua mano guadagna +2 per sempre: {card}.' },
     eclisse: { icon: '@', w: 2, title: 'ECLISSE', say: 'Si fa buio. Per un attimo vedo tutti i colori insieme.', desc: 'In questo battito lo sguardo vale per tutti i colori.' },
-    sbatte: { icon: '-', w: 2, title: 'BATTITO IMPROVVISO', say: 'Ho sbattuto le palpebre. Il mondo si e\' rimescolato.', desc: 'La tua mano e\' stata rimescolata.' },
+    sbatte: { icon: '-', w: 2, title: 'BATTITO IMPROVVISO', say: 'Ho sbattuto le palpebre. Il mondo si e\' rimescolato.', desc: 'Hai una mano nuova.' },
     adrenalina: { icon: '!', w: 1, title: 'ADRENALINA', say: 'Il cuore accelera. Il tuo, o il mio?', desc: '+1 battito in questa seduta.' }
   };
 
@@ -115,7 +118,7 @@
     },
     noia: {
       title: 'La noia',
-      text: 'Se un battito fa <b>pochi punti</b>, l\'occhio ride di te e <b>recupera</b> un po\' della barra. Le giocate timide ora costano.'
+      text: 'Se un battito fa <b>meno del 12% della soglia</b>, l\'occhio ride di te e <b>recupera</b> l\'8% della barra.'
     },
     lenses: {
       title: 'Le lenti',
@@ -127,15 +130,15 @@
     },
     special: {
       title: 'Carte speciali',
-      text: 'All\'Ottico compaiono la <b>Lacrima</b> (prende il colore della carta prima e continua la catena) e il <b>Battito</b> (rimescola la mano senza occupare la fila).'
+      text: 'All\'Ottico compaiono la <b>Lacrima</b> (prende il colore della carta prima e continua la catena) e il <b>Battito</b> (scarta la mano e ne peschi una nuova, senza occupare la fila).'
     },
     intent: {
       title: 'Le intenzioni',
-      text: 'Da ora a ogni battito l\'occhio <b>annuncia cosa fara\'</b>: lo leggi sotto la barra. A volte e\' una <b>minaccia</b> (fila corta, un colore che odia, una carta rubata), a volte un\'<b>occasione</b> (colpo x1,5, catena lunga x2). Gioca di conseguenza.'
+      text: 'Da ora a ogni battito l\'occhio <b>annuncia cosa fara\'</b>: lo leggi sotto la barra. A volte e\' una <b>minaccia</b> (fila corta, un colore che odia, una carta rubata), a volte un\'<b>occasione</b> (colpo x1,5, oppure colpo x2 se fai una catena da 4).'
     },
     skip: {
       title: 'Il ciclo dello sguardo',
-      text: 'Le sedute vanno a cicli di 4: <b>distratto</b> (soglia bassa), <b>attento</b>, <b>fisso</b> (soglia alta) e, dalla seduta 8, un <b>occhio speciale</b>. Le sedute distratte e attente si possono <b>saltare</b>: non le giochi e salti l\'Ottico, ma ricevi subito un premio.'
+      text: 'Le sedute vanno a cicli di 4: <b>distratto</b> (soglia bassa), <b>attento</b>, <b>fisso</b> (soglia alta) e, dalla seduta 8, un <b>occhio speciale</b>. Le sedute distratte e attente si possono <b>saltare</b>: non le giochi, ricevi subito un premio e passi lo stesso dall\'Ottico.'
     },
     curse: {
       title: 'Oggetti maledetti',
@@ -151,7 +154,7 @@
     rettile: { name: 'Occhio di Rettile', morph: 'reptile', iris: 'hazel', desc: 'Le carte di un colore diverso dallo sguardo valgono la metà.' },
     bionico: { name: 'Occhio Bionico', morph: 'bionic', iris: 'emerald', desc: 'Il moltiplicatore non supera mai x3.' },
     ciclope: { name: 'Occhio Ciclope', morph: 'human', iris: 'violet', desc: 'Fissa un solo colore per tutta la seduta: le carte di quel colore non superano x2 di catena.' },
-    cieco: { name: 'Occhio Cieco', morph: 'human', iris: 'cyan', desc: 'Non guarda nessun colore: niente sguardo, nemmeno col Lampo. In cambio le catene da 3 in su valgono +1.' },
+    cieco: { name: 'Occhio Cieco', morph: 'human', iris: 'cyan', desc: 'Non guarda nessun colore: niente sguardo, nemmeno col Lampo. In cambio, le carte da x2 di catena in su hanno +1 al moltiplicatore.' },
     bendato: { name: 'Occhio Bendato', morph: 'reptile', iris: 'hazel', desc: 'Non vedi i punti delle carte finche\' non chiudi lo sguardo.' }
   };
 
@@ -159,63 +162,63 @@
     lenteC: { name: 'Lente Ciano', desc: 'Le carte (o) Ciano valgono +2.' },
     lenteA: { name: 'Lente Ambra', desc: 'Le carte (^) Ambra valgono +2.' },
     lenteV: { name: 'Lente Viola', desc: 'Le carte (*) Viola valgono +2.' },
-    monocolo: { name: 'Monocolo', desc: 'La prima carta di ogni battito vale il doppio.' },
-    spessa: { name: 'Lente spessa', desc: 'Lo sguardo triplica invece di raddoppiare.' },
-    prisma: { name: 'Prisma', desc: 'Una catena di 5 carte dà +40 punti.' },
-    sole: { name: 'Occhiali da sole', desc: 'La noia non ti toglie più punti.' },
+    monocolo: { name: 'Monocolo', desc: 'La prima carta della fila vale il doppio.' },
+    spessa: { name: 'Lente spessa', desc: 'Le carte del colore guardato valgono x3 invece di x2.' },
+    prisma: { name: 'Prisma', desc: 'Quando una catena arriva a 4 carte, +40 punti.' },
+    sole: { name: 'Occhiali da sole', desc: 'Ogni carta vale +1, e la noia e la rabbia non ti toccano piu\'.' },
     bifocale: { name: 'Bifocale', desc: '+1 battito in ogni seduta.' },
-    graffiata: { name: 'Lente graffiata', desc: 'Le carte da 1 e 2 valgono 4.' },
-    contatto: { name: 'Lente a contatto', desc: 'La prima catena di ogni battito vale +1.' },
+    graffiata: { name: 'Lente graffiata', desc: 'Le carte normali da 1 e da 2 valgono 5.' },
+    contatto: { name: 'Lente a contatto', desc: 'Le carte della prima catena della fila hanno +1 al moltiplicatore.' },
     caleidoscopio: { name: 'Caleidoscopio', desc: 'Ogni colore diverso nella fila da\' +6 punti al colpo.' },
     appannata: { name: 'Lente appannata', desc: 'Il colpo vale il 40% in piu\', ma non vedi i punti finche\' non chiudi lo sguardo.' },
-    ciglia: { name: 'Ciglia finte', desc: '+1 scarto in ogni seduta.' },
-    lacrimale: { name: 'Lente lacrimale', desc: 'Ogni seduta vinta ti da\' 4 lacrime in piu\'.' },
-    incisa: { name: 'Lente incisa', desc: 'Le carte con un effetto valgono +3.' },
+    ciglia: { name: 'Ciglia finte', desc: 'In mano hai 6 carte invece di 5.' },
+    lacrimale: { name: 'Lente lacrimale', desc: 'Ogni seduta vinta ti da\' 7 lacrime in piu\'.' },
+    incisa: { name: 'Lente incisa', desc: 'Le carte con un effetto hanno +2 al numero.' },
     // MALEDETTE: piu' forti, con un difetto, e non si tolgono
-    vetro: { curse: true, name: 'Occhio di vetro', desc: 'Lo sguardo vale x4. Ma le carte fuori dallo sguardo valgono tre quarti.' },
-    insanguinata: { curse: true, name: 'Lente insanguinata', desc: 'Ogni colpo vale +50%. Ma dopo ogni battito l\'occhio recupera l\'8% della barra.' },
-    crepata: { curse: true, name: 'Lente crepata', desc: 'Ogni catena vale +1. Ma la fila ha una carta in meno.' },
-    nero: { curse: true, name: 'Monocolo nero', desc: 'La prima carta della fila vale x4. Ma l\'ultima vale 0.' },
-    pesante: { curse: true, name: 'Lente pesante', desc: '+2 battiti in ogni seduta. Ma in mano hai 4 carte invece di 5.' }
+    vetro: { curse: true, name: 'Occhio di vetro', desc: 'Le carte del colore guardato valgono x4 invece di x2. Ma tutte le altre valgono la meta\'.' },
+    insanguinata: { curse: true, name: 'Lente insanguinata', desc: 'Ogni colpo vale il 50% in piu\'. Ma dopo ogni battito la barra scende dell\'8%.' },
+    crepata: { curse: true, name: 'Lente crepata', desc: 'Ogni carta ha +1 al moltiplicatore. Ma la fila ha un posto in meno.' },
+    nero: { curse: true, name: 'Monocolo nero', desc: 'La prima carta della fila vale x3. Ma l\'ultima, se non e\' anche la prima, vale 0.' },
+    pesante: { curse: true, name: 'Lente pesante', desc: '+2 battiti in ogni seduta. Ma la fila ha un posto in meno.' }
   };
 
   const SPECIALS = {
-    lacrima: { name: 'LACRIMA', foot: '~LACRIMA~', value: 3, note: 'Prende il colore della carta prima', price: 4 },
-    battito: { name: 'BATTITO', foot: '~BATTITO~', value: 0, note: 'Rimescola la mano. Non va in fila', price: 3 },
+    lacrima: { name: 'LACRIMA', foot: '~LACRIMA~', value: 3, note: 'Continua la catena di qualsiasi colore', price: 4 },
+    battito: { name: 'BATTITO', foot: '~BATTITO~', value: 0, note: 'Scarta la mano e ne peschi una nuova. Non va in fila', price: 3 },
     lacrimanera: { curse: true, name: 'LACRIMA NERA', foot: '~ NERA! ~', value: 9, note: 'Vale 9 e continua ogni catena. Ma l\'occhio si offende: nel battito dopo la fila ha al massimo 3 carte', price: 3 }
   };
 
   // Effetti stampati su carte colorate: continuano le catene come le carte normali.
   // label: 9 caratteri esatti, e' la riga in basso della carta ASCII.
   const SHORT = {
-    eco: 'ripete la carta prima', ciglio: '+2 carte dopo', slancio: 'vale 2 anelli',
+    eco: 'ripete la carta prima', ciglio: '+2 carte al battito dopo', slancio: 'la catena sale di 2',
     pupilla: 'la prossima vale x2', lampo: 'sposta lo sguardo qui', bicolore: 'vale per 2 colori',
     lacrima: 'continua ogni catena', battito: 'nuova mano',
     lacrimanera: 'vale 9, poi l\'occhio si offende', spina: '+4, ma spezza la catena', azzardo: '1 colore x2, piu\' colori x0,75'
   };
   const EFFECTS = {
-    eco:      { label: '  ~ECO~  ', name: 'Eco', desc: 'Aggiunge anche i punti della carta prima.', from: 3, price: 2 },
-    ciglio:   { label: ' CIGLIO+ ', name: 'Ciglio', desc: 'Al prossimo battito peschi 2 carte in piu\'.', from: 3, price: 2 },
-    slancio:  { label: ' SLANCIO ', name: 'Slancio', desc: 'Conta come 2 anelli di catena: lei e tutte le carte dopo nella stessa catena salgono di 1.', from: 3, price: 2 },
+    eco:      { label: '  ~ECO~  ', name: 'Eco', desc: 'Oltre ai suoi punti, ripete i punti della carta subito prima.', from: 3, price: 2 },
+    ciglio:   { label: ' CIGLIO+ ', name: 'Ciglio', desc: 'Al prossimo battito hai 2 carte in piu\' in mano.', from: 3, price: 2 },
+    slancio:  { label: ' SLANCIO ', name: 'Slancio', desc: 'Fa salire la catena di 2 invece che di 1: lei e tutte le carte dopo nella stessa catena hanno +1 al moltiplicatore.', from: 3, price: 2 },
     pupilla:  { label: 'PUPILLA2x', name: 'Pupilla', desc: 'La carta giocata dopo vale il doppio.', from: 5, price: 3 },
-    lampo:    { label: ' LAMPO!  ', name: 'Lampo', desc: 'In questo battito l\'occhio guarda il colore di questa carta.', from: 5, price: 3 },
+    lampo:    { label: ' LAMPO!  ', name: 'Lampo', desc: 'In questo battito l\'occhio guarda il colore di questa carta, anche per le carte messe prima.', from: 5, price: 3 },
     bicolore: { label: 'BICOLORE ', name: 'Bicolore', desc: 'Ha due colori: continua la catena di entrambi.', from: 5, price: 3 },
     spina: { curse: true, label: ' SPINA!  ', name: 'Spina', desc: 'Vale +4. Ma spezza la catena: la carta dopo riparte da x1.', from: 6, price: 1 },
-    azzardo: { curse: true, label: 'AZZARDO? ', name: 'Azzardo', desc: 'Se nella fila c\'e\' un solo colore il colpo vale x2. Se ce ne sono di piu\', vale la meta\'.', from: 6, price: 1 }
+    azzardo: { curse: true, label: 'AZZARDO? ', name: 'Azzardo', desc: 'Se la fila ha un solo colore il colpo vale x2. Se ne ha di piu\', vale tre quarti.', from: 6, price: 1 }
   };
 
   // Esempi pratici per la scheda della carta e il catalogo
   // Frase semplice che accompagna l'esempio con le mini carte
   const EXAMPLES = {
     base: 'Tre carte ciano di fila: la catena sale a ogni carta. Se in mezzo cambi colore, la catena riparte da x1.',
-    eco: 'Mettila dopo una carta dello stesso colore: oltre ai suoi punti aggiunge anche quelli della carta prima.',
-    ciglio: 'Non cambia i punti del battito: in quello dopo peschi 7 carte invece di 5.',
-    slancio: 'Conta come due anelli: lei e tutte le carte dopo salgono di uno. Rende di piu\' come prima carta.',
+    eco: 'Mettila dopo una carta dello stesso colore, cosi\' la catena continua: oltre ai suoi punti ripete quelli della carta prima.',
+    ciglio: 'Non cambia i punti di questo battito: in quello dopo hai 7 carte in mano invece di 5.',
+    slancio: 'Fa salire la catena di 2: lei e tutte le carte dopo hanno un moltiplicatore in piu\'. Rende di piu\' come prima carta della fila.',
     pupilla: 'Raddoppia la carta che metti subito dopo: mettila prima della tua carta piu\' forte.',
     lampo: 'Qui l\'occhio guardava il viola: la Lampo ciano sposta lo sguardo sul ciano e tutte le ciano del battito valgono doppio.',
     bicolore: 'Ha due colori: la carta dopo puo\' essere dell\'uno o dell\'altro senza spezzare la catena.',
-    lacrima: 'Vale come qualsiasi colore: tiene viva la catena anche quando non hai la carta giusta.',
-    battito: 'Non va nella fila: butta la tua mano e ne pesca 5 nuove.',
+    lacrima: 'Continua la catena di qualsiasi colore: la tiene viva anche quando non hai la carta giusta.',
+    battito: 'Non va nella fila: scarta la tua mano e ne peschi 5 nuove.',
     lacrimanera: 'Come la Lacrima continua ogni catena, ma vale 9. Il prezzo: nel battito dopo l\'occhio socchiude, e la fila ha solo 3 posti.',
     spina: 'Vale 4 in piu\', ma la carta dopo di lei riparte da x1: mettila in fondo alla catena.',
     azzardo: 'Con una fila di un solo colore il colpo raddoppia. Con colori misti vale solo tre quarti.'
@@ -244,9 +247,9 @@
     { id: 'pupilla', need: 5, name: 'Pupilla nel mazzo', desc: 'Parti con una carta Pupilla ambra da 4.' },
     { id: 'lente', need: 7, name: 'Lente in tasca', desc: 'Parti con una lente a caso.' },
     { id: 'lacrime', need: 9, name: 'Lacrime da parte', desc: 'Parti con 15 lacrime per il primo Ottico.' },
-    { id: 'bicolore', need: 12, name: 'Doppio colore', desc: 'Parti con due carte Bicolore.' },
-    { id: 'patto', need: 10, name: 'Patto oscuro', desc: 'Parti con una lente maledetta a caso e 10 lacrime.' },
-    { id: 'lucido', need: 14, name: 'Occhio lucido', desc: '+1 scarto in ogni seduta.' },
+    { id: 'bicolore', need: 12, name: 'Doppio colore', desc: 'Parti con due carte Bicolore da 5.' },
+    { id: 'patto', need: 10, name: 'Patto oscuro', desc: 'Parti con una lente maledetta a caso.' },
+    { id: 'lucido', need: 14, name: 'Occhio lucido', desc: '+2 scarti in ogni seduta.' },
     { id: 'slancio', need: 16, name: 'Doppio slancio', desc: 'Parti con due carte Slancio.' },
     { id: 'posto', need: 18, name: 'Tasca in piu\'', desc: 'Parti con 4 posti per le lenti.' },
     { id: 'cuore', need: 20, name: 'Cuore saldo', desc: '+1 battito nelle prime 4 sedute.' }
@@ -269,12 +272,58 @@
       const pos = (n - 1) % 4;
       return pos === 3 ? (n >= FEATURES.boss ? 'boss' : 'fisso') : TIERS[pos];
     },
-    targetOf(G, n) {
+    // Soglia della curva fissa (senza tener conto del mazzo)
+    curveOf(G, n) {
       const tr = R.tier(n);
-      let k = (R.lv(G, 2) ? 1.1 : 1) * TIER_K[tr];
+      let k = R.levelK(G, tr) * TIER_K[tr];
+      if (R.lv(G, 8)) k *= 0.75; // Sguardo 8: 3 battiti, ma soglie piu' basse
+      return Math.max(5, Math.round((targetFor(n) * k) / 5) * 5);
+    },
+    levelK(G, tr) {
+      let k = R.lv(G, 2) ? 1.1 : 1;
       if (G.eye === 'bambino') k *= 0.8;
       if (tr === 'boss' && R.lv(G, 7)) k *= 1.2;
-      return Math.max(5, Math.round((targetFor(n) * k) / 5) * 5);
+      return k;
+    },
+    // Soglia vera: la curva, oppure di piu' se il mazzo e' forte. La forza usata e' quella
+    // misurata a inizio della seduta prima (gli acquisti contano una seduta dopo) e non scende mai.
+    adaptOf(G, n) {
+      if (n < ADAPT_FROM || !G.powerRef) return 0;
+      const tr = R.tier(n);
+      return Math.round((G.powerRef * R.blinksFor(G) * ADAPT_K[tr] * R.levelK(G, tr)) / 5) * 5;
+    },
+    targetOf(G, n) { return Math.max(R.curveOf(G, n), R.adaptOf(G, n)); },
+    blinksFor(G) { return (R.lv(G, 8) ? 3 : BATTITI) + (R.lens(G, 'bifocale') ? 1 : 0) + (R.lens(G, 'pesante') ? 2 : 0); },
+    // Forza del mazzo: il miglior colpo medio con una mano pescata a caso
+    // (sguardo a caso, senza boss, intenzioni ed eventi)
+    deckPower(G) {
+      const pool = G.deck.filter((c) => c.kind !== 'battito');
+      if (!pool.length) return 0;
+      const size = Math.min(R.handSize(G), pool.length);
+      const T = Object.assign({}, G, { intent: null, event: null, boss: null, memory: [], jealousOf: null, score: 0, target: 1, row: [] });
+      const samples = size > 5 ? 10 : 20;
+      let sum = 0;
+      for (let s = 0; s < samples; s++) {
+        T.gaze = R.has(G, 'gaze') ? pick(COLORS) : null;
+        sum += R.bestStrike(T, shuffle(pool.slice()).slice(0, size));
+      }
+      return sum / samples;
+    },
+    // Il colpo piu' forte possibile con queste carte: prova tutti gli ordini
+    bestStrike(G, cards) {
+      const max = R.rowMax(G);
+      const used = new Array(cards.length).fill(false);
+      const seq = [];
+      let best = 0;
+      (function dfs() {
+        if (seq.length) best = Math.max(best, R.rowPoints(G, seq).total);
+        if (seq.length >= max) return;
+        for (let i = 0; i < cards.length; i++) {
+          if (used[i]) continue;
+          used[i] = true; seq.push(cards[i]); dfs(); seq.pop(); used[i] = false;
+        }
+      })();
+      return best;
     },
     // Occhi speciali: alla seduta 8, poi ogni 4 sedute
     isBoss(G, n) { return R.tier(n) === 'boss'; },
@@ -294,14 +343,14 @@
       const freeSlots = (G.lensSlots || LENS_SLOTS) - G.lenses.length - (other && other.kind === 'lens' ? 1 : 0);
       if (kind === 'lens' && (freeSlots <= 0 || G.seduta < FEATURES.lenses)) kind = 'lacrime';
       const r = { kind };
-      if (kind === 'lacrime') r.n = 12 + G.seduta;
+      if (kind === 'lacrime') r.n = 15 + 2 * G.seduta;
       if (kind === 'card') {
         const pool = Object.keys(EFFECTS).filter((k) => !EFFECTS[k].curse && G.seduta >= EFFECTS[k].from);
-        r.card = mk(pick(COLORS), pick([5, 6, 7]), 'normal', pick(pool));
+        r.card = mk(pick(COLORS), pick([6, 7, 8]), 'normal', pick(pool));
         if (r.card.fx === 'bicolore') r.card.color2 = pick(COLORS.filter((c) => c !== r.card.color));
       }
       if (kind === 'lens') r.lens = pick(R.lensPool(G).filter((id) => !G.lenses.includes(id) && !(other && other.lens === id)));
-      if (kind === 'lens' && !r.lens) { r.kind = 'lacrime'; r.n = 12 + G.seduta; }
+      if (kind === 'lens' && !r.lens) { r.kind = 'lacrime'; r.n = 15 + 2 * G.seduta; }
       return r;
     },
     // salta 1 (la distratta) o 2 sedute (distratta e attenta), prendendo i premi corrispondenti
@@ -313,23 +362,29 @@
         if (r.kind === 'lacrime') G.lacrime += r.n;
         else if (r.kind === 'card') G.deck.push(r.card);
         else if (r.kind === 'lens') G.lenses.push(r.lens);
-        else if (r.kind === 'discard') discards += 2;
+        else if (r.kind === 'discard') discards += 3;
       }
       G.stats.skipped = (G.stats.skipped || 0) + n;
       G.discard.push(...G.hand, ...G.row);
       G.bonusDiscardNext = discards;
-      R.startSeduta(G, G.seduta + n);
+      // dall'Ottico ci vai lo stesso: poi si riparte dalla seduta dopo quelle saltate
+      G.seduta += n - 1;
+      G.hand = [];
+      G.row = [];
+      G.mode = 'shop';
+      R.openShop(G);
       return true;
     },
     lensPool(G) { return Object.keys(LENSES).filter((id) => !LENSES[id].curse && (!LENS_LOCK[id] || (G.unlocked || []).includes(id))); },
-    handSize(G) { return HAND - (R.lens(G, 'pesante') ? 1 : 0); },
+    handSize(G) { return HAND + (R.lens(G, 'ciglia') ? 1 : 0); },
     isTear(c) { return c.kind === 'lacrima' || c.kind === 'lacrimanera'; },
     lens(G, id) { return G.lenses.includes(id); },
     progress(G) { return G.target ? G.score / G.target : 0; },
     rowMax(G) {
-      let m = R.has(G, 'rabbia') && R.progress(G) >= 0.5 ? 4 : 5;
+      let m = R.has(G, 'rabbia') && R.progress(G) >= 0.5 && !R.lens(G, 'sole') ? 4 : 5;
       if (G.intent && G.intent.id === 'socchiude') m = Math.min(m, 3);
       if (R.lens(G, 'crepata')) m -= 1;
+      if (R.lens(G, 'pesante')) m -= 1;
       return m;
     },
 
@@ -351,6 +406,11 @@
     startSeduta(G, n) {
       G.seduta = n;
       G.target = R.targetOf(G, n);
+      G.curve = R.curveOf(G, n);
+      G.adapted = G.target > G.curve;
+      // la forza misurata adesso decide la soglia della seduta dopo (e non scende mai)
+      G.powerRef = Math.max(G.powerRef || 0, R.deckPower(G));
+      G.sedHits = [];
       G.score = 0;
       G.beatPts = 0;
       G.maxBattiti = (R.lv(G, 8) ? 3 : BATTITI) + (R.lens(G, 'bifocale') ? 1 : 0) + (R.lens(G, 'pesante') ? 2 : 0) + (G.giftHeart && n <= 4 ? 1 : 0);
@@ -367,7 +427,7 @@
       G.row = [];
       G.discard = [];
       G.mode = 'play';
-      G.discards = (R.lv(G, 3) ? 1 : DISCARDS) + (R.lens(G, 'ciglia') ? 1 : 0) + (G.giftDiscard || 0) + (G.bonusDiscardNext || 0);
+      G.discards = (R.lv(G, 3) ? 1 : DISCARDS) + (G.giftDiscard || 0) + (G.bonusDiscardNext || 0);
       G.bonusDiscardNext = 0;
       G.skipRewards = null;
       G.skipOffered = false;
@@ -499,8 +559,9 @@
 
     valueOf(G, card, colors) {
       let v = card.value;
-      if (R.lens(G, 'graffiata') && card.kind === 'normal' && v <= 2) v = 4;
-      if (R.lens(G, 'incisa') && card.fx) v += 3;
+      if (R.lens(G, 'graffiata') && card.kind === 'normal' && v <= 2) v = 5;
+      if (R.lens(G, 'incisa') && card.fx) v += 2;
+      if (R.lens(G, 'sole')) v += 1;
       if (card.fx === 'spina') v += 4;
       if (G.eye === 'geloso' && G.jealousOf && card.color === G.jealousOf && card.kind === 'normal') v = Math.max(1, v - 1);
       const LENS_OF = { c: 'lenteC', a: 'lenteA', v: 'lenteV' };
@@ -527,7 +588,7 @@
       const card = row[i];
       let mult = info.chain;
       if (G.boss === 'ciclope' && (R.colorsOf(card) || []).includes(G.bossColor)) mult = Math.min(mult, 2);
-      if (G.boss === 'cieco' && info.chain >= 3) mult += 1;
+      if (G.boss === 'cieco' && info.chain >= 2) mult += 1;
       if (R.lens(G, 'contatto') && R.inFirstChain(row, i)) mult += 1;
       if (R.lens(G, 'crepata')) mult += 1;
       if (G.boss === 'bionico') mult = Math.min(mult, 3);
@@ -544,14 +605,14 @@
       const inGaze = (G.event && G.event.id === 'eclisse') || (!!gaze && info.colors.includes(gaze));
       let pts = R.valueOf(G, card, info.colors) * mult;
       if (inGaze) pts *= R.lens(G, 'vetro') ? 4 : R.lens(G, 'spessa') ? 3 : 2;
-      else if (R.lens(G, 'vetro') && gaze) pts = Math.floor(pts * 0.75);
+      else if (R.lens(G, 'vetro') && gaze) pts = Math.floor(pts * 0.5);
       if (G.boss === 'rettile' && !inGaze) pts = Math.floor(pts / 2);
       if (G.intent && G.intent.id === 'odio' && info.colors.length === 1 && info.colors[0] === G.intent.color) pts = Math.floor(pts / 2);
       if (i > 0 && row[i - 1].fx === 'pupilla') pts *= 2;
       if (i === 0 && R.lens(G, 'monocolo')) pts *= 2;
-      if (i === 0 && R.lens(G, 'nero')) pts *= 4;
+      if (i === 0 && R.lens(G, 'nero')) pts *= 3;
       if (R.lens(G, 'nero') && row.length > 1 && i === row.length - 1) pts = 0;
-      if (info.chain >= 5 && R.lens(G, 'prisma') && (i === 0 || R.chains(row)[i - 1].chain < 5)) pts += 40; // una volta, quando la catena arriva a 5
+      if (info.chain >= 4 && R.lens(G, 'prisma') && (i === 0 || R.chains(row)[i - 1].chain < 4)) pts += 40; // una volta, quando la catena arriva a 4
       if (card.fx === 'eco' && i > 0) pts += R.pointsAt(G, row, i - 1).pts;
       return { pts, mult, color: inGaze ? gaze : info.color };
     },
@@ -619,12 +680,12 @@
       if (card.fx === 'spina') parts.push(t('ex.thorn'));
       if (G.boss === 'rettile' && !inGaze) parts.push(t('ex.reptile'));
       if (G.boss === 'ciclope' && (R.colorsOf(card) || []).includes(G.bossColor)) parts.push(t('ex.cyclops'));
-      if (G.boss === 'cieco' && info.chain >= 3) parts.push(t('ex.blind'));
+      if (G.boss === 'cieco' && info.chain >= 2) parts.push(t('ex.blind'));
       if (R.lens(G, 'contatto') && R.inFirstChain(row, i)) parts.push(t('ex.contact'));
       if (R.lens(G, 'incisa') && card.fx) parts.push(t('ex.incised'));
       if (i > 0 && row[i - 1].fx === 'pupilla') parts.push(t('ex.pupil'));
       if (i === 0 && R.lens(G, 'monocolo')) parts.push(t('ex.mono'));
-      if (info.chain >= 5 && R.lens(G, 'prisma') && (i === 0 || R.chains(row)[i - 1].chain < 5)) parts.push(t('ex.prism'));
+      if (info.chain >= 4 && R.lens(G, 'prisma') && (i === 0 || R.chains(row)[i - 1].chain < 4)) parts.push(t('ex.prism'));
       if (card.fx === 'eco' && i > 0) parts.push(t('ex.echo', { n: R.pointsAt(G, row, i - 1).pts }));
       return { parts, pts: R.lens(G, 'nero') && i > 0 ? R.rowGain(G, row) : R.pointsAt(G, row, i).pts };
     },
@@ -643,18 +704,17 @@
       } else if (id === 'lacrime') G.lacrime += 15;
       else if (id === 'patto') {
         G.lenses.push(pick(Object.keys(LENSES).filter((l) => LENSES[l].curse)));
-        G.lacrime += 10;
         const l = G.lenses[G.lenses.length - 1];
         if (l === 'pesante') { G.battiti += 2; G.maxBattiti += 2; }
-      } else if (id === 'lucido') { G.giftDiscard = 1; G.discards += 1; }
+      } else if (id === 'lucido') { G.giftDiscard = 2; G.discards += 2; }
       else if (id === 'slancio') {
         R.addCard(G, mk('c', 3, 'normal', 'slancio'));
         R.addCard(G, mk('v', 3, 'normal', 'slancio'));
       } else if (id === 'posto') G.lensSlots = 4;
       else if (id === 'cuore') { G.giftHeart = true; G.battiti += 1; G.maxBattiti += 1; }
       else if (id === 'bicolore') {
-        R.addCard(G, mk('c', 3, 'normal', 'bicolore', 'v'));
-        R.addCard(G, mk('a', 3, 'normal', 'bicolore', 'c'));
+        R.addCard(G, mk('c', 5, 'normal', 'bicolore', 'v'));
+        R.addCard(G, mk('a', 5, 'normal', 'bicolore', 'c'));
       }
       G.gift = id;
     },
@@ -700,6 +760,7 @@
       G.beatPts = hit.total;
       G.lastGain = hit.total;
       G.lastHit = hit;
+      (G.sedHits = G.sedHits || []).push(hit.total);
       G.stats.total += hit.total;
       G.stats.bestHit = Math.max(G.stats.bestHit || 0, hit.total);
       for (const p of hit.list) G.stats.best = Math.max(G.stats.best, p);
@@ -730,7 +791,7 @@
         }
       }
       // Occhio Bambino (e Lente insanguinata): tra un battito e l'altro si consola
-      const healK = (G.eye === 'bambino' ? 0.1 : 0) + (R.lens(G, 'insanguinata') ? 0.08 : 0);
+      const healK = (G.eye === 'bambino' ? 0.05 : 0) + (R.lens(G, 'insanguinata') ? 0.08 : 0);
       if (healK && G.score > 0) {
         const heal = Math.min(G.score, Math.round(G.target * healK));
         G.score -= heal;
@@ -756,7 +817,7 @@
     win(G) {
       if (G.boss) G.stats.bosses = (G.stats.bosses || 0) + 1;
       G.mode = 'won';
-      G.reward = 5 + G.seduta + 2 * (G.battiti - 1) + (G.oneShot ? 5 : 0) + (R.lens(G, 'lacrimale') ? 4 : 0)
+      G.reward = 5 + G.seduta + 2 * (G.battiti - 1) + (G.oneShot ? 5 : 0) + (R.lens(G, 'lacrimale') ? 7 : 0)
         + (G.eye === 'stanco' && G.battiti >= 3 ? 3 : 0);
       G.lacrime += G.reward;
       R.fx('crollo');
@@ -821,6 +882,7 @@
       G.removedThisShop = false;
       G.upgradedThisShop = false;
       G.rerollCost = 2;
+      G.shopLog = []; // per la telemetria: cosa si fa dall'Ottico
     },
 
     // Nuova offerta dell'Ottico: costa sempre un po' di piu'
@@ -828,6 +890,7 @@
       if (G.mode !== 'shop' || G.lacrime < G.rerollCost) return false;
       G.lacrime -= G.rerollCost;
       G.rerollCost++;
+      R.logShop(G, 'nuova_offerta');
       R.makeShop(G);
       return true;
     },
@@ -842,6 +905,7 @@
       G.lacrime -= 3;
       G.upgradedThisShop = true;
       G.lastUpgrade = { card: c, from: c.value - 1, to: c.value };
+      R.logShop(G, 'migliorata');
       return true;
     },
 
@@ -853,6 +917,7 @@
       it.sold = true;
       if (it.type === 'card') G.deck.push(it.card);
       else G.lenses.push(it.lens);
+      R.logShop(G, it.type === 'lens' ? 'lente:' + it.lens : it.card.kind !== 'normal' ? 'carta:' + it.card.kind : it.card.fx ? 'carta:' + it.card.fx : 'carta:' + it.card.value);
       return true;
     },
 
@@ -866,6 +931,7 @@
       if (G.mode !== 'shop' || price == null || G.lacrime < price || G.seduta + 1 < FEATURES.lenses) return false;
       G.lacrime -= price;
       G.lensSlots = (G.lensSlots || LENS_SLOTS) + 1;
+      R.logShop(G, 'posto_lente');
       if (!G.shop.some((it) => it.type === 'lens' && !it.sold)) {
         const free = shuffle(R.lensPool(G).filter((id) => !G.lenses.includes(id))).slice(0, 2);
         for (const id of free) G.shop.push({ type: 'lens', lens: id, price: 6 + (R.lv(G, 4) ? 1 : 0) });
@@ -882,8 +948,11 @@
       G.deck.splice(i, 1);
       G.lacrime -= cost;
       G.removedThisShop = true;
+      R.logShop(G, 'dimenticata');
       return true;
     },
+
+    logShop(G, what) { (G.shopLog = G.shopLog || []).push(what); },
 
     leaveShop(G) {
       if (G.mode !== 'shop') return;
@@ -1265,7 +1334,7 @@
     mid: [
       ['Hm. Mi hai sfiorato. Non succedeva da tanto.', 'Interessante. Non pensavo di avere un punto debole.', 'Ehi. Chi ti ha detto dove guardare?'],
       ['Questo l\'ho sentito. E non mi piace sentire.', 'Perche\' insisti proprio li\'?', 'Comincio a chiedermi cosa vedi in me.'],
-      ['Fa male. E il male mi ricorda che sono vivo.', 'Ogni colore che giochi e\' un ricordo che torna.', 'Smetti di frugare dentro di me.'],
+      ['Fa male. Me l\'ero dimenticato, il male.', 'Ogni colore che giochi e\' un ricordo che torna.', 'Smetti di frugare dentro di me.'],
       ['Non ricordo piu\' come si fa a non sentire niente.', 'Mi stai togliendo i miei muri. Uno alla volta.', 'E se sotto non ci fosse niente?'],
       ['Ancora... e ancora... ti prego.', 'Non c\'e\' piu\' niente da colpire. Solo me.', 'Ho finito le difese. Ho finito le scuse.']
     ],
@@ -1274,17 +1343,17 @@
       ['Come fai a sapere dove fa male?!', 'Questo... questo non doveva arrivare cosi\' a fondo.', 'Mi hai visto. Non dovevi vedermi.'],
       ['SMETTILA! Non voglio ricordare!', 'Mi fa male la pupilla. E qualcos\'altro.', 'Perche\' tutti vogliono vedermi piangere?'],
       ['BASTA! Mi stai guardando dentro!', 'Non vedo piu\' niente. Forse non ho mai visto.', 'Ho passato la vita a fissare gli altri per non guardarmi.'],
-      ['Ecco... e\' questo che c\'era dietro?', 'Mi rompo... e non e\' cosi\' terribile.', 'Fa male... ma per la prima volta e\' vero.']
+      ['Ecco... e\' questo che c\'era dietro?', 'Mi rompo... e non e\' cosi\' terribile.', 'Fa male... e stavolta non ho voglia di fingere il contrario.']
     ],
     beat: [
-      ['Guardo il colore {c}. Lo scelgo io. Scelgo sempre io.', 'Sbatto le palpebre. Per abitudine, non per paura.', 'Mi piace la mia iride. Mi ricorda che sono qualcuno.', 'Il colore {c}. Mi da\' sicurezza, non chiedermi perche\'.'],
+      ['Guardo il colore {c}. Lo scelgo io. Scelgo sempre io.', 'Sbatto le palpebre ogni tanto. Mi tiene umido.', 'Mi piace la mia iride. Mi ricorda che sono qualcuno.', 'Il colore {c}. Mi da\' sicurezza, non chiedermi perche\'.'],
       ['Guardo il colore {c}. Almeno quello lo controllo.', 'Un graffio. Ho imparato a non farli vedere.', 'Ancora qui. Perche\' resti? Cosa cerchi?'],
       ['Guardo il colore {c}. Era il colore di qualcosa, una volta.', 'Ogni battito pesa di piu\'. Non era cosi\' prima.', 'Mi chiedo da quanto tempo non chiudo gli occhi.'],
       ['Il colore {c}... fisso il colore {c} per non pensare.', 'Respira, occhio. Ti hanno insegnato a respirare?', 'Se mi chiudo, mi dimentichi?'],
       ['Non riesco a smettere di guardare il colore {c}. Ne\' te.', 'Un altro battito. Forse l\'ultimo. Forse va bene.', 'Ho sempre avuto paura di essere visto. Eccomi.']
     ],
     noia: [
-      ['Che noia. Pensavo saresti stato diverso.', 'Zzz... anche la noia e\' un modo di difendersi.', 'Mi annoi. Ed e\' piu\' comodo cosi\'.'],
+      ['Che noia. Pensavo saresti stato diverso.', 'Zzz... scusa, ero in un\'altra seduta.', 'Mi annoi. Ed e\' piu\' comodo cosi\'.'],
       ['Una pausa. La uso per rimettere a posto le difese.', 'Ti stanchi presto. Io non mi stanco mai. Credo.'],
       ['Una pausa... la prendo, anche se non dovrei averne bisogno.', 'Mi ricompongo. Sono bravo a ricompormi.'],
       ['Grazie del silenzio. Mi ricorda com\'ero.', 'Respiro. Mi rimetto i pezzi in fila.'],
@@ -1298,9 +1367,9 @@
       ['Va bene. Sto per crollare. Guardami, almeno.', 'Non ho piu\' niente da mostrarti. Ne\' da nascondere.']
     ],
     fear: ['No... non quella carta.', 'Aspetta. Parliamone.', 'Ti prego. Non adesso.', 'Lo sento arrivare... non farlo.', 'Sto tremando. Sei contento?'],
-    empty: ['Non giochi niente? Allora ti guardo io.', 'Silenzio. Anche il silenzio e\' una risposta.', 'Mi stai ignorando? Nessuno mi ignora.', 'Va bene. Aspetto. So aspettare.'],
+    empty: ['Non giochi niente? Allora ti guardo io.', 'Silenzio. Lo scrivo nella tua cartella.', 'Mi stai ignorando? Nessuno mi ignora.', 'Va bene. Aspetto. So aspettare.'],
     rabbia: ['Stringo le palpebre. Se vedo meno, sento meno. Quattro carte.'],
-    win: ['...mi hai visto. Davvero. Non succedeva da anni.', 'Chiudo gli occhi. Per la prima volta, non per difesa.', 'Grazie. Non so perche\' lo dico.', 'Piango. Ed e\' strano quanto mi senta leggero.'],
+    win: ['...mi hai visto. Davvero. Non succedeva da anni.', 'Chiudo gli occhi e non controllo se sei ancora li\'.', 'Grazie. Non so perche\' lo dico.', 'Piango. Ed e\' strano quanto mi senta leggero.'],
     lost: [
       ['Lo sapevo. Nessuno mi vede davvero. E va bene cosi\'.', 'Il mio sguardo regge. Il mio sguardo regge sempre.', 'Torna quando avrai imparato a guardare.'],
       ['Lo sapevo. Nessuno mi vede davvero.', 'Ho retto. Come sempre. Perche\' non mi sento meglio?'],
@@ -1355,7 +1424,7 @@
       'Mmh. Ho visto di peggio. Non molto peggio.',
       'Ti piace quel colore? A me no.',
       'Continua cosi\'. Mi stai quasi divertendo.',
-      'Ogni carta che metti giu\' e\' una confessione.',
+      'Ogni carta che metti giu\' finisce nei miei appunti.',
       'Bella mossa. Lo dico a tutti, per gentilezza.'
     ],
     drag: [
@@ -1672,7 +1741,7 @@
     for (let i = 0; i < max; i++) pips += i < G.battiti ? '<b>(o)</b>' : '<i>(-)</i>';
     const last = G.battiti === 1;
     box.className = 'beats-big' + (last ? ' last' : '');
-    box.innerHTML = `<span class="bb-label">${t(last ? 'beats.last' : 'beats.left', { n: G.battiti })}</span><span class="bb-pips">${pips}</span>`;
+    box.innerHTML = `<span class="bb-label">${t(last ? 'beats.last' : 'beats.left', { n: G.battiti })}</span><span class="bb-pips${max >= 5 ? ' many' : ''}">${pips}</span>`;
   }
   // l'ultimo battito si annuncia: lampeggio rosso sul contatore e un battito di cuore
   function lastBeatAlert() {
@@ -1759,6 +1828,7 @@
     const chips = [cycleHtml(), t('chip.chain')];
     if (R.has(G, 'gaze')) chips.push(t('chip.gaze', { n: R.lens(G, 'spessa') ? 3 : 2 }));
     if (R.has(G, 'noia')) chips.push(t('chip.noia', { n: Math.ceil(G.target * 0.12) }));
+    if (G.adapted) chips.push(`<span class="k-a">${t('chip.adapt')}</span>`);
     if (R.has(G, 'rabbia')) chips.push(`<span class="${R.rowMax(G) === 4 ? 'k-r' : ''}">${t('chip.rage')}</span>`);
     if (G.boss) chips.push(`<span class="k-o">[${esc(BOSSES[G.boss].desc)}]</span>`);
     el.rules.innerHTML = chips.join(' ');
@@ -2064,16 +2134,50 @@
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
   }
-  function track(evento) {
+  // Telemetria (supabase-partite.sql + supabase-telemetria.sql): anonima, solo per bilanciare il gioco
+  const BUILD = '2026-12-08';
+  function deckInfo() {
+    const fx = {};
+    let sum = 0;
+    let n = 0;
+    for (const c of G.deck) {
+      const k = c.kind !== 'normal' ? c.kind : c.fx;
+      if (k) fx[k] = (fx[k] || 0) + 1;
+      if (c.kind === 'normal') { sum += c.value; n++; }
+    }
+    return { carte: G.deck.length, media: n ? Math.round((sum / n) * 10) / 10 : 0, effetti: fx };
+  }
+  function sedutaInfo() {
+    return {
+      tier: R.tier(G.seduta), boss: G.boss || null,
+      soglia: G.target, soglia_curva: G.curve || G.target, adattata: !!G.adapted, forza: Math.round(G.powerRef || 0),
+      punti: G.score, colpi: (G.sedHits || []).slice(0, 12), battiti: G.maxBattiti, scarti_rimasti: G.discards,
+      oneshot: !!G.oneShot, lenti: G.lenses.slice(), lacrime: G.lacrime, mazzo: deckInfo(),
+      saltate: G.stats.skipped || 0, miglior_colpo: G.stats.bestHit || 0
+    };
+  }
+  function track(evento, extra) {
     if (DIRECTOR || !TRACK_ON || !G) return;
     if (!G.runId) G.runId = newRunId();
-    const body = { run: G.runId, evento, seduta: evento === 'inizio' ? 0 : G.seduta, punti: G.stats.total || 0 };
+    const base = { v: BUILD, livello: G.level || 1, occhio: G.eye || 'occhio', dono: G.gift || null };
+    const dati = Object.assign(base, evento === 'seduta' || evento === 'fine' ? sedutaInfo() : {}, extra || {});
+    const body = { run: G.runId, evento, seduta: evento === 'inizio' ? 0 : G.seduta, punti: G.stats.total || 0, dati };
+    const send = (b) => fetch(BOARD_API.replace(/classifica$/, 'partite'), {
+      method: 'POST',
+      keepalive: true,
+      headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, BOARD_HEADERS),
+      body: JSON.stringify(b)
+    });
     try {
-      fetch(BOARD_API.replace(/classifica$/, 'partite'), {
-        method: 'POST',
-        keepalive: true,
-        headers: Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }, BOARD_HEADERS),
-        body: JSON.stringify(body)
+      // se il database non ha ancora la colonna "dati" (supabase-telemetria.sql non eseguito),
+      // gli eventi di base partono lo stesso senza dettagli
+      send(body).then((r) => {
+        if (!r.ok && ['inizio', 'seduta', 'fine'].includes(evento)) {
+          const plain = Object.assign({}, body);
+          delete plain.dati;
+          return send(plain);
+        }
+        return null;
       }).catch(() => {});
     } catch (e) { /* le statistiche non devono mai bloccare il gioco */ }
   }
@@ -2283,19 +2387,24 @@
       const opt = (key, list) => list.map(([v, label]) =>
         `<button class="ab ${eyeSet[key] === v ? 'primary' : ''}" type="button" data-set="${key}" data-val="${v}">${eyeSet[key] === v ? '(o)' : '( )'} ${t(`opt.${key}.${v}`, null, label)}</button>`).join(' ');
       const tog = (key, label) => `<button class="ab ${eyeSet[key] ? 'primary' : ''}" type="button" data-set="${key}">${eyeSet[key] ? '[x]' : '[ ]'} ${label}</button>`;
+      // tre sezioni: schermo (grafica), occhio (personalizzazione), carte (stile del mazzo)
+      const head = (k) => `<h3 class="set-h">${t(k)}</h3>`;
       b.innerHTML = `<h2>${t('set.title')}</h2><div class="set-grid">
-        <span>${t('set.size')}</span><div><button class="ab" type="button" data-set="zoom" data-val="-0.1">-</button> <b>${eyeSet.zoom.toFixed(1)}x</b> <button class="ab" type="button" data-set="zoom" data-val="0.1">+</button></div>
+        ${head('set.h.screen')}
+        <span>${t('set.screen')}</span><div>${tog('crt', t('set.crt'))} ${tog('calm', t('set.calm'))}</div>
         <span>${t('set.detail')}</span><div>${opt('detail', EYE_OPTS.detail)}</div>
+        ${head('set.h.eye')}
+        <span>${t('set.size')}</span><div><button class="ab" type="button" data-set="zoom" data-val="-0.1">-</button> <b>${eyeSet.zoom.toFixed(1)}x</b> <button class="ab" type="button" data-set="zoom" data-val="0.1">+</button></div>
         <span>${t('set.chars')}</span><div>${opt('charset', EYE_OPTS.charset)}</div>
         <span>${t('set.colors')}</span><div>${opt('theme', EYE_OPTS.theme)}</div>
         <span>${t('set.iris')}</span><div>${opt('iris', EYE_OPTS.iris)}${eyeSet.theme !== 'iride' ? ` <i>${t('set.irisNote')}</i>` : ''}</div>
         <span>${t('set.stroke')}</span><div>${tog('edges', t('set.edges'))} ${tog('dither', t('set.dither'))}</div>
         <span>${t('set.glint')}</span><div>${opt('glint', EYE_OPTS.glint)}</div>
-        <span>${t('set.cards')}</span><div>${opt('cards', EYE_OPTS.cards)}</div>
-        <span>${t('set.screen')}</span><div>${tog('crt', t('set.crt'))} ${tog('calm', t('set.calm'))}</div>
         <span>${t('set.morph')}</span><div>${opt('morph', EYE_OPTS.morph)}${G && G.boss ? ` <i>${t('set.bossNote')}</i>` : ''}</div>
         ${cinema ? `<span>${t('set.pose')}</span><div>${opt('pose', EYE_OPTS.pose)}</div>
         <span>${t('set.gaze')}</span><div>${opt('gaze', EYE_OPTS.gaze)}</div>` : `<span>${t('set.cinema')}</span><div><i>${t('set.cinemaNote')}</i> ${btn('cinema', t('set.openCinema'))}</div>`}
+        ${head('set.h.cards')}
+        <span>${t('set.cards')}</span><div>${opt('cards', EYE_OPTS.cards)}</div>
       </div>
       <div class="btn-row"><button class="ab" type="button" data-set="reset">${t('set.reset')}</button>${cinema ? btn('snap', t('set.snap')) : ''}${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'wallpaper') {
@@ -3299,7 +3408,7 @@
     if (a === 'start') startGame(!store.get('tutDone', false) && !store.get('noHelp', false));
     else if (a === 'start-tut') startGame(true);
     else if (a === 'continue') nextPhase(() => R.afterWin(G));
-    else if (a === 'leave') nextPhase(() => R.leaveShop(G));
+    else if (a === 'leave') { track('ottico', { comprati: (G.shopLog || []).slice(0, 30), lacrime: G.lacrime }); nextPhase(() => R.leaveShop(G)); }
     else if (a === 'close-news') {
       const seen = store.get('seen', []);
       if (!seen.includes(modal.feature)) { seen.push(modal.feature); store.set('seen', seen); }
@@ -3315,7 +3424,7 @@
     else if (a === 'ach') { modal = { kind: 'ach' }; update(); }
     else if (a === 'continue-run') continueRun();
     else if (a === 'blind-play') { modal = null; update(); }
-    else if (a === 'blind-skip1' || a === 'blind-skip2') { modal = null; sfx.coin(); const n = a === 'blind-skip2' ? 2 : 1; nextPhase(() => R.skipSeduta(G, n)); }
+    else if (a === 'blind-skip1' || a === 'blind-skip2') { modal = null; sfx.coin(); const n = a === 'blind-skip2' ? 2 : 1; track('salto', { saltate: n, premi: (G.skipRewards || []).slice(0, n).map((r) => r.kind) }); nextPhase(() => R.skipSeduta(G, n)); }
     else if (a === 'share-img') shareImage();
     else if (a === 'eye-up' || a === 'eye-dn') {
       store.set('eyeSel', clamp(clamp(store.get('eyeSel', 0), 0, eyeMax()) + (a === 'eye-up' ? 1 : -1), 0, eyeMax()));

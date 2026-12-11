@@ -307,7 +307,7 @@
     const sad = R.progress(G);
     const rage = G.emo.r / RAGE_MAX;
     const fear = G.emo.p / FEAR_MAX;
-    if (G.hidden) return 'paura';
+    if (G.hidden) return simTime % 2.6 < 0.4 ? 'paura' : 'nascosto';
     if (rage >= 0.8) return 'furia';
     if (sad >= 0.75) return 'piange';
     if (rage >= 0.5) return 'arrabbiato';
@@ -343,6 +343,70 @@
     return !!G && G.mode === 'play' && G.luc <= 3 && !cinema && !fearOn && R.progress(G) < 0.85;
   }
   function react(expr, secs) { reaction = { expr, until: simTime + secs }; }
+
+  /* ---- Animazioni dell'occhio legate al gioco ---- */
+  const anim = { scan: null, look: null, jitterUntil: 0, jitterAmp: 0, idleAt: 0, follow: 0 };
+  // direzione dello sguardo verso un elemento dello schermo
+  function dirOf(node) {
+    if (!node) return null;
+    const r = node.getBoundingClientRect();
+    const x = (r.left + r.width / 2) / window.innerWidth * 2 - 1;
+    const y = (r.top + r.height / 3) / window.innerHeight * 2 - 1;
+    return [clamp(x * 1.4, -1, 1), clamp(y, -1, 1)];
+  }
+  // Ti legge la mano: scorre le carte una per una e si ferma su quella che blocca
+  function eyeScan(delay = 0, secs = 1.5) { anim.scan = { start: simTime + delay, end: simTime + delay + secs, locked: false }; }
+  function eyeLook(nx, ny, secs) { anim.look = { nx, ny, until: simTime + secs }; }
+  function eyeTremble(secs, amp) { anim.jitterUntil = simTime + secs; anim.jitterAmp = amp; }
+  function eyeClass(cls, ms) {
+    if (eyeSet.calm) return;
+    el.eyeOut.classList.remove(cls);
+    void el.eyeOut.offsetWidth;
+    el.eyeOut.classList.add(cls);
+    setTimeout(() => el.eyeOut.classList.remove(cls), ms);
+  }
+  function tearRain(n, every) { for (let i = 0; i < n; i++) setTimeout(() => { if (eye) eye.triggerTear(); }, i * every); }
+  // Dove guarda l'occhio adesso, se un'animazione lo guida (null = sguardo normale)
+  function animGaze() {
+    if (!G || G.mode !== 'play' || cinema) return null;
+    let g = null;
+    const sc = anim.scan;
+    if (sc && simTime >= sc.start && simTime < sc.end + 0.2) {
+      const cards = [...el.hand.querySelectorAll('.card')];
+      const p = (simTime - sc.start) / (sc.end - sc.start);
+      if (p < 0.72 && cards.length) g = dirOf(cards[Math.min(cards.length - 1, Math.floor(p / 0.72 * cards.length))]);
+      else {
+        g = gazeDir();
+        if (!sc.locked) { sc.locked = true; react('fissa', 0.9); eyeClass('lock', 520); sfx.blink(); }
+      }
+    } else if (anim.look && simTime < anim.look.until) g = [anim.look.nx, anim.look.ny];
+    else if (hoverIdx >= 0 && !busy) {
+      // segue la carta che stai pensando di giocare
+      const n = el.hand.querySelector(`[data-hand="${hoverIdx}"]`);
+      const d = dirOf(n);
+      if (d) g = [d[0] * 0.85, d[1]];
+    } else if (G.hidden) {
+      // nascosto: ogni tanto sbircia una carta a caso
+      const k = Math.floor(simTime / 2.6);
+      const cards = el.hand.querySelectorAll('.card');
+      if (cards.length && simTime % 2.6 < 0.4) g = dirOf(cards[k % cards.length]);
+      else g = [0, 0.5];
+    }
+    // si annoia se non giochi: alza gli occhi al cielo, sbadiglia, ti rilegge la mano
+    if (!busy && !tut.active && simTime - chat.last > 9 && simTime > anim.idleAt) {
+      anim.idleAt = simTime + 8;
+      const r = Math.random();
+      if (r < 0.35) { eyeLook(0.1, -0.95, 1.3); react('sbadiglio', 1.8); setTimeout(() => sfx.noia(), 300); }
+      else if (r < 0.7) { eyeScan(0, 2.6); react('nervoso', 2.6); }
+      else { react('ride', 1.2); eyeTremble(0.4, 0.08); }
+    }
+    if (simTime < anim.jitterUntil) {
+      const a = anim.jitterAmp;
+      const base = g || [mouse.nx, mouse.ny];
+      g = [base[0] + (Math.random() - 0.5) * a, base[1] + (Math.random() - 0.5) * a];
+    }
+    return g;
+  }
 
   /* ========================================================================
      L'OCCHIO PARLA
@@ -704,7 +768,6 @@
 
   /* ---- Le carte: un disegno animato, il nome e cosa fa, a simboli. Niente numeri. ----
      ~ tristezza  ! rabbia  ? paura  (un trattino davanti: la calma)  <3 lucidita' */
-  const CW = 13; // larghezza interna della carta
   function pips(n, ch) { return n > 0 ? ch.repeat(n) : n < 0 ? '-' + ch.repeat(-n) : ''; }
   function wrapWords(text, w) {
     const out = [];
@@ -717,45 +780,91 @@
     if (line) out.push(line);
     return out;
   }
-  // Cosa fa la carta, a simboli, su una riga
-  function cardSigns(d) {
-    const parts = [pips(d.t || 0, '~'), pips(d.r || 0, '!'), pips(d.p || 0, '?')];
-    if (d.luc) parts.push('+' + '<3'.repeat(d.luc));
-    if (d.draw) parts.push('+[]');
-    if (d.rule) parts.push(d.rule);
-    return parts.filter(Boolean).join(' ').slice(0, CW - 2);
-  }
   // Fotogramma del disegno: ogni carta ha il suo ritmo
   let artTick = 0;
+  // 10 righe di punti diventano 5 righe di mezzi blocchi
+  const HB = { '##': '█', '#.': '▀', '.#': '▄', '..': ' ' };
+  const pixCache = new Map();
+  function pixRows(fr) {
+    const key = fr.join('|');
+    if (!pixCache.has(key)) {
+      const out = [];
+      for (let y = 0; y < 10; y += 2) {
+        let row = '';
+        for (let x = 0; x < 15; x++) row += HB[fr[y][x] + fr[y + 1][x]];
+        out.push(row);
+      }
+      pixCache.set(key, out);
+    }
+    return pixCache.get(key);
+  }
   function artFrame(card) {
-    const fr = def(card).art || [['', '', '']];
-    return fr[(artTick + (card.uid || 0)) % fr.length];
+    const fr = def(card).pix || [Array(10).fill('.'.repeat(15))];
+    return pixRows(fr[(artTick + (card.uid || 0)) % fr.length]);
   }
-  function cardArt(card) {
+  /* Carta a tarocco, disegnata a blocchi (21 x 12):
+     cornice d'oro, finestra ad arco col disegno nel colore della famiglia, nome e simboli sotto */
+  const CW = 19;
+  function center(s, w) { const l = Math.max(0, Math.floor((w - s.length) / 2)); return ' '.repeat(l) + s + ' '.repeat(Math.max(0, w - s.length - l)); }
+  function cardArtHtml(card) {
     const d = def(card);
-    const st = cardStyle();
-    const e = edges(CW, false, st);
-    const pad = (s) => (s.length > CW ? s.slice(0, CW) : s + ' '.repeat(CW - s.length));
-    const name = wrapWords(d.name.toUpperCase(), CW - 2).slice(0, 2);
-    while (name.length < 2) name.push('');
-    const head = `${FAM[d.fam].sym} ${FAM[d.fam].name.toUpperCase()}`;
-    const art = artFrame(card).map((r) => r.padEnd(11).slice(0, 11));
-    const rows = [' ' + head, ...art.map((r) => ' ' + r), ...name.map((n) => ' ' + n), ' ' + cardSigns(d)];
-    return [e.top, ...rows.map((r) => `${e.l}${pad(r)}${e.r}`), e.bot].join('\n');
+    const k = FAM[d.fam].k;
+    const fr = (x) => `<span class="fr">${x}</span>`;
+    const L = '▌';
+    const Rr = '▐';
+    const head = `${d.fam === 'x' ? '@' : FAM[d.fam].sym} ${FAM[d.fam].name.toUpperCase()} ${FAM[d.fam].sym}`;
+    const signs = cardSigns(d);
+    const rows = [
+      fr('▛' + '▀'.repeat(CW) + '▜'),
+      fr(L) + `<span class="hd k-${k}">${esc(center(head, CW))}</span>` + fr(Rr),
+      fr(L + ' ▗▄' + '▀'.repeat(13) + '▄▖ ' + Rr),
+      ...artFrame(card).map((r) => fr(L + ' ▐') + `<span class="art k-${k}">${r}</span>` + fr('▌ ' + Rr)),
+      fr(L + ' ▝' + '▀'.repeat(15) + '▘ ' + Rr),
+      fr(L) + `<span class="nm">${esc(center(d.name.toUpperCase().slice(0, CW), CW))}</span>` + fr(Rr),
+      fr(L) + `<span class="sg">${signsHtml(signs)}</span>` + fr(Rr),
+      fr('▙' + '▄'.repeat(CW) + '▟')
+    ];
+    return rows.join('\n');
   }
-  // Dorso della carta (quando la peschi si gira)
+  // Simboli colorati, centrati
+  function signsHtml(parts) {
+    const len = parts.reduce((a, p) => a + p.s.length, 0) + Math.max(0, parts.length - 1) * 2;
+    const l = Math.max(0, Math.floor((CW - len) / 2));
+    return ' '.repeat(l) + parts.map((p) => `<b class="${p.c}">${esc(p.s)}</b>`).join('  ') + ' '.repeat(Math.max(0, CW - len - l));
+  }
+  function cardSigns(d) {
+    const parts = [];
+    if (d.t) parts.push({ s: pips(d.t, '~'), c: 'k-t' });
+    if (d.r) parts.push({ s: pips(d.r, '!'), c: 'k-r' });
+    if (d.p) parts.push({ s: pips(d.p, '?'), c: 'k-v' });
+    if (d.luc) parts.push({ s: '+' + '<3'.repeat(d.luc), c: 'k-a' });
+    if (d.draw) parts.push({ s: '+[]', c: 'k-x' });
+    if (d.rule) parts.push({ s: d.rule, c: 'k-x' });
+    return parts;
+  }
+  function cardArt(card) { const n = document.createElement('div'); n.innerHTML = cardArtHtml(card); return n.textContent; }
+  // Dorso della carta (quando la peschi si gira): l'occhio a blocchi
   function backArt() {
-    const st = cardStyle();
-    const e = edges(CW, false, st);
-    const mid = ['.-.-.-.-.-.-.', '-.-.-.-.-.-.-', '             ', '    .---.    ', '   ( (@) )   ', "    '---'    ", '-.-.-.-.-.-.-'];
-    return [e.top, ...mid.map((m) => e.l + m + e.r), e.bot].join('\n');
+    const mid = [
+      '░'.repeat(19),
+      '░░░░░░░░░░░░░░░░░░░',
+      '░░░░▄▄▀▀▀▀▀▀▀▄▄░░░░',
+      '░░▄▀   ▄███▄   ▀▄░░',
+      '░░▀▄   ▀███▀   ▄▀░░',
+      '░░░░▀▀▄▄▄▄▄▄▄▀▀░░░░',
+      '░'.repeat(19),
+      '░'.repeat(19),
+      '░'.repeat(19),
+      '░'.repeat(19)
+    ];
+    return ['▛' + '▀'.repeat(CW) + '▜', ...mid.map((m) => '▌' + m + '▐'), '▙' + '▄'.repeat(CW) + '▟'].join('\n');
   }
   // Anima i disegni di tutte le carte visibili
   setInterval(() => {
     artTick++;
     document.querySelectorAll('.card[data-cid] > pre:not(.back)').forEach((pre) => {
       const c = cardRegistry.get(+pre.parentNode.dataset.cid);
-      if (c && CARDS[c.id]) pre.textContent = cardArt(c);
+      if (c && CARDS[c.id]) pre.innerHTML = cardArtHtml(c);
     });
   }, 650);
 
@@ -769,7 +878,7 @@
     const cls = ['card', 'k-' + cardColor(card)].concat(extra).filter(Boolean).join(' ');
     const note = opts.note === true ? d.name : opts.note;
     const style = opts.style ? ` style="${opts.style}"` : '';
-    return `<div class="${cls}"${style} ${opts.data || ''} data-cid="${card.uid}">${opts.preview !== undefined ? `<div class="pv">${opts.previewHtml ? opts.preview : esc(opts.preview)}</div>` : ''}<pre>${esc(cardArt(card))}</pre>${note ? `<div class="note">${esc(note)}</div>` : ''}</div>`;
+    return `<div class="${cls}"${style} ${opts.data || ''} data-cid="${card.uid}">${opts.preview !== undefined ? `<div class="pv">${opts.previewHtml ? opts.preview : esc(opts.preview)}</div>` : ''}<pre class="tarot">${cardArtHtml(card)}</pre>${note ? `<div class="note">${esc(note)}</div>` : ''}</div>`;
   }
 
   // Carta giocata in questo turno: piccola, col simbolo della famiglia e il nome
@@ -844,12 +953,13 @@
   function renderBeatsBig() {
     const box = $('beats-big');
     if (!box) return;
-    if (!G || G.mode !== 'play') { box.innerHTML = ''; box.className = 'beats-big'; return; }
+    if (!G || G.mode !== 'play') { box.innerHTML = ''; box.className = 'beats-big'; document.body.classList.remove('low-luc'); return; }
     const pv = previewEff();
     const low = G.luc <= 3;
     let looks = '';
     for (let i = 0; i < G.occhiate; i++) looks += '<b>o</b>';
     box.className = 'beats-big' + (low ? ' last' : '');
+    document.body.classList.toggle('low-luc', low);
     box.innerHTML = `<span class="bb-label">${t('v3.luc', null, 'la tua lucidit&agrave;')}</span><pre class="bb-luc">${barHtml(G.luc, LUC_MAX, pv ? pv.luc - G.luc : 0, 'k-a', 10)}</pre>
       <span class="bb-label">${t('looks.left', null, 'occhiate')}</span><span class="bb-looks">${looks || '<i>-</i>'}</span>`;
   }
@@ -1032,11 +1142,11 @@
     el.hand.querySelectorAll('.card.drawn').forEach((n) => {
       const pre = n.querySelector('pre');
       if (!pre) return;
-      const front = pre.textContent;
+      const front = pre.innerHTML;
       const delay = parseFloat(n.style.getPropertyValue('--fd')) * 1000 || 0;
       pre.textContent = back;
       pre.classList.add('back');
-      setTimeout(() => { pre.textContent = front; pre.classList.remove('back'); }, delay + 210);
+      setTimeout(() => { pre.innerHTML = front; pre.classList.remove('back'); }, delay + 210);
     });
     const first = el.hand.firstElementChild;
     if (first) {
@@ -1736,6 +1846,14 @@
   let lastTier = 0;
   let lastClosed = false;
   let lastFragile = false;
+  // Ogni combo ha la sua scena
+  function comboAnim(k) {
+    if (k === 'ferita') { react('piange', 1.6); tearRain(4, 170); eyeClass('zoom', 700); }
+    else if (k === 'nostalgia') { react('allegro', 0.7); setTimeout(() => { react('piange', 1.3); tearRain(2, 250); }, 700); }
+    else if (k === 'incubo') { react('paura', 1.4); eyeTremble(1.3, 0.45); }
+    else if (k === 'pietosa') { react('ride', 1.3); eyeClass('glowpulse', 1000); }
+    else if (k === 'crollo') { if (eye) { eye.addBurst(1); eye.triggerBlink(true, true); } tearRain(6, 120); eyeClass('zoom', 1000); shake(); }
+  }
   function flushFx() {
     while (pending.length) {
       const [kind, args] = pending.shift();
@@ -1752,14 +1870,20 @@
           if (share >= 0.3) { glitch(share); hurt(); }
           if (eye && (share >= 0.2 || R.progress(G) > 0.6)) eye.triggerTear();
         }
+        // l'occhio guarda le lacrime salire nella barra
+        if (dt > 0) eyeLook(0, -0.9, 0.45);
+        if (dr >= 2) eyeTremble(0.45, 0.14);
+        if (res.after.p - res.before.p >= 2) { eyeTremble(0.8, 0.3); eyeClass('shrink', 700); }
         for (const k of res.combos) {
           banner(COMBOS[k].name.toUpperCase(), COMBOS[k].desc, k === 'crollo' ? 'hot' : 'gold', 2);
           setTimeout(() => sfx.coin(), 120);
+          comboAnim(k);
           if (k === 'crollo') achieve('catena5');
         }
         if (res.after.luc > res.before.luc) floatText('+' + heartsTxt(res.after.luc - res.before.luc), 'k-a', 50, 70);
         // l'occhio reagisce all'emozione che la carta ha mosso di piu'
-        if (share >= 0.25) { react('piange', 1.4); say('strong', null, true); if (eye) eye.triggerBlink(false, true); }
+        if (res.combos.length) { /* la combo ha gia' la sua faccia */ }
+        else if (share >= 0.25) { react('piange', 1.4); say('strong', null, true); if (eye) eye.triggerBlink(false, true); }
         else if (dr >= 2) { react('arrabbiato', 1.1); say('mid'); }
         else if (res.after.p - res.before.p >= 2) { react('paura', 1.1); }
         else if (dr < 0) { react('allegro', 1.2); }
@@ -1775,24 +1899,46 @@
         say('rabbia', null, true);
         floatText('-' + heartsTxt(args[0]), 'k-r', 50, 70);
         if (eye) eye.addBurst(1);
+        eyeTremble(1.4, 0.55);
+        eyeClass('rage', 1500);
+        setTimeout(() => { if (eye) eye.addBurst(0.8); }, 350);
       } else if (kind === 'hide') {
         banner(t('v3.hide', null, 'SI NASCONDE'), t('v3.hideSub', null, 'in questo turno non ti attacca'), 'event', 3);
         if (eye) eye.triggerBlink(true, true);
-        react('paura', 1.6);
+        react('paura', 0.8);
+        eyeTremble(0.9, 0.25);
+        eyeClass('shrink', 900);
         sfx.heartbeat();
         say('fear', null, true);
       } else if (kind === 'attack') {
         const a = args[0];
+        anim.attackAt = simTime;
         if (a.dmg > 0) {
-          floatText(`${ATTACKS[a.id].name.toUpperCase()}  -${heartsTxt(a.dmg)}`, 'k-r', 50, 62);
-          if (a.dmg >= 2) { shake(); hurt(); }
-          react(a.dmg >= 3 ? 'furia' : 'minaccia', 1.2);
-          sfx.hit(0.3 + a.dmg * 0.2);
-        } else floatText(t('v3.hideSub', null, 'in questo turno non ti attacca'), 'k-v', 50, 62);
+          // carica: si stringe e ti punta, poi colpisce
+          react('minaccia', 0.75);
+          eyeLook(0, 0, 0.75);
+          eyeClass('windup', 600);
+          sfx.heartbeat();
+          setTimeout(() => {
+            floatText(`${ATTACKS[a.id].name.toUpperCase()}  -${heartsTxt(a.dmg)}`, 'k-r', 50, 62);
+            react(a.dmg >= 3 ? 'furia' : 'arrabbiato', 0.9);
+            punch();
+            hurt();
+            if (eye) eye.addBurst(0.3 + a.dmg * 0.2);
+            if (a.dmg >= 2) shake();
+            if (a.dmg >= 3) { eyeTremble(0.6, 0.3); glitch(0.6); }
+            sfx.hit(0.3 + a.dmg * 0.2);
+          }, 560);
+        } else {
+          floatText(t('v3.hideSub', null, 'in questo turno non ti attacca'), 'k-v', 50, 62);
+          react('nascosto', 1.2);
+        }
       } else if (kind === 'crollo') {
         track('seduta');
         onWinAch();
         if (eye) { eye.triggerTear(); eye.triggerTear(); eye.triggerBlink(true, true); }
+        tearRain(10, 150);
+        eyeClass('zoom', 1200);
         shake();
         punch();
         reaction = null;
@@ -1811,6 +1957,7 @@
       } else if (kind === 'newTurn') {
         sfx.newBeat();
         if (eye) eye.triggerBlink(false, false);
+        eyeScan(simTime - (anim.attackAt || -9) < 1 ? 1.1 : 0.2);
         if (G.luc <= 3) {
           lastBeatAlert();
           setTimeout(() => say('lastbeat', null, true), 350);
@@ -1998,6 +2145,7 @@
     lastFragile = false;
     lastTier = 0;
     say('start', null, true);
+    eyeScan(2.4);
   }
 
   /* ---- Schermata di scelta prima della partita ---- */
@@ -2386,7 +2534,16 @@
     showTip(node, c, inHand);
     if (inHand) {
       const i = +node.dataset.hand;
-      if (i !== hoverIdx && c) { hoverIdx = i; sfx.hover(3); renderProgress(); renderMarks(); renderBeatsBig(); }
+      if (i !== hoverIdx && c) {
+        hoverIdx = i;
+        sfx.hover(3);
+        // l'occhio ti legge: ride se provi la carta che ha bloccato, si agita se stai per fare una combo
+        if (G && G.mode === 'play' && !busy) {
+          if (c.uid === G.gaze) react('ride', 0.9);
+          else if (R.resolve(G, c).combos.length) react('nervoso', 0.8);
+        }
+        renderProgress(); renderMarks(); renderBeatsBig();
+      }
     }
   });
   el.hand.addEventListener('mouseleave', () => { hoverIdx = -1; hideTip(); renderProgress(); renderMarks(); renderBeatsBig(); });
@@ -2884,6 +3041,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     // In cinema lo sguardo segue il mouse o vaga da solo (saccadi dell'occhio)
     eyeConfig.gazeMode = cinema && eyeSet.gaze === 'auto' ? 'auto' : 'cursor';
     if (!cinema && G && G.mode === 'play' && G.gaze) [nx, ny] = gazeDir();
+    const ag = animGaze();
+    if (ag) [nx, ny] = ag;
     if (exprName === 'minaccia') { nx = 0; ny = 0; } // dritto verso di te
     if (cinema && eyeSet.gaze === 'center') { nx = 0; ny = 0; }
     if (exprName === 'ride') ny += 0.12 * Math.sin(simTime * 22);

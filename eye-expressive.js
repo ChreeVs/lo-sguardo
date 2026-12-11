@@ -24,7 +24,8 @@
     minaccia:   { open: 0.96, droop: 0.12,  tilt: -0.17, men: 0, raise: 0.06,  red: 0.5,  mood: 'alert',       pupil: 0.15, label: 'TI FISSA, FURIOSO' },
     fissa:      { open: 1.08, droop: 0.04,  tilt: -0.06, men: 0.2, raise: 0.05, red: 0,  mood: 'alert',       pupil: 0.26, label: 'TI FISSA' },
     sbadiglio:  { open: 0.38, droop: 0.16,  tilt: 0.04,  men: 0.3, raise: 0.0, red: 0,    mood: 'sleepy',      pupil: 0.44, label: 'SBADIGLIA' },
-    crollo:     { open: 0.14, droop: 0.22,  tilt: 0.12,  men: 1, raise: 0.0,   red: 0.5,  mood: 'sleepy',      pupil: 0.50, label: 'È CROLLATO' }
+    crollo:     { open: 0.14, droop: 0.22,  tilt: 0.12,  men: 1, raise: 0.0,   red: 0.5,  mood: 'sleepy',      pupil: 0.50, label: 'È CROLLATO' },
+    nascosto:   { open: 0.2,  droop: 0.2,   tilt: 0.16,  men: 0.7, raise: 0.12, red: 0.15, mood: 'alarmed',    pupil: 0.12, label: 'SI NASCONDE' }
   };
 
   // Sopracciglio per espressione: lift = altezza, arch = arco, tilt = + interno alto (triste) / − interno basso (rabbia),
@@ -44,7 +45,8 @@
     minaccia:   { lift: -0.1,  arch: -0.01, tilt: -0.17, tent: 0.0,  thick: 0.12, twitch: 0.003 },
     fissa:      { lift: -0.03, arch: 0.03,  tilt: -0.05, tent: 0.0,  thick: 0.09, twitch: 0 },
     sbadiglio:  { lift: 0.08,  arch: 0.08,  tilt: 0.02,  tent: 0.02, thick: 0.08, twitch: 0 },
-    crollo:     { lift: -0.12, arch: 0.02,  tilt: 0.06,  tent: 0.02, thick: 0.08, twitch: 0 }
+    crollo:     { lift: -0.12, arch: 0.02,  tilt: 0.06,  tent: 0.02, thick: 0.08, twitch: 0 },
+    nascosto:   { lift: 0.12,  arch: 0.0,   tilt: 0.14,  tent: 0.08, thick: 0.08, twitch: 0.03 }
   };
 
   let ExpressiveEye = null;

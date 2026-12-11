@@ -39,7 +39,7 @@
      DATI E REGOLE: stanno in sguardo-regole.js (le emozioni dell'occhio)
      ======================================================================== */
   const S = window.SguardoRegole;
-  const { R, CARDS, FAM, FAM_KEYS, COMBOS, COMBO_KEYS, ATTACKS, LENSES, LENS_LOCK, EYES, EYE_ORDER, FEATURES,
+  const { R, CARDS, FAM, FAM_KEYS, COMBOS, COMBO_KEYS, MARKS, ATTACKS, LENSES, LENS_LOCK, EYES, EYE_ORDER, FEATURES,
     LUC_MAX, RAGE_MAX, FEAR_MAX, EXPLODE_DMG, MAX_LEVEL, mk, def } = S;
   // Parti della versione precedente che questa non ha piu' (restano vuote)
   const BOSSES = {};
@@ -816,7 +816,8 @@
     const sym = FAM[d.fam].sym;
     return `<span class="hd k-${k}">${esc(sym + ' ' + FAM[d.fam].one.toUpperCase() + ' ' + sym)}</span>` +
       `<span class="pic">${picHtml(card)}</span>` +
-      `<span class="nm">${esc(d.name.toUpperCase())}</span>`;
+      `<span class="nm">${esc(d.name.toUpperCase())}</span>` +
+      (d.hint ? `<span class="inf">${esc(d.hint)}</span>` : '');
   }
   // Simboli colorati
   function signsHtml(parts) {
@@ -963,9 +964,40 @@
     const lb = $('luc-bar');
     if (lb) {
       lb.className = 'luc-bar' + (low ? ' last' : '');
-      lb.innerHTML = `<span class="lb-label">${t('v3.luc', null, 'la tua lucidit&agrave;')}</span><pre class="lb-bar">${barHtml(G.luc, LUC_MAX, pv ? pv.luc - G.luc : 0, 'k-a', 30)}</pre>`;
+      // le tacche rosse che lampeggiano sono quelle che l'occhio ti togliera' a fine turno
+      const dmg = nextAttack(pv).dmg;
+      const tip = dmg ? t('v3.hitTip', null, 'Le tacche rosse sono quelle che l\'occhio ti togliera\' a fine turno. Piu\' Rabbia = piu\' tacche.') : t('v3.safeTip', null, 'A fine turno l\'occhio non ti colpira\'.');
+      lb.innerHTML = `<span class="lb-label">${t('v3.luc', null, 'la tua lucidit&agrave;')}</span><pre class="lb-bar" tabindex="0" data-tip="${esc(tip)}">${lucBarHtml(G.luc, pv ? pv.luc - G.luc : 0, dmg)}</pre>`;
     }
   }
+  // Barra della Lucidita': gialla = ce l'hai, = = cambierebbe con la carta sotto il mouse,
+  // rossa lampeggiante = l'occhio te la togliera' a fine turno
+  function lucBarHtml(val, ghost, dmg) {
+    const max = LUC_MAX;
+    const cw = Math.max(1, Math.floor(31 / max) - 1);
+    const ch = (c) => c.repeat(cw);
+    const next = clamp(val + ghost, 0, max);
+    const hitFrom = Math.max(0, next - dmg);
+    let html = '[';
+    for (let i = 0; i < max; i++) {
+      if (i) html += cw >= 2 ? ' ' : '';
+      if (i < next && i >= hitFrom) html += `<b class="hit">${ch('#')}</b>`;
+      else if (i < Math.min(val, next)) html += `<b class="k-a">${ch('#')}</b>`;
+      else if (i < next) html += `<b class="ghost">${ch('=')}</b>`;
+      else if (i < val) html += `<s class="gone">${ch('#')}</s>`;
+      else html += `<i>${ch('.')}</i>`;
+    }
+    return html + ']';
+  }
+  // L'attacco di fine turno (tenendo conto della carta sotto il mouse)
+  function nextAttack(pv) {
+    if (!G) return { id: 'osserva', dmg: 0 };
+    if (!pv) return R.attackOf(G);
+    if (G.hidden || pv.hide) return { id: 'nascosto', dmg: 0 };
+    const r = pv.explode ? 0 : Math.min(pv.r, RAGE_MAX);
+    return R.attackOf(Object.assign({}, G, { hidden: false, hand: G.hand.filter((_, i) => i !== hoverIdx), emo: Object.assign({}, G.emo, { r }) }));
+  }
+
   // Lucidita' bassa: lampeggio rosso e un battito di cuore
   function lastBeatAlert() {
     const box = $('beats-big');
@@ -1007,13 +1039,13 @@
   function renderProgress() {
     renderIntent();
     if (!G || G.mode === 'shop') {
-      el.mood.textContent = G ? t('mood.waiting') : '';
+      el.mood.textContent = '';
       el.bar.innerHTML = '';
       el.rules.innerHTML = '';
       return;
     }
-    const e = EXPR[currentExpr()];
-    el.mood.textContent = `-- ${t('mood.eye')} ${e.label} --`;
+    // l'umore dell'occhio si legge dalla sua faccia, non serve scriverlo
+    el.mood.textContent = '';
     const pv = previewEff();
     const g = (k) => (pv ? Math.min(pv[k], k === 't' ? G.target : k === 'r' ? RAGE_MAX : FEAR_MAX) - G.emo[k] : 0);
     const note = (k) => {
@@ -1030,23 +1062,14 @@
   }
   const EMO_NAME = { t: () => t('emo.t', null, 'Tristezza'), r: () => t('emo.r', null, 'Rabbia'), p: () => t('emo.p', null, 'Paura') };
 
-  // Sotto le barre: come ti attacchera' l'occhio a fine turno
+  // Il segno sugli occhi non e' una scritta: si vede sugli occhi stessi (crepa, calma, fiducia)
   function renderMarks() {
     const box = $('s-marks');
-    if (!box) return;
-    if (!G || G.mode !== 'play') { box.innerHTML = ''; return; }
-    const pv = previewEff();
-    const now = R.attackOf(G);
-    let next = now;
-    if (pv) {
-      const r = pv.explode ? 0 : Math.min(pv.r, RAGE_MAX);
-      next = G.hidden || pv.hide ? { id: 'nascosto', dmg: 0 } : R.attackOf({ hidden: false, emo: { r } });
-    }
-    const a = ATTACKS[next.id];
-    const changed = pv && next.dmg !== now.dmg;
-    box.innerHTML = `<div class="attack ${next.id} ${changed ? 'changed' : ''}" data-tip="${esc(a.desc)}" tabindex="0">
-      <span class="muted">${t('v3.attack', null, 'a fine turno l\'occhio')}</span> <b>${esc(a.name.toUpperCase())}</b>
-      ${next.dmg ? `<span class="k-r">-${heartsTxt(next.dmg)}</span>` : `<span class="k-v">${t('v3.safe', null, 'sei al sicuro')}</span>`}</div>`;
+    if (box) box.innerHTML = '';
+    const stage = $('eye-stage');
+    if (!stage) return;
+    const m = G && G.mode === 'play' ? G.mark : null;
+    for (const k of Object.keys(MARKS)) stage.classList.toggle('mark-' + k, m === k);
   }
 
   // Le carte gia' giocate in questo turno
@@ -1062,9 +1085,9 @@
   function effParts(e) {
     const parts = [];
     const d = (k) => e[k] - (k === 'luc' ? G.luc : G.emo[k]);
-    if (d('t')) parts.push(`<b class="k-t">${pips(d('t'), '~')}</b>`);
-    if (d('r')) parts.push(`<b class="k-r">${pips(d('r'), '!')}</b>`);
-    if (d('p')) parts.push(`<b class="k-v">${pips(d('p'), '?')}</b>`);
+    // a parole e frecce, senza numeri: Tristezza ^^ / Rabbia v
+    const arrows = (n) => (n > 0 ? '&#9650;'.repeat(n) : '&#9660;'.repeat(-n));
+    for (const k of ['t', 'r', 'p']) if (d(k)) parts.push(`<b class="${k === 't' ? 'k-t' : k === 'r' ? 'k-r' : 'k-v'}">${esc(EMO_NAME[k]())} ${arrows(d(k))}</b>`);
     if (d('luc')) parts.push(`<b class="k-a">${d('luc') > 0 ? '+' : '-'}${esc(heartsTxt(Math.abs(d('luc'))))}</b>`);
     return parts;
   }
@@ -1079,7 +1102,9 @@
       } else {
         const e = R.resolve(G, c);
         const parts = effParts(e);
-        for (const k of e.combos) parts.push(`<b class="k-a">${esc(t('v3.combo', null, 'combo'))}: ${esc(COMBOS[k].name)}</b>`);
+        for (const k of e.combos) parts.push(`<b class="k-a">${esc(t('v3.bond', null, 'legame'))}: ${esc(COMBOS[k].name)}</b>`);
+        if (e.copy) parts.push(`<span class="muted">${esc(t('v3.copies', null, 'copia'))}: ${esc(def(e.copy).name)}</span>`);
+        if (e.aura.length) parts.push(`<span class="k-a">${esc(t('v3.aura', null, 'aura di'))} ${esc(e.aura.map((x) => def(x).name).join(', '))}</span>`);
         if (e.win) parts.push(`<b class="k-t">${esc(t('v3.t.win', null, 'piange!'))}</b>`);
         if (e.explode) parts.push(`<b class="k-r">${esc(t('v3.r.boom', null, 'esplode!'))}</b>`);
         if (e.hide) parts.push(`<b class="k-v">${esc(t('v3.p.boom', null, 'si nasconde!'))}</b>`);
@@ -1127,6 +1152,8 @@
       else if (G.occhiate > 0) {
         const e = R.resolve(G, c);
         if (e.combos.length) { cls.push('combo'); preview = `${i + 1}: <b class="k-a">${esc(COMBOS[e.combos[0]].name)}</b>`; }
+        else if (R.partnersOf(G, c).length) { cls.push('bond'); preview = `${i + 1}: <span class="k-a">${esc(t('v3.bond', null, 'legame'))}</span>`; }
+        if (e.aura.length) cls.push('aura');
         if (e.win) cls.push('gazed');
       }
       const half = Math.max(1, (G.hand.length - 1) / 2);
@@ -1157,6 +1184,45 @@
       el.hand.style.setProperty('--ov', need > avail && n > 1 ? `${((avail - need) / (n - 1) / 2).toFixed(1)}px` : '0px');
     }
     el.piles.textContent = t('piles', { d: G.drawPile.length, s: G.discard.length, c: G.deck.length });
+    requestAnimationFrame(drawBondThreads);
+    clearTimeout(threadTimer);
+    threadTimer = setTimeout(drawBondThreads, 750);
+  }
+
+  // Fili dorati tra le carte legate che hai in mano (es. Insulto e Carezza)
+  let threadTimer = 0;
+  function drawBondThreads() {
+    let svg = document.querySelector('svg.bond-threads');
+    if (!svg) {
+      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'bond-threads');
+      document.body.appendChild(svg);
+    }
+    if (!G || G.mode !== 'play' || G.occhiate <= 0) { svg.innerHTML = ''; return; }
+    svg.setAttribute('viewBox', `0 0 ${window.innerWidth} ${window.innerHeight}`);
+    const nodes = [...el.hand.querySelectorAll('.card[data-hand]')];
+    let paths = '';
+    for (let i = 0; i < G.hand.length; i++) {
+      for (let j = i + 1; j < G.hand.length; j++) {
+        const a = def(G.hand[i]);
+        const b = def(G.hand[j]);
+        if (!a.bond || a.bond !== b.bond || G.hand[i].id === G.hand[j].id) continue;
+        const na = nodes[i] && nodes[i].querySelector('pre');
+        const nb = nodes[j] && nodes[j].querySelector('pre');
+        if (!na || !nb) continue;
+        const ra = na.getBoundingClientRect();
+        const rb = nb.getBoundingClientRect();
+        const x1 = ra.left + ra.width / 2;
+        const x2 = rb.left + rb.width / 2;
+        const y1 = ra.top + 4;
+        const y2 = rb.top + 4;
+        const lift = 26 + Math.abs(x2 - x1) * 0.12;
+        const live = hoverIdx === i || hoverIdx === j;
+        const blocked = G.hand[i].uid === G.gaze || G.hand[j].uid === G.gaze;
+        paths += `<path class="${live ? 'live' : ''}" style="${blocked ? 'opacity:0.25' : ''}" d="M${x1.toFixed(1)} ${y1.toFixed(1)} C${x1.toFixed(1)} ${(y1 - lift).toFixed(1)} ${x2.toFixed(1)} ${(y2 - lift).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}"/>`;
+      }
+    }
+    svg.innerHTML = paths;
   }
 
   /* ---- Finestre ---- */
@@ -1470,7 +1536,8 @@
         <p>${t('v3.won', { n: G.seduta, r: G.reward, k: G.turno }, `L'occhio ha pianto alla seduta <b>${G.seduta}</b>, al turno ${G.turno}. Prendi <b class="k-c">~${G.reward}</b> lacrime.`)}</p>
         <div class="btn-row">${btn('continue', G.seduta + 1 >= FEATURES.shop ? t('won.shop') : t('common.next'), true)}</div>`;
     } else if (kind === 'shop') {
-      const items = G.shop.map((it, i) => {
+      // carte da gioco in una riga, i servizi (Riposo, Rimescola, Dimentica) in un'altra: tutto in una schermata
+      const shopItem = (it, i) => {
         const full = it.type === 'rest' && G.luc >= LUC_MAX;
         const can = !it.sold && G.lacrime >= it.price && !full;
         const body = it.type === 'card'
@@ -1478,16 +1545,18 @@
           : landCardHtml('riposo', t('v3.rest', null, 'Riposo'), t('v3.restDesc', null, 'Recuperi tre tacche di Lucidit&agrave;.'));
         return `<div class="shop-item ${it.sold ? 'sold' : ''}">${body}
           <button class="ab" type="button" data-buy="${i}" ${can ? '' : 'disabled'}>${it.sold ? t('shop.sold') : `~${it.price}`}</button></div>`;
-      }).join('');
+      };
+      const items = G.shop.map((it, i) => (it.type === 'card' ? shopItem(it, i) : '')).join('');
+      const rests = G.shop.map((it, i) => (it.type !== 'card' ? shopItem(it, i) : '')).join('');
       const canRemove = !G.removedThisShop && G.lacrime >= R.removeCost() && G.deck.length > 6;
-      b.innerHTML = `<h2>${t('shop.title')}</h2>
+      b.innerHTML = `<div class="fit"><h2>${t('shop.title')}</h2>
         <p>${t('shop.text2', { l: G.lacrime }, `Hai <b class="k-c">~${G.lacrime}</b> lacrime da spendere.`)} <span class="muted">${t('v3.lucNow', null, 'Lucidit&agrave;')}:</span> <span class="bb-luc">${barHtml(G.luc, LUC_MAX, 0, 'k-a', 10)}</span></p>
         <div class="row-c">${items}</div>
-        <div class="row-c shop-services">
+        <div class="row-c shop-services">${rests}
           <div class="shop-item">${landCardHtml('rimescola', t('v3.reroll', null, 'Rimescola'), t('v3.rerollDesc', null, 'Cambia le carte in vendita.'))}${btn('reroll', `~${G.rerollCost}`, false, G.lacrime < G.rerollCost)}</div>
           <div class="shop-item">${landCardHtml('dimentica', t('v3.forget', null, 'Dimentica'), t('v3.forgetDesc', null, 'Togli una carta dal tuo mazzo.'))}${btn('remove', `~${R.removeCost()}`, false, !canRemove)}</div>
         </div>
-        <div class="btn-row">${btn('leave', t('common.next'), true)}</div>`;
+        <div class="btn-row">${btn('leave', t('common.next'), true)}</div></div>`;
     } else if (kind === 'remove') {
       const order = (c) => FAM_KEYS.indexOf(def(c).fam);
       b.innerHTML = `<h2>${t('remove.title')}</h2><p class="muted">${t('remove.text')}</p>
@@ -1629,14 +1698,14 @@
           return `<div class="cat-item">${cardHtml(mk(id), { cls: 'static' })}<div class="cat-text"><b>${esc(d.name)}</b> <span class="muted">(${when})</span><br>${esc(d.desc)}</div></div>`;
         }).join('');
       }).join('');
-      const combos = COMBO_KEYS.concat('crollo').map((k) => {
+      const combos = COMBO_KEYS.map((k) => {
         const c = COMBOS[k];
-        const f = c.fams ? c.fams.map((x) => `<b class="k-${FAM[x].k}">${FAM[x].sym} ${esc(FAM[x].one)}</b>`).join(' + ') : `<b>${t('v3.three', null, 'tre carte della stessa famiglia')}</b>`;
+        const f = c.cards.map((x) => `<b class="k-${FAM[CARDS[x].fam].k}">${esc(CARDS[x].name)}</b>`).join(' + ');
         return `<div class="cat-lens">${f} = <b class="k-a">${esc(c.name)}</b> :: ${esc(c.desc)}</div>`;
-      }).join('');
+      }).join('') + Object.keys(MARKS).map((k) => `<div class="cat-lens"><b class="k-r">${esc(t('v3.markw', null, 'Segno'))} ${esc(MARKS[k].name)}</b> :: ${esc(MARKS[k].desc)}</div>`).join('');
       b.innerHTML = `<h2>${t('cat.title')}</h2><div class="catalog">
-        <p>${t('v3.signs', null, 'Sulle carte: <b class="k-t">~</b> tristezza, <b class="k-r">!</b> rabbia, <b class="k-v">?</b> paura (un trattino davanti vuol dire che la calma), <b class="k-a">&lt;3</b> la tua lucidit&agrave;.')}</p>
-        <h3>&gt; ${t('v3.h.combo', null, 'Le combo')}</h3>${combos}
+        <p>${t('v3.infl', null, 'Le carte si influenzano: un\'<b>aura</b> agisce finch&eacute; la carta resta in mano, un <b>legame</b> scatta giocando due carte precise nello stesso turno, un <b>segno</b> resta sugli occhi fino a fine seduta.')}</p>
+        <h3>&gt; ${t('v3.h.bonds', null, 'Legami e segni')}</h3>${combos}
         ${cards}
       </div><div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'guide') {
@@ -1647,15 +1716,33 @@
         <p>${t('v3.g.turn', null, 'Peschi 5 carte e ne giochi fino a <b>3</b>. L\'occhio <b>fissa una carta</b> della tua mano (ha l\'occhietto <b>(o)</b> sopra): quella in questo turno non la puoi giocare. Quando hai finito, o premi <b>chiudi lo sguardo</b> (spazio), l\'occhio <b>ti attacca</b>: piu\' e\' arrabbiato, piu\' Lucidit&agrave; perdi.')}</p>
         <h3>&gt; ${t('v3.g.bars.h', null, 'Le barre piene')}</h3>
         <p>${t('v3.g.bars', null, '<b class="k-t">Tristezza</b> piena: piange, vinci la seduta.<br><b class="k-r">Rabbia</b> piena: esplode, perdi tre tacche di Lucidit&agrave; e la Rabbia torna vuota.<br><b class="k-v">Paura</b> piena: si nasconde, in questo turno non ti attacca.')}</p>
-        <h3>&gt; ${t('v3.g.combo.h', null, 'Le combo')}</h3>
-        <p>${t('v3.g.combo', null, 'Due carte di famiglie diverse giocate nello <b>stesso turno</b>, in qualsiasi ordine, fanno una combo. Tre carte della stessa famiglia fanno un <b>Crollo</b>. Le carte in mano che farebbero scattare una combo si illuminano. Attento: lo sguardo dell\'occhio ti puo\' bloccare proprio la carta che ti serviva.')}</p>
+        <h3>&gt; ${t('v3.g.combo.h2', null, 'Come le carte si influenzano')}</h3>
+        <p>${t('v3.g.combo2', null, 'Ogni carta influenza le altre in un modo, scritto sotto il suo nome.<br><b>Aura</b>: finch&eacute; la tieni in mano rafforza altre carte (le carte rafforzate brillano).<br><b>Legame</b>: due carte precise giocate nello stesso turno, in qualsiasi ordine, fanno qualcosa di speciale (le carte legate sono unite da un filo).<br><b>Segno</b>: resta sugli occhi fino a fine seduta e cambia le carte giocate dopo. Uno solo alla volta. Attento: lo sguardo dell\'occhio ti puo\' bloccare proprio la carta che ti serviva.')}</p>
         <h3>&gt; ${t('guide.h.shop')}</h3><p>${NEWS.shop.text}</p>
         <h3>&gt; ${t('guide.h.save')}</h3><p>${t('guide.save')}</p>
         <h3>&gt; ${t('guide.h.endless')}</h3><p>${t('guide.endless')}</p>
         <p class="muted">${t('v3.keys', null, 'Tasti: 1-5 gioca una carta, spazio chiude lo sguardo, m suono, c modalit&agrave; cinema.')}</p>
       </div><div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     }
+    fitModal();
   }
+
+  // Il negozio deve stare tutto in una schermata: se non ci sta, lo rimpicciolisce invece di farlo scorrere
+  function fitModal() {
+    const box = el.box;
+    const fit = box && box.querySelector(':scope > .fit');
+    box.classList.toggle('no-scroll', !!fit);
+    if (!fit) return;
+    fit.style.zoom = '';
+    for (let k = 0; k < 3; k++) {
+      const need = box.scrollHeight;
+      const have = box.clientHeight;
+      if (need <= have + 1) break;
+      const z = (parseFloat(fit.style.zoom) || 1) * (have / need);
+      fit.style.zoom = Math.max(0.5, z - 0.005).toFixed(3);
+    }
+  }
+  window.addEventListener('resize', () => { if (!el.modal.classList.contains('hidden')) fitModal(); });
 
   /* ---- Guida iniziale passo passo ---- */
   const tut = {
@@ -1853,17 +1940,18 @@
   let lastFragile = false;
   // Ogni combo ha la sua scena
   function comboAnim(k) {
-    if (k === 'ferita') { react('piange', 1.6); tearRain(4, 170); eyeClass('zoom', 700); }
-    else if (k === 'nostalgia') { react('allegro', 0.7); setTimeout(() => { react('piange', 1.3); tearRain(2, 250); }, 700); }
-    else if (k === 'incubo') { react('paura', 1.4); eyeTremble(1.3, 0.45); }
-    else if (k === 'pietosa') { react('ride', 1.3); eyeClass('glowpulse', 1000); }
-    else if (k === 'crollo') { if (eye) { eye.addBurst(1); eye.triggerBlink(true, true); } tearRain(6, 120); eyeClass('zoom', 1000); shake(); }
+    if (k === 'ritrovarsi') { react('allegro', 0.8); setTimeout(() => { react('piange', 1.3); tearRain(2, 250); }, 800); }
+    else if (k === 'cameretta') { react('piange', 1.8); tearRain(4, 170); eyeClass('zoom', 700); }
+    else if (k === 'scuse') { react('nervoso', 0.6); setTimeout(() => { react('piange', 1.2); eyeClass('glowpulse', 1000); }, 600); }
+    else if (k === 'malignita') { react('paura', 1.3); eyeTremble(1, 0.3); eyeScan(0, 1.2); }
+    else if (k === 'smascherato') { react('paura', 1.6); eyeTremble(1.3, 0.45); eyeClass('shrink', 700); }
   }
   function flushFx() {
     while (pending.length) {
       const [kind, args] = pending.shift();
       if (kind === 'play') {
-        const [, res] = args;
+        const [, res0] = args;
+        const res = Object.assign({}, res0);
         const dt = Math.min(res.after.t, G.target) - res.before.t;
         const dr = res.after.r - res.before.r;
         const share = dt / G.target;
@@ -1880,10 +1968,14 @@
         if (dr >= 2) eyeTremble(0.45, 0.14);
         if (res.after.p - res.before.p >= 2) { eyeTremble(0.8, 0.3); eyeClass('shrink', 700); }
         for (const k of res.combos) {
-          banner(COMBOS[k].name.toUpperCase(), COMBOS[k].desc, k === 'crollo' ? 'hot' : 'gold', 2);
+          banner(COMBOS[k].name.toUpperCase(), COMBOS[k].desc, 'gold', 2);
           setTimeout(() => sfx.coin(), 120);
           comboAnim(k);
-          if (k === 'crollo') achieve('catena5');
+        }
+        // un segno nuovo resta sugli occhi
+        if (res.mark && !res.combos.length) {
+          if (res.mark === 'none') banner(t('v3.mark.off', null, 'SEGNO CANCELLATO'), t('v3.mark.offd', null, 'Gli occhi tornano puliti.'), 'gold', 1.6);
+          else { banner(t('v3.mark', null, 'SEGNO') + ': ' + MARKS[res.mark].name.toUpperCase(), MARKS[res.mark].desc, 'hot', 1.8); eyeClass('glowpulse', 900); }
         }
         if (res.after.luc > res.before.luc) floatText('+' + heartsTxt(res.after.luc - res.before.luc), 'k-a', 50, 70);
         // l'occhio reagisce all'emozione che la carta ha mosso di piu'
@@ -2548,11 +2640,11 @@
           if (c.uid === G.gaze) { react('ride', 0.9); if (Math.random() < 0.5) eyeWink('L', 0.45); }
           else if (R.resolve(G, c).combos.length) react('nervoso', 0.8);
         }
-        renderProgress(); renderMarks(); renderBeatsBig();
+        renderProgress(); renderMarks(); renderBeatsBig(); drawBondThreads();
       }
     }
   });
-  el.hand.addEventListener('mouseleave', () => { hoverIdx = -1; hideTip(); renderProgress(); renderMarks(); renderBeatsBig(); });
+  el.hand.addEventListener('mouseleave', () => { hoverIdx = -1; hideTip(); renderProgress(); renderMarks(); renderBeatsBig(); drawBondThreads(); });
   document.addEventListener('mousedown', hideTip);
   el.hand.addEventListener('mouseleave', () => cardInfo(-1));
   el.tutNext.addEventListener('click', () => tut.advance());
@@ -3004,7 +3096,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     const target = DETAIL[eyeSet.detail] || DETAIL.alto;
     // con due occhi lo zoom non taglia lo schermo: ingrandisce gli occhi dentro la loro meta'
     const cols = clamp(Math.round(W / (metrics.charW * target)), 70, 240);
-    if (eye) eye.fitMul = clamp(0.62 * z, 0.6, 1);
     const rows = clamp(Math.round((cols * metrics.cellAspect) / aspect), 18, 150);
     const fs = Math.max(3, Math.min(W / (cols * metrics.charW), H / (rows * metrics.lineH)));
     el.eyeOut.style.fontSize = fs.toFixed(2) + 'px';
@@ -3014,11 +3105,61 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     const half = Math.max(30, Math.floor((cols - gap - 2 * sidePad) / 2));
     engine.resize(half, rows, metrics.cellAspect);
     engineL.resize(half, rows, metrics.cellAspect);
+    // occhi grandi: riempiono la loro meta' (larghezza e altezza), lo zoom aggiunge solo l'ultimo pezzo
+    if (eye) {
+      const wh = (half * metrics.cellAspect) / rows;
+      const base = Math.min(1, wh / 1.24);
+      const maxFit = Math.min(wh / 1.1, 1.02);
+      eye.fitMul = (maxFit / base) * clamp(0.86 + 0.12 * (z - 1), 0.86, 1);
+    }
     eyeGapStr = ' '.repeat(gap);
     eyeSideStr = ' '.repeat(sidePad);
     // distanza (in px) di ogni occhio dal centro: serve per farli convergere su cio' che guardano
     eyeSep = Math.abs(((sidePad + half / 2) / (2 * sidePad + 2 * half + gap) - 0.5) * W);
+    drawMarkFx(W, H);
     renderTut();
+  }
+
+  // Disegno dei segni sopra gli occhi: crepe rosse (Crepa), alone azzurro (Calma), alone dorato (Fiducia)
+  function drawMarkFx(W, H) {
+    const stage = $('eye-stage');
+    if (!stage) return;
+    let svg = stage.querySelector('svg.mark-fx');
+    if (!svg) {
+      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'mark-fx');
+      stage.appendChild(svg);
+    }
+    svg.setAttribute('viewBox', `0 0 ${window.innerWidth} ${window.innerHeight}`);
+    const rx = Math.min(eyeSep * 0.6, W * 0.2);
+    const ry = Math.min(rx * 0.42, H * 0.4);
+    const eyes = [freeRect.cx - eyeSep, freeRect.cx + eyeSep];
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    let cracks = '';
+    for (const cx of eyes) {
+      // crepe che partono dal bordo dell'occhio e vanno verso l'iride
+      for (let k = 0; k < 7; k++) {
+        const a = (k / 7) * Math.PI * 2 + rnd() * 0.5;
+        let x = cx + Math.cos(a) * rx;
+        let y = freeRect.cy + Math.sin(a) * ry;
+        let d = `M${x.toFixed(1)} ${y.toFixed(1)}`;
+        const steps = 2 + Math.floor(rnd() * 3);
+        for (let st = 0; st < steps; st++) {
+          const tx = cx + Math.cos(a) * rx * (1 - (st + 1) * 0.09);
+          const ty = freeRect.cy + Math.sin(a) * ry * (1 - (st + 1) * 0.09);
+          x = tx + (rnd() - 0.5) * rx * 0.06;
+          y = ty + (rnd() - 0.5) * ry * 0.12;
+          d += ` L${x.toFixed(1)} ${y.toFixed(1)}`;
+          if (rnd() < 0.35) d += ` M${x.toFixed(1)} ${y.toFixed(1)} l${((rnd() - 0.5) * rx * 0.08).toFixed(1)} ${((rnd() - 0.5) * ry * 0.16).toFixed(1)} M${x.toFixed(1)} ${y.toFixed(1)}`;
+        }
+        cracks += `<path d="${d}"/>`;
+      }
+    }
+    const glow = (id, col) => `<radialGradient id="g-${id}"><stop offset="0" stop-color="${col}" stop-opacity="0.2"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></radialGradient>`;
+    const halos = (id) => eyes.map((cx) => `<ellipse cx="${cx.toFixed(1)}" cy="${freeRect.cy.toFixed(1)}" rx="${(rx * 1.25).toFixed(1)}" ry="${(ry * 1.5).toFixed(1)}" fill="url(#g-${id})"/>`).join('');
+    svg.innerHTML = `<defs>${glow('crepa', '#ff3c50')}${glow('calma', '#5fd4ef')}${glow('fiducia', '#f2b84b')}</defs>
+      <g class="m-crepa">${halos('crepa')}${cracks}</g><g class="m-calma">${halos('calma')}</g><g class="m-fiducia">${halos('fiducia')}</g>`;
   }
 
   let eyeGapStr = '   ';
@@ -3298,6 +3439,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
   }
 
   window.addEventListener('resize', layoutEye);
+  window.addEventListener('resize', () => drawBondThreads());
   if (window.ResizeObserver) new ResizeObserver(() => layoutEye()).observe(el.eyeWrap);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutEye);
   applyLangData();

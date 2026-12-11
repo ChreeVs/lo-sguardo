@@ -1226,3 +1226,63 @@ body.calm-fx #eye-out, body.calm-fx.low-luc .s-eye-wrap { animation: none !impor
 .luc-bar .lb-label { font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--k-a); opacity: 0.85; }
 .luc-bar .lb-bar { margin: 0; font-size: 17px; font-weight: 700; line-height: 1; color: var(--k-a); text-shadow: 0 0 8px rgba(242, 184, 75, 0.45); background: none !important; }
 .luc-bar.last .lb-bar { animation: lowluc 1.1s ease-in-out infinite; color: var(--k-r); }
+
+/* ---- Parte alta centrata e pulita (dic 2026) ---- */
+.s-mood:empty, .s-marks:empty, .s-rules:empty, .s-intent:empty { display: none; }
+.s-progress { padding-top: 8px; }
+/* nome a destra, barra al centro, avviso a sinistra: colonne uguali cosi' la barra sta in mezzo */
+.s-bar .emo { grid-template-columns: 16ch auto 16ch; }
+.s-bar .emo-s { text-align: left; overflow: visible; }
+.s-bar .emo pre, .s-bar .emo-t pre { font-size: 14px; }
+
+/* Lucidita': le tacche che l'occhio ti togliera' a fine turno lampeggiano in rosso */
+.luc-bar .lb-bar b.hit { color: var(--k-r); text-shadow: 0 0 10px rgba(255, 92, 108, 0.7); animation: hitblink 1s ease-in-out infinite; }
+@keyframes hitblink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+.luc-bar .lb-bar { cursor: help; }
+
+/* Riga piccola sulla carta: legame / aura / segno */
+.card pre.tarot .inf { font-size: 9.5px; line-height: 1.2; color: #9aa3b5; letter-spacing: 0.02em; text-align: center; white-space: normal; max-width: 146px; min-height: 1.2em; }
+.card.k-c pre.tarot .inf { color: rgba(95, 212, 239, 0.75); }
+.card.k-r pre.tarot .inf { color: rgba(255, 92, 108, 0.75); }
+.card.k-a pre.tarot .inf { color: rgba(242, 184, 75, 0.8); }
+.card.k-v pre.tarot .inf { color: rgba(180, 140, 255, 0.8); }
+.cat-item .card pre.tarot .inf { max-width: 136px; }
+
+/* Carte che si influenzano: legame pronto (il compagno e' in mano) e aura attiva */
+.s-hand .card.bond pre.tarot { border-color: rgba(255, 210, 122, 0.75); box-shadow: 0 0 12px -4px #ffd27a; }
+.s-hand .card.aura pre.tarot { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 0 18px -4px currentColor; }
+.s-hand .card.aura pre.tarot .pic { filter: brightness(1.18); }
+.bond-threads { position: fixed; inset: 0; pointer-events: none; z-index: 2; overflow: visible; }
+.bond-threads path { fill: none; stroke: #ffd27a; stroke-width: 1.6; stroke-dasharray: 3 6; opacity: 0.75; filter: drop-shadow(0 0 4px #ffd27a); animation: threadflow 1.4s linear infinite; }
+.bond-threads path.live { stroke-width: 2.4; opacity: 1; stroke-dasharray: 6 4; }
+@keyframes threadflow { to { stroke-dashoffset: -18; } }
+
+/* Segni sugli occhi: si vedono sugli occhi, senza scritte */
+.s-eye-stage .mark-fx { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 1; overflow: visible; }
+.s-eye-stage .mark-fx g { opacity: 0; transition: opacity 0.8s ease; }
+.s-eye-stage.mark-crepa .mark-fx .m-crepa,
+.s-eye-stage.mark-calma .mark-fx .m-calma,
+.s-eye-stage.mark-fiducia .mark-fx .m-fiducia { opacity: 1; }
+.s-eye-stage .mark-fx .m-crepa path { fill: none; stroke: #ff5c6c; stroke-width: 1; opacity: 0.7; stroke-linecap: round; filter: drop-shadow(0 0 3px #ff2a40); }
+.s-eye-stage.mark-calma .mark-fx .m-calma { animation: calmbreath 4s ease-in-out infinite; }
+@keyframes calmbreath { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+body.cinema .bond-threads, body.defeat .bond-threads, body.fatal .bond-threads, body.title-screen .bond-threads, body.setup-screen .bond-threads { display: none; }
+/* le tre barre in un'unica griglia: la colonna delle barre sta esattamente al centro */
+.s-bar { display: grid; grid-template-columns: 1fr auto 1fr; column-gap: 1ch; width: min(100%, 110ch); margin: 0 auto; background: none; padding: 2px 0; }
+.s-bar .emo { display: contents; }
+.s-bar .emo > * { line-height: 1.3; }
+.s-progress { background: linear-gradient(to bottom, rgba(5, 6, 10, 0.85), rgba(5, 6, 10, 0) 85%); }
+
+/* Negozio in una sola schermata: niente scroll, si adatta */
+.s-modal-scroll.no-scroll { overflow: hidden; }
+.s-modal-box:has(.no-scroll) { max-width: min(1180px, 96vw); }
+.s-modal-scroll .fit h2 { margin-bottom: 0.3em; }
+.s-modal-scroll .fit > p { margin-bottom: 0.4em; }
+.s-modal-scroll .fit .row-c { margin: 0.4em 0; }
+.s-modal-scroll .fit .btn-row { margin-top: 0.5em; }
+.shop-services .card.land pre.tarot.land { width: 272px; gap: 8px; }
+.shop-services .card.land pre.tarot.land .pic { font-size: 4.4px; line-height: 4.7px; min-height: 94px; }
+/* l'intro della seduta copre subito lo schermo: il tavolo non si vede prima che le palpebre si riaprano */
+@keyframes lidtop { 0%, 78% { transform: translateY(0); } 100% { transform: translateY(-100%); } }
+@keyframes lidbot { 0%, 78% { transform: translateY(0); } 100% { transform: translateY(100%); } }
+.fit .shop-item .note { max-width: 21ch; font-size: 12px; line-height: 1.35; }

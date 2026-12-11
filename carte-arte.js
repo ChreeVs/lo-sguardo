@@ -399,6 +399,151 @@
     },
 
     /* ---------------- NEGOZIO ---------------- */
+    /* ---------------- CARTE NUOVE ---------------- */
+    lettera(c, t) {
+      // una busta chiusa con la ceralacca, la lettera che prova a uscire e torna dentro
+      c.fillStyle = rg(c, 100, 130, 10, 130, 'rgba(255,255,255,0.16)', 'rgba(0,0,0,0)'); c.fillRect(0, 0, W, H);
+      const up = 14 + Math.max(0, Math.sin(t * 0.8)) * 30;
+      c.save(); c.translate(100, 140); c.rotate(-0.06 + 0.02 * Math.sin(t * 0.5));
+      // foglio che sale
+      c.fillStyle = '#e6e6e6'; c.fillRect(-58, -40 - up, 116, 90);
+      c.strokeStyle = '#7a7a7a'; c.lineWidth = 1.6;
+      for (let i = 0; i < 5; i++) { const y = -28 - up + i * 11; c.beginPath(); c.moveTo(-46, y); c.lineTo(46 - (i === 4 ? 40 : rnd(i) * 18), y); c.stroke(); }
+      // busta
+      c.fillStyle = '#b8b8b8'; c.fillRect(-72, -20, 144, 92);
+      c.fillStyle = '#9a9a9a'; c.beginPath(); c.moveTo(-72, 72); c.lineTo(0, 22); c.lineTo(72, 72); c.fill();
+      c.fillStyle = '#8a8a8a'; c.beginPath(); c.moveTo(-72, -20); c.lineTo(-72, 72); c.lineTo(-6, 28); c.fill();
+      c.beginPath(); c.moveTo(72, -20); c.lineTo(72, 72); c.lineTo(6, 28); c.fill();
+      c.fillStyle = '#d0d0d0'; c.beginPath(); c.moveTo(-72, -20); c.lineTo(0, 30); c.lineTo(72, -20); c.fill();
+      // ceralacca che pulsa
+      const g = 0.6 + 0.4 * Math.sin(t * 2.2);
+      c.fillStyle = rg(c, 0, 30, 2, 20, `rgba(255,255,255,${g})`, '#3a3a3a'); ell(c, 0, 30, 16, 15); c.fill();
+      c.strokeStyle = '#222'; c.lineWidth = 2; c.beginPath(); c.moveTo(-6, 26); c.quadraticCurveTo(0, 20, 6, 26); c.quadraticCurveTo(0, 40, -6, 26); c.stroke();
+      c.restore();
+      // polvere nella luce
+      c.fillStyle = '#fff';
+      for (let i = 0; i < 12; i++) { const y = (rnd(i) * 240 - t * (8 + rnd(i + 5) * 10)) % 240; ell(c, 20 + rnd(i + 9) * 160, y < 0 ? y + 240 : y, 1.3, 1.3); c.fill(); }
+    },
+    urlo(c, t) {
+      // un volto di profilo che urla, le onde dell'urlo che si allargano
+      const sh = Math.sin(t * 40) * 1.6;
+      for (let k = 0; k < 5; k++) {
+        const p = (t * 0.7 + k / 5) % 1;
+        c.strokeStyle = `rgba(255,255,255,${0.85 * (1 - p)})`; c.lineWidth = 3 - p * 2;
+        c.beginPath(); c.arc(92, 132, 20 + p * 110, -0.75, 0.75); c.stroke();
+      }
+      c.save(); c.translate(sh, 0);
+      c.fillStyle = rg(c, 40, 100, 10, 110, '#a8a8a8', '#3a3a3a');
+      c.beginPath(); c.moveTo(0, 30); c.bezierCurveTo(50, 20, 86, 50, 82, 92); c.lineTo(94, 108); c.lineTo(84, 114);
+      c.lineTo(88, 118); c.lineTo(76, 120); c.lineTo(70, 162); c.lineTo(84, 174); c.bezierCurveTo(70, 200, 40, 206, 0, 214); c.fill();
+      // bocca spalancata
+      const m = 0.8 + 0.2 * Math.sin(t * 9);
+      c.fillStyle = '#050505'; ell(c, 70, 142, 17, 24 * m, 0.15); c.fill();
+      c.strokeStyle = '#ffffff'; c.lineWidth = 2.5; ell(c, 70, 142, 18, 25 * m, 0.15); c.stroke();
+      c.fillStyle = '#ffffff'; c.fillRect(60, 120, 18, 4);
+      // occhio sbarrato e sopracciglio
+      c.fillStyle = '#111'; ell(c, 56, 84, 10, 5, -0.3); c.fill();
+      c.fillStyle = '#fff'; ell(c, 58, 84, 3, 3); c.fill();
+      c.strokeStyle = '#111'; c.lineWidth = 4; c.beginPath(); c.moveTo(42, 70); c.lineTo(70, 78); c.stroke();
+      // capelli
+      c.fillStyle = '#2a2a2a'; c.beginPath(); c.moveTo(0, 20); c.quadraticCurveTo(40, 0, 70, 40); c.quadraticCurveTo(30, 30, 0, 60); c.fill();
+      c.restore();
+    },
+    promessa(c, t) {
+      // due braccia che salgono dal basso e si stringono i mignoli; dove si toccano nasce una luce
+      const p = 0.5 + 0.5 * Math.sin(t * 1.4);
+      for (let k = 0; k < 3; k++) { const q = (t * 0.4 + k / 3) % 1; c.strokeStyle = `rgba(255,255,255,${0.7 * (1 - q)})`; c.lineWidth = 2.5; ell(c, 100, 92, 14 + q * 80, 14 + q * 80); c.stroke(); }
+      const arm = (s) => {
+        c.save(); c.translate(100, 0); c.scale(s, 1);
+        // avambraccio
+        c.fillStyle = '#8a8a8a'; c.beginPath(); c.moveTo(-100, 240); c.lineTo(-58, 240); c.lineTo(-22, 132); c.lineTo(-52, 120); c.fill();
+        // pugno
+        c.fillStyle = '#d4d4d4'; rrect(c, -58, 96, 40, 44, 14); c.fill();
+        c.strokeStyle = '#5a5a5a'; c.lineWidth = 2;
+        for (let f = 0; f < 3; f++) { c.beginPath(); c.moveTo(-54, 106 + f * 10); c.lineTo(-24, 106 + f * 10); c.stroke(); }
+        // mignolo che si aggancia
+        c.strokeStyle = '#f2f2f2'; c.lineWidth = 9; c.lineCap = 'round';
+        c.beginPath(); c.moveTo(-24, 100); c.quadraticCurveTo(-8, 78, 4, 92); c.stroke();
+        c.restore();
+      };
+      arm(1); arm(-1);
+      c.fillStyle = rg(c, 100, 90, 1, 26 + p * 12, 'rgba(255,255,255,1)', 'rgba(255,255,255,0)'); ell(c, 100, 90, 40, 40); c.fill();
+      // scintille
+      c.fillStyle = '#fff';
+      for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + t * 0.7, d = 30 + 10 * Math.sin(t * 2 + i); ell(c, 100 + Math.cos(a) * d, 90 + Math.sin(a) * d, 1.8, 1.8); c.fill(); }
+    },
+    silenzio(c, t) {
+      // la meta' bassa di un volto, un dito sulle labbra; tutto si calma
+      c.fillStyle = rg(c, 100, 130, 10, 130, '#8a8a8a', '#0a0a0a'); ell(c, 100, 120, 90, 130); c.fill();
+      c.fillStyle = '#000'; c.fillRect(0, 0, W, 40);
+      // naso
+      c.fillStyle = '#5a5a5a'; c.beginPath(); c.moveTo(92, 40); c.quadraticCurveTo(86, 86, 92, 92); c.quadraticCurveTo(100, 98, 108, 92); c.lineTo(104, 40); c.fill();
+      // labbra
+      c.fillStyle = '#c8c8c8'; c.beginPath(); c.moveTo(66, 132); c.quadraticCurveTo(100, 118, 134, 132); c.quadraticCurveTo(100, 150, 66, 132); c.fill();
+      c.strokeStyle = '#333'; c.lineWidth = 2; c.beginPath(); c.moveTo(68, 132); c.quadraticCurveTo(100, 136, 132, 132); c.stroke();
+      // dito
+      const d = Math.sin(t * 0.8) * 2;
+      c.fillStyle = rg(c, 100, 120, 4, 60, '#ffffff', '#9a9a9a');
+      rrect(c, 90, 84 + d, 20, 120, 10); c.fill();
+      c.fillStyle = '#7a7a7a'; rrect(c, 93, 88 + d, 14, 12, 5); c.fill();
+      c.fillStyle = rg(c, 100, 230, 10, 60, '#bdbdbd', '#4a4a4a'); rrect(c, 70, 190 + d, 60, 60, 20); c.fill();
+      // onde che si spengono
+      for (let k = 0; k < 3; k++) {
+        const p = (t * 0.35 + k / 3) % 1;
+        c.strokeStyle = `rgba(255,255,255,${0.5 * (1 - p)})`; c.lineWidth = 2;
+        for (const s of [-1, 1]) { c.beginPath(); c.arc(100, 132, 50 + p * 60, s > 0 ? -0.5 : Math.PI - 0.5, s > 0 ? 0.5 : Math.PI + 0.5); c.stroke(); }
+      }
+    },
+    specchio(c, t) {
+      // uno specchio a mano: dentro, un occhio che ti guarda e sbatte le palpebre
+      c.save(); c.translate(100, 104); c.rotate(0.12 * Math.sin(t * 0.6));
+      c.fillStyle = '#6a6a6a'; rrect(c, -9, 70, 18, 80, 8); c.fill();
+      c.fillStyle = '#9a9a9a'; ell(c, 0, 0, 64, 82); c.fill();
+      c.fillStyle = '#3a3a3a'; ell(c, 0, 0, 56, 74); c.fill();
+      c.save(); ell(c, 0, 0, 54, 72); c.clip();
+      c.fillStyle = rg(c, -10, -10, 4, 90, '#7a7a7a', '#1a1a1a'); c.fillRect(-60, -80, 120, 160);
+      const bl = (t % 3.6) < 0.18 ? 0.1 : 1;
+      c.fillStyle = '#dcdcdc'; ell(c, 0, 0, 36, 18 * bl); c.fill();
+      if (bl > 0.5) {
+        const gx = Math.sin(t * 0.9) * 8;
+        c.fillStyle = '#5a5a5a'; ell(c, gx, 0, 13, 13); c.fill();
+        c.fillStyle = '#000'; ell(c, gx, 0, 6, 6); c.fill();
+        c.fillStyle = '#fff'; ell(c, gx + 4, -4, 2.5, 2.5); c.fill();
+      }
+      // riflesso che passa
+      const sx = ((t * 40) % 220) - 110;
+      c.fillStyle = 'rgba(255,255,255,0.35)'; c.beginPath(); c.moveTo(sx - 10, -80); c.lineTo(sx + 8, -80); c.lineTo(sx + 38, 80); c.lineTo(sx + 20, 80); c.fill();
+      c.restore();
+      c.strokeStyle = '#d8d8d8'; c.lineWidth = 3; ell(c, 0, 0, 60, 78); c.stroke();
+      c.restore();
+    },
+    eco(c, t) {
+      // una carta e le sue copie che rimbalzano ai lati, sempre piu' sbiadite, come un'eco
+      const beat = (t * 0.8) % 1;
+      for (let k = 3; k >= 1; k--) {
+        const ph = Math.max(0, Math.sin((beat - k * 0.12) * Math.PI));
+        const a = (1 - k * 0.27) * (0.35 + 0.65 * ph);
+        c.globalAlpha = a;
+        for (const s of [-1, 1]) {
+          const x = 100 + s * (k * 30 + ph * 6) - 26, y = 64 + k * 8;
+          c.strokeStyle = '#dcdcdc'; c.lineWidth = 3; rrect(c, x, y, 52, 74, 7); c.stroke();
+          c.fillStyle = '#9a9a9a'; ell(c, x + 26, y + 34, 10, 6); c.fill();
+        }
+      }
+      c.globalAlpha = 1;
+      // la carta vera al centro
+      c.fillStyle = '#1a1a1a'; rrect(c, 66, 52, 68, 96, 9); c.fill();
+      c.strokeStyle = '#fff'; c.lineWidth = 4; rrect(c, 66, 52, 68, 96, 9); c.stroke();
+      c.fillStyle = '#eee'; ell(c, 100, 98, 20, 11); c.fill();
+      c.fillStyle = '#000'; ell(c, 100, 98, 7, 7); c.fill();
+      // onde sotto
+      for (let k = 0; k < 4; k++) {
+        const q = (t * 0.5 + k / 4) % 1;
+        c.strokeStyle = `rgba(255,255,255,${0.8 * (1 - q)})`; c.lineWidth = 2.5;
+        ell(c, 100, 196, 16 + q * 90, (16 + q * 90) * 0.28); c.stroke();
+      }
+    },
+
     riposo(c, t) {
       // una tazza calda: il vapore sale e disegna un cuore
       c.fillStyle = rg(c, 100, 170, 10, 120, 'rgba(255,255,255,0.22)', 'rgba(0,0,0,0)'); c.fillRect(0, 0, W, H);

@@ -1101,3 +1101,37 @@ body.setup-screen .speech { position: fixed; top: 7vh; left: 52vw; z-index: 30; 
   body.setup-screen .speech { top: auto; bottom: 30vh; left: 4vw; font-size: 12px; }
   .su-keys { display: none; }
 }
+
+/* ==========================================================================
+   LE EMOZIONI DELL'OCCHIO: tre barre, i segni, le carte giocate
+   ========================================================================== */
+:root { --k-t: #6fa8ff; }
+.k-t { color: var(--k-t); }
+b.k-t { text-shadow: 0 0 8px currentColor; }
+.s-bar { display: flex; flex-direction: column; align-items: stretch; gap: 0; background: rgba(5, 6, 10, 0.82); padding: 2px 1.5ch; }
+.s-bar:empty { display: none; }
+.s-bar .emo { display: grid; grid-template-columns: 11ch auto 22ch; align-items: center; gap: 1ch; line-height: 1.25; }
+.s-bar .emo pre { margin: 0; font-size: 13px; }
+.s-bar .emo-n { font-weight: 700; text-align: right; }
+.s-bar .emo-s { font-size: 11.5px; color: var(--dim); white-space: nowrap; }
+.s-bar .emo-s i { font-style: normal; }
+.s-bar .emo-t pre { font-size: 15px; }
+.s-bar .half { color: var(--dim); }
+.s-bar s.gone { color: #6a7385; text-decoration: none; opacity: 0.6; animation: blinkt 0.9s steps(2) infinite; }
+.s-bar .warn { animation: blinkt 0.5s steps(2) infinite; }
+.s-marks { display: flex; gap: 2.5ch; justify-content: center; min-height: 1.4em; margin-top: 2px; }
+.s-marks:empty { display: none; }
+.s-marks .mark { background: rgba(5, 6, 10, 0.82); padding: 0 1ch; border: 1px dashed #2b3240; color: var(--dim); font-size: 13px; cursor: help; }
+.s-marks .mark.on { border-color: currentColor; }
+.mark-nos, .s-marks .mark-nos.on { color: var(--k-c); }
+.mark-fer, .s-marks .mark-fer.on { color: var(--k-r); }
+.mark-inq, .s-marks .mark-inq.on { color: var(--k-v); }
+.s-marks .mark-p { letter-spacing: 0.2em; font-weight: 700; }
+.s-marks .mark-p .ghost { color: #ffd27a; animation: blinkt 0.9s steps(2) infinite; }
+.s-marks .mark-p s.gone { text-decoration: line-through; opacity: 0.5; }
+.slot.staged { cursor: default; }
+.slot.staged:hover pre { background: rgba(5, 6, 10, 0.82); text-decoration: none; }
+.s-row { min-height: 5.6em; align-items: flex-end; }
+.bb-looks { letter-spacing: 0.4em; color: var(--k-c); font-weight: 700; }
+.big-dmg.tears { color: var(--k-t); letter-spacing: 0.1em; }
+body.cinema .s-marks { visibility: hidden; }

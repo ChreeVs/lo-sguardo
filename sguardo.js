@@ -36,109 +36,37 @@
   }
 
   /* ========================================================================
-     DATI
+     DATI E REGOLE: stanno in sguardo-regole.js (le emozioni dell'occhio)
      ======================================================================== */
-  const COLORS = ['c', 'a', 'v'];
-  const COL = {
-    c: { name: 'Ciano', sym: 'o' },
-    a: { name: 'Ambra', sym: '^' },
-    v: { name: 'Viola', sym: '*' }
-  };
+  const S = window.SguardoRegole;
+  const { R, CARDS, FAM, MARKS, MARK_KEYS, MARK_MAX, LENSES, LENS_LOCK, EYES, EYE_ORDER, BOSSES, INTENTS, EVENTS, GIFTS,
+    FEATURES, BATTITI, MAX_LEVEL, LENS_SLOTS, mk, def } = S;
 
-  const BATTITI = 4;
-  const HAND = 5;
-  // Soglie delle prime sedute (curva dolce); dopo crescono senza fine
-  const TARGETS = [40, 70, 95, 125, 180, 220, 260, 300];
-  function targetFor(n) {
-    if (n <= TARGETS.length) return TARGETS[n - 1];
-    const k = n - TARGETS.length;
-    return Math.round((TARGETS[TARGETS.length - 1] * Math.pow(1.12, k) + 12 * k) / 5) * 5;
-  }
-  // Livelli di difficolta' "Intensità 1-8": ogni livello aggiunge una regola a quelle prima
-  // 2 soglie +10% :: 3 uno scarto :: 4 Ottico +1 :: 5 noia piu' dura :: 6 piu' minacce
-  // 7 occhi speciali ogni 3 sedute :: 8 tre battiti
-  const MAX_LEVEL = 8;
-  // Posti per le lenti: si parte da 3, all'Ottico se ne comprano altri fino a 5
-  const LENS_SLOTS = 3;
-  const LENS_SLOTS_MAX = 5;
-  const SLOT_PRICE = { 3: 12, 4: 20 }; // prezzo del 4o e del 5o posto
-  // Occhi da sfidare: ognuno ha una regola sua. Si sbloccano in ordine battendo il primo
-  // occhio speciale (seduta 8) con l'occhio precedente.
-  const EYES = {
-    occhio: { name: 'L\'Occhio', iris: null, desc: 'Il primo. Le regole che conosci.' },
-    bambino: { name: 'Occhio Bambino', iris: 'cyan', desc: 'Soglie piu\' basse del 20%, ma dopo ogni battito si consola e la barra scende del 5%.' },
-    stanco: { name: 'Occhio Stanco', iris: 'hazel', desc: 'Si annoia gia\' dalla prima seduta e la noia toglie il doppio. Se crolla quando il contatore segna ancora 3 battiti o piu\': +3 lacrime.' },
-    geloso: { name: 'Occhio Geloso', iris: 'emerald', desc: 'A ogni battito guarda il colore che hai giocato di meno nel battito precedente, e il colore che hai giocato di piu\' vale 1 in meno.' },
-    antico: { name: 'Occhio Antico', iris: 'violet', desc: 'Ricorda le tue file: se nella stessa seduta rigiochi una fila con la stessa sequenza di colori, il colpo vale la meta\'.' },
-    specchio: { name: 'Occhio Specchio', iris: 'cyan', desc: 'Riflette la tua carta piu\' forte: se la fila ha almeno 2 carte, il colpo perde un quarto dei punti della carta migliore.' }
-  };
-  const EYE_ORDER = Object.keys(EYES);
-  // Lenti nuove: si sbloccano con gli obiettivi (le altre sono sempre disponibili)
-  const LENS_LOCK = { contatto: 'catena5', caleidoscopio: 'oneshot', appannata: 'boss1', ciglia: 'nodiscard', lacrimale: 'ricco', incisa: 'colpo200' };
-
-  // Seduta da cui ogni regola entra in gioco (una novità alla volta)
-  const FEATURES = { gaze: 2, shop: 3, intent: 3, noia: 4, lenses: 5, skip: 5, rabbia: 6, curse: 6, special: 7, boss: 8 };
-  // Ciclo di 4 sedute, come i "buio" di Balatro: la tensione sale dentro ogni ciclo
-  const TIERS = ['distratto', 'attento', 'fisso', 'boss'];
-  const TIER_K = { distratto: 0.7, attento: 0.9, fisso: 1.05, boss: 1.15 };
-  const SKIP_REWARDS = ['lacrime', 'card', 'lens', 'discard'];
-  // Soglia adattiva: dalla seduta 6 la soglia e' almeno forza del mazzo x battiti x questa quota
-  const ADAPT_FROM = 6;
-  const ADAPT_K = { distratto: 0.45, attento: 0.55, fisso: 0.65, boss: 0.7 };
-
-  // Intenzioni dell'occhio: a ogni battito annuncia cosa fara' (minacce e occasioni)
-  const INTENTS = {
-    calma: { icon: '. . .', kind: 'neutral', w: 2, say: 'Respiro. Per ora ti lascio fare.', desc: 'Nessun effetto in questo battito.' },
-    socchiude: { icon: '-_-', kind: 'threat', w: 2, say: 'Socchiudo le palpebre. Vedo solo tre cose alla volta.', desc: 'In questo battito la fila ha al massimo 3 carte.' },
-    odio: { icon: '>:(', kind: 'threat', w: 2, say: 'Il colore {c} mi ricorda qualcosa. Non lo sopporto.', desc: 'In questo battito le carte {c} valgono la meta\'.' },
-    furto: { icon: '[x]', kind: 'threat', w: 1.5, say: 'Ti porto via un ricordo. Lo tengo io.', desc: 'Ti ha tolto una carta dalla mano: {card}.' },
-    cieco: { icon: '( )', kind: 'threat', w: 1.5, say: 'Non guardo niente. Non voglio vedere.', desc: 'In questo battito non c\'e\' sguardo (un Lampo lo riaccende).' },
-    lacrime: { icon: 'T_T', kind: 'chance', w: 1.5, say: 'Sto per piangere. Colpiscimi adesso, se hai coraggio.', desc: 'In questo battito il colpo vale x1,5.' },
-    sfida: { icon: '!!', kind: 'chance', w: 1.5, say: 'Fammi vedere una catena vera. Almeno quattro.', desc: 'Se la fila ha una catena di 4 o piu\', il colpo vale x2.' }
-  };
-  const DISCARDS = 2; // scarti per seduta
-
-  // Eventi casuali a inizio battito (dalla seduta 2, circa 1 battito su 9)
-  const EVENTS = {
-    lacrima: { icon: '~', w: 3, title: 'UNA LACRIMA CADE', say: 'Mi e\' scappata una lacrima. Tienila, se ti serve.', desc: '+3 lacrime.' },
-    ricordo: { icon: '*', w: 3, title: 'UN RICORDO RIAFFIORA', say: 'Questa carta... la conosco. Brilla piu\' di prima.', desc: 'Una carta della tua mano guadagna +2 per sempre: {card}.' },
-    eclisse: { icon: '@', w: 2, title: 'ECLISSE', say: 'Si fa buio. Per un attimo vedo tutti i colori insieme.', desc: 'In questo battito lo sguardo vale per tutti i colori.' },
-    sbatte: { icon: '-', w: 2, title: 'BATTITO IMPROVVISO', say: 'Ho sbattuto le palpebre. Il mondo si e\' rimescolato.', desc: 'Hai una mano nuova.' },
-    adrenalina: { icon: '!', w: 1, title: 'ADRENALINA', say: 'Il cuore accelera. Il tuo, o il mio?', desc: '+1 battito in questa seduta.' }
-  };
-
+  // Novita': ogni regola si spiega una volta, quando entra in gioco
   const NEWS = {
-    gaze: {
-      title: 'Lo sguardo',
-      text: 'Da ora l\'occhio <b>fissa un colore</b> a ogni battito: lo vedi dal lato verso cui guarda. Le carte di quel colore valgono <b>il doppio</b>.'
-    },
     shop: {
       title: 'L\'Ottico',
-      text: 'Ogni seduta vinta ti dà <b>Lacrime</b> (di più se avanzi battiti). Tra una seduta e l\'altra le spendi dall\'Ottico per comprare carte più forti o dimenticarne una debole. Alcune carte hanno un <b>effetto</b> scritto in basso (bordo =====): passaci sopra col mouse per leggerlo.'
-    },
-    noia: {
-      title: 'La noia',
-      text: 'Se un battito fa <b>meno del 12% della soglia</b>, l\'occhio ride di te e <b>recupera</b> l\'8% della barra.'
-    },
-    lenses: {
-      title: 'Le lenti',
-      text: 'L\'Ottico ora vende <b>lenti</b>: bonus permanenti che restano con te per tutta la partita. Ne puoi portare 3, e all\'Ottico puoi comprare altri posti con le lacrime, fino a 5. Arrivano anche effetti più forti: Pupilla, Lampo e Bicolore.'
-    },
-    rabbia: {
-      title: 'La rabbia',
-      text: 'Quando l\'occhio è oltre metà barra si <b>arrabbia e socchiude le palpebre</b>: la fila si accorcia a <b>4 carte</b>.'
-    },
-    special: {
-      title: 'Carte speciali',
-      text: 'All\'Ottico compaiono la <b>Lacrima</b> (prende il colore della carta prima e continua la catena) e il <b>Battito</b> (scarta la mano e ne peschi una nuova, senza occupare la fila).'
+      text: 'Ogni seduta vinta ti da\' <b>lacrime</b> (di piu\' se avanzi battiti). Tra una seduta e l\'altra le spendi dall\'Ottico: carte nuove, e una carta da dimenticare. Passa sopra una carta per leggere cosa fa.'
     },
     intent: {
       title: 'Le intenzioni',
-      text: 'Da ora a ogni battito l\'occhio <b>annuncia cosa fara\'</b>: lo leggi sotto la barra. A volte e\' una <b>minaccia</b> (fila corta, un colore che odia, una carta rubata), a volte un\'<b>occasione</b> (colpo x1,5, oppure colpo x2 se fai una catena da 4).'
+      text: 'Da ora a ogni battito l\'occhio <b>annuncia cosa fara\'</b>: lo leggi sotto le barre. A volte e\' una <b>minaccia</b> (meno occhiate, una famiglia che odia, una carta rubata, niente segni), a volte un\'<b>occasione</b> (piange di piu\', oppure i segni consumati valgono il doppio).'
+    },
+    noia: {
+      title: 'La noia',
+      text: 'Se in un battito l\'occhio <b>piange troppo poco</b>, si annoia, ride di te e la Tristezza <b>scende</b> un po\'.'
+    },
+    lenses: {
+      title: 'Le lenti',
+      text: 'L\'Ottico ora vende <b>lenti</b>: bonus permanenti che restano con te per tutta la partita. Ne puoi portare 3, e all\'Ottico puoi comprare altri posti con le lacrime, fino a 5.'
+    },
+    special: {
+      title: 'Carte speciali',
+      text: 'All\'Ottico compaiono le carte <b>speciali</b>: lo <b>Specchio</b> raddoppia il segno piu\' forte, la <b>Lacrima</b> aggiunge un segno di ogni tipo, il <b>Battito</b> ti da\' una mano nuova senza usare occhiate.'
     },
     skip: {
       title: 'Il ciclo dello sguardo',
-      text: 'Le sedute vanno a cicli di 4: <b>distratto</b> (soglia bassa), <b>attento</b>, <b>fisso</b> (soglia alta) e, dalla seduta 8, un <b>occhio speciale</b>. Le sedute distratte e attente si possono <b>saltare</b>: non le giochi, ricevi subito un premio e passi lo stesso dall\'Ottico.'
+      text: 'Le sedute vanno a cicli di 4: <b>distratto</b> (soglia bassa), <b>attento</b>, <b>fisso</b> (soglia alta, e arriva gia\' irritato) e, dalla seduta 8, un <b>occhio speciale</b>. Le sedute distratte e attente si possono <b>saltare</b>: non le giochi, ricevi subito un premio e passi lo stesso dall\'Ottico.'
     },
     curse: {
       title: 'Oggetti maledetti',
@@ -149,888 +77,8 @@
       text: 'Dalla seduta 8, e poi ogni 4 sedute, arriva un occhio diverso con una regola tutta sua. Il gioco non finisce: le soglie salgono sempre. Fin dove arrivi?'
     }
   };
-
-  const BOSSES = {
-    rettile: { name: 'Occhio di Rettile', morph: 'reptile', iris: 'hazel', desc: 'Le carte di un colore diverso dallo sguardo valgono la metà.' },
-    bionico: { name: 'Occhio Bionico', morph: 'bionic', iris: 'emerald', desc: 'Il moltiplicatore non supera mai x3.' },
-    ciclope: { name: 'Occhio Ciclope', morph: 'human', iris: 'violet', desc: 'Fissa un solo colore per tutta la seduta: le carte di quel colore non superano x2 di catena.' },
-    cieco: { name: 'Occhio Cieco', morph: 'human', iris: 'cyan', desc: 'Non guarda nessun colore: niente sguardo, nemmeno col Lampo. In cambio, le carte da x2 di catena in su hanno +1 al moltiplicatore.' },
-    bendato: { name: 'Occhio Bendato', morph: 'reptile', iris: 'hazel', desc: 'Non vedi i punti delle carte finche\' non chiudi lo sguardo.' }
-  };
-
-  const LENSES = {
-    lenteC: { name: 'Lente Ciano', desc: 'Le carte (o) Ciano valgono +2.' },
-    lenteA: { name: 'Lente Ambra', desc: 'Le carte (^) Ambra valgono +2.' },
-    lenteV: { name: 'Lente Viola', desc: 'Le carte (*) Viola valgono +2.' },
-    monocolo: { name: 'Monocolo', desc: 'La prima carta della fila vale il doppio.' },
-    spessa: { name: 'Lente spessa', desc: 'Le carte del colore guardato valgono x3 invece di x2.' },
-    prisma: { name: 'Prisma', desc: 'Quando una catena arriva a 4 carte, +40 punti.' },
-    sole: { name: 'Occhiali da sole', desc: 'Ogni carta vale +1, e la noia e la rabbia non ti toccano piu\'.' },
-    bifocale: { name: 'Bifocale', desc: '+1 battito in ogni seduta.' },
-    graffiata: { name: 'Lente graffiata', desc: 'Le carte normali da 1 e da 2 valgono 5.' },
-    contatto: { name: 'Lente a contatto', desc: 'Le carte della prima catena della fila hanno +1 al moltiplicatore.' },
-    caleidoscopio: { name: 'Caleidoscopio', desc: 'Ogni colore diverso nella fila da\' +6 punti al colpo.' },
-    appannata: { name: 'Lente appannata', desc: 'Il colpo vale il 40% in piu\', ma non vedi i punti finche\' non chiudi lo sguardo.' },
-    ciglia: { name: 'Ciglia finte', desc: 'In mano hai 6 carte invece di 5.' },
-    lacrimale: { name: 'Lente lacrimale', desc: 'Ogni seduta vinta ti da\' 7 lacrime in piu\'.' },
-    incisa: { name: 'Lente incisa', desc: 'Le carte con un effetto hanno +2 al numero.' },
-    // MALEDETTE: piu' forti, con un difetto, e non si tolgono
-    vetro: { curse: true, name: 'Occhio di vetro', desc: 'Le carte del colore guardato valgono x4 invece di x2. Ma tutte le altre valgono la meta\'.' },
-    insanguinata: { curse: true, name: 'Lente insanguinata', desc: 'Ogni colpo vale il 50% in piu\'. Ma dopo ogni battito la barra scende dell\'8%.' },
-    crepata: { curse: true, name: 'Lente crepata', desc: 'Ogni carta ha +1 al moltiplicatore. Ma la fila ha un posto in meno.' },
-    nero: { curse: true, name: 'Monocolo nero', desc: 'La prima carta della fila vale x3. Ma l\'ultima, se non e\' anche la prima, vale 0.' },
-    pesante: { curse: true, name: 'Lente pesante', desc: '+2 battiti in ogni seduta. Ma la fila ha un posto in meno.' }
-  };
-
-  const SPECIALS = {
-    lacrima: { name: 'LACRIMA', foot: '~LACRIMA~', value: 3, note: 'Continua la catena di qualsiasi colore', price: 4 },
-    battito: { name: 'BATTITO', foot: '~BATTITO~', value: 0, note: 'Scarta la mano e ne peschi una nuova. Non va in fila', price: 3 },
-    lacrimanera: { curse: true, name: 'LACRIMA NERA', foot: '~ NERA! ~', value: 9, note: 'Vale 9 e continua ogni catena. Ma l\'occhio si offende: nel battito dopo la fila ha al massimo 3 carte', price: 3 }
-  };
-
-  // Effetti stampati su carte colorate: continuano le catene come le carte normali.
-  // label: 9 caratteri esatti, e' la riga in basso della carta ASCII.
-  const SHORT = {
-    eco: 'ripete la carta prima', ciglio: '+2 carte al battito dopo', slancio: 'la catena sale di 2',
-    pupilla: 'la prossima vale x2', lampo: 'sposta lo sguardo qui', bicolore: 'vale per 2 colori',
-    lacrima: 'continua ogni catena', battito: 'nuova mano',
-    lacrimanera: 'vale 9, poi l\'occhio si offende', spina: '+4, ma spezza la catena', azzardo: '1 colore x2, piu\' colori x0,75'
-  };
-  const EFFECTS = {
-    eco:      { label: '  ~ECO~  ', name: 'Eco', desc: 'Oltre ai suoi punti, ripete i punti della carta subito prima.', from: 3, price: 2 },
-    ciglio:   { label: ' CIGLIO+ ', name: 'Ciglio', desc: 'Al prossimo battito hai 2 carte in piu\' in mano.', from: 3, price: 2 },
-    slancio:  { label: ' SLANCIO ', name: 'Slancio', desc: 'Fa salire la catena di 2 invece che di 1: lei e tutte le carte dopo nella stessa catena hanno +1 al moltiplicatore. Funziona solo il primo Slancio della fila: un secondo vale come una carta normale.', from: 3, price: 2 },
-    pupilla:  { label: 'PUPILLA2x', name: 'Pupilla', desc: 'La carta giocata dopo vale il doppio.', from: 5, price: 3 },
-    lampo:    { label: ' LAMPO!  ', name: 'Lampo', desc: 'In questo battito l\'occhio guarda il colore di questa carta, anche per le carte messe prima.', from: 5, price: 3 },
-    bicolore: { label: 'BICOLORE ', name: 'Bicolore', desc: 'Ha due colori: continua la catena di entrambi.', from: 5, price: 3 },
-    spina: { curse: true, label: ' SPINA!  ', name: 'Spina', desc: 'Vale +4. Ma spezza la catena: la carta dopo riparte da x1.', from: 6, price: 1 },
-    azzardo: { curse: true, label: 'AZZARDO? ', name: 'Azzardo', desc: 'Se la fila ha un solo colore il colpo vale x2. Se ne ha di piu\', vale tre quarti.', from: 6, price: 1 }
-  };
-
-  // Esempi pratici per la scheda della carta e il catalogo
-  // Frase semplice che accompagna l'esempio con le mini carte
-  const EXAMPLES = {
-    base: 'Tre carte ciano di fila: la catena sale a ogni carta. Se in mezzo cambi colore, la catena riparte da x1.',
-    eco: 'Mettila dopo una carta dello stesso colore, cosi\' la catena continua: oltre ai suoi punti ripete quelli della carta prima.',
-    ciglio: 'Non cambia i punti di questo battito: in quello dopo hai 7 carte in mano invece di 5.',
-    slancio: 'Fa salire la catena di 2: lei e tutte le carte dopo hanno un moltiplicatore in piu\'. Rende di piu\' come prima carta della fila. Se ne giochi due nello stesso battito, il secondo vale come una carta normale.',
-    pupilla: 'Raddoppia la carta che metti subito dopo: mettila prima della tua carta piu\' forte.',
-    lampo: 'Qui l\'occhio guardava il viola: la Lampo ciano sposta lo sguardo sul ciano e tutte le ciano del battito valgono doppio.',
-    bicolore: 'Ha due colori: la carta dopo puo\' essere dell\'uno o dell\'altro senza spezzare la catena.',
-    lacrima: 'Continua la catena di qualsiasi colore: la tiene viva anche quando non hai la carta giusta.',
-    battito: 'Non va nella fila: scarta la tua mano e ne peschi 5 nuove.',
-    lacrimanera: 'Come la Lacrima continua ogni catena, ma vale 9. Il prezzo: nel battito dopo l\'occhio socchiude, e la fila ha solo 3 posti.',
-    spina: 'Vale 4 in piu\', ma la carta dopo di lei riparte da x1: mettila in fondo alla catena.',
-    azzardo: 'Con una fila di un solo colore il colpo raddoppia. Con colori misti vale solo tre quarti.'
-  };
-
-  // Esempi con le mini carte: i punti si calcolano con le regole vere del gioco
-  // [colore, valore, effetto, secondo colore]; colore 'x' = carta speciale
-  const EXAMPLE_ROWS = {
-    base: { row: [['c', 2], ['c', 3], ['c', 4]], without: [['c', 2], ['a', 3], ['c', 4]], broken: true },
-    eco: { row: [['c', 3], ['c', 4, 'eco']], without: [['c', 3], ['c', 4]] },
-    slancio: { row: [['c', 2, 'slancio'], ['c', 3], ['c', 4]], without: [['c', 2], ['c', 3], ['c', 4]] },
-    pupilla: { row: [['a', 3, 'pupilla'], ['a', 4]], without: [['a', 3], ['a', 4]] },
-    lampo: { row: [['c', 3, 'lampo'], ['c', 4]], without: [['c', 3], ['c', 4]], gaze: 'v' },
-    bicolore: { row: [['c', 2, 'bicolore', 'a'], ['a', 3], ['a', 4]], without: [['c', 2], ['a', 3], ['a', 4]] },
-    lacrima: { row: [['c', 3], ['x', 3, 'lacrima'], ['c', 4]], without: [['c', 3], ['a', 3], ['c', 4]] },
-    ciglio: { single: ['c', 3, 'ciglio'] },
-    battito: { single: ['x', 0, 'battito'] },
-    lacrimanera: { row: [['c', 3], ['x', 9, 'lacrimanera'], ['c', 4]], without: [['c', 3], ['x', 3, 'lacrima'], ['c', 4]] },
-    spina: { row: [['c', 3], ['c', 4, 'spina'], ['c', 5]], without: [['c', 3], ['c', 4], ['c', 5]] },
-    azzardo: { single: ['a', 5, 'azzardo'] }
-  };
-
-  // Doni iniziali: si sbloccano battendo il record (seduta raggiunta) e se ne sceglie uno a partita
-  const GIFTS = [
-    { id: 'eco', need: 3, name: 'Eco nel mazzo', desc: 'Parti con una carta Eco ciano da 3.' },
-    { id: 'pupilla', need: 5, name: 'Pupilla nel mazzo', desc: 'Parti con una carta Pupilla ambra da 4.' },
-    { id: 'lente', need: 7, name: 'Lente in tasca', desc: 'Parti con una lente a caso.' },
-    { id: 'lacrime', need: 9, name: 'Lacrime da parte', desc: 'Parti con 15 lacrime per il primo Ottico.' },
-    { id: 'bicolore', need: 12, name: 'Doppio colore', desc: 'Parti con due carte Bicolore da 5.' },
-    { id: 'patto', need: 10, name: 'Patto oscuro', desc: 'Parti con una lente maledetta a caso.' },
-    { id: 'lucido', need: 14, name: 'Occhio lucido', desc: '+2 scarti in ogni seduta.' },
-    { id: 'slancio', need: 16, name: 'Slancio e pupilla', desc: 'Parti con uno Slancio e una Pupilla di colori diversi, da 4 o 5.' },
-    { id: 'posto', need: 18, name: 'Tasca in piu\'', desc: 'Parti con 4 posti per le lenti.' },
-    { id: 'cuore', need: 20, name: 'Cuore saldo', desc: '+1 battito nelle prime 4 sedute.' }
-  ];
-
-  /* ========================================================================
-     REGOLE
-     ======================================================================== */
-  let uid = 1;
-  const mk = (color, value, kind = 'normal', fx = null, color2 = null) => ({ uid: uid++, color, value, kind, fx, color2 });
-
-  const R = {
-    fxHandler: null,
-    fx(kind, ...args) { if (R.fxHandler) R.fxHandler(kind, ...args); },
-
-    has(G, f) { return (f === 'noia' && G.eye === 'stanco') || G.seduta >= FEATURES[f]; },
-    lv(G, k) { return (G.level || 1) >= k; },
-    // Posto nel ciclo: 1a distratto, 2a attento, 3a fisso, 4a occhio speciale (dalla seduta 8; prima, fisso)
-    tier(n) {
-      const pos = (n - 1) % 4;
-      return pos === 3 ? (n >= FEATURES.boss ? 'boss' : 'fisso') : TIERS[pos];
-    },
-    // Soglia della curva fissa (senza tener conto del mazzo)
-    curveOf(G, n) {
-      const tr = R.tier(n);
-      let k = R.levelK(G, tr) * TIER_K[tr];
-      if (R.lv(G, 8)) k *= 0.75; // Intensità 8: 3 battiti, ma soglie piu' basse
-      return Math.max(5, Math.round((targetFor(n) * k) / 5) * 5);
-    },
-    levelK(G, tr) {
-      let k = R.lv(G, 2) ? 1.1 : 1;
-      if (G.eye === 'bambino') k *= 0.8;
-      if (tr === 'boss' && R.lv(G, 7)) k *= 1.2;
-      return k;
-    },
-    // Soglia vera: la curva, oppure di piu' se il mazzo e' forte. La forza usata e' quella
-    // misurata a inizio della seduta prima (gli acquisti contano una seduta dopo) e non scende mai.
-    adaptOf(G, n) {
-      if (n < ADAPT_FROM || !G.powerRef) return 0;
-      const tr = R.tier(n);
-      return Math.round((G.powerRef * R.blinksFor(G) * ADAPT_K[tr] * R.levelK(G, tr)) / 5) * 5;
-    },
-    targetOf(G, n) { return Math.max(R.curveOf(G, n), R.adaptOf(G, n)); },
-    blinksFor(G) { return (R.lv(G, 8) ? 3 : BATTITI) + (R.lens(G, 'bifocale') ? 1 : 0) + (R.lens(G, 'pesante') ? 2 : 0); },
-    // Forza del mazzo: il miglior colpo medio con una mano pescata a caso
-    // (sguardo a caso, senza boss, intenzioni ed eventi)
-    deckPower(G) {
-      const pool = G.deck.filter((c) => c.kind !== 'battito');
-      if (!pool.length) return 0;
-      const size = Math.min(R.handSize(G), pool.length);
-      const T = Object.assign({}, G, { intent: null, event: null, boss: null, memory: [], jealousOf: null, score: 0, target: 1, row: [] });
-      const samples = size > 5 ? 10 : 20;
-      let sum = 0;
-      for (let s = 0; s < samples; s++) {
-        T.gaze = R.has(G, 'gaze') ? pick(COLORS) : null;
-        sum += R.bestStrike(T, shuffle(pool.slice()).slice(0, size));
-      }
-      return sum / samples;
-    },
-    // Il colpo piu' forte possibile con queste carte: prova tutti gli ordini
-    bestStrike(G, cards) {
-      const max = R.rowMax(G);
-      const used = new Array(cards.length).fill(false);
-      const seq = [];
-      let best = 0;
-      (function dfs() {
-        if (seq.length) best = Math.max(best, R.rowPoints(G, seq).total);
-        if (seq.length >= max) return;
-        for (let i = 0; i < cards.length; i++) {
-          if (used[i]) continue;
-          used[i] = true; seq.push(cards[i]); dfs(); seq.pop(); used[i] = false;
-        }
-      })();
-      return best;
-    },
-    // Occhi speciali: alla seduta 8, poi ogni 4 sedute
-    isBoss(G, n) { return R.tier(n) === 'boss'; },
-    // Le sedute distratte e attente si possono saltare, in cambio di un premio (dalla seduta 5)
-    canSkip(G) {
-      return G.mode === 'play' && G.seduta >= FEATURES.skip && R.tier(G.seduta) === 'distratto'
-        && !G.row.length && G.battiti === G.maxBattiti && G.score === 0 && !!G.skipRewards;
-    },
-    // due premi: il primo per la seduta distratta, il secondo per l'attenta
-    rollSkipRewards(G) {
-      const a = R.rollSkipReward(G, null);
-      const b = R.rollSkipReward(G, a);
-      G.skipRewards = [a, b];
-    },
-    rollSkipReward(G, other) {
-      let kind = pick(SKIP_REWARDS);
-      const freeSlots = (G.lensSlots || LENS_SLOTS) - G.lenses.length - (other && other.kind === 'lens' ? 1 : 0);
-      if (kind === 'lens' && (freeSlots <= 0 || G.seduta < FEATURES.lenses)) kind = 'lacrime';
-      const r = { kind };
-      if (kind === 'lacrime') r.n = 15 + 2 * G.seduta;
-      if (kind === 'card') {
-        const pool = Object.keys(EFFECTS).filter((k) => !EFFECTS[k].curse && G.seduta >= EFFECTS[k].from);
-        r.card = mk(pick(COLORS), pick([6, 7, 8]), 'normal', pick(pool));
-        if (r.card.fx === 'bicolore') r.card.color2 = pick(COLORS.filter((c) => c !== r.card.color));
-      }
-      if (kind === 'lens') r.lens = pick(R.lensPool(G).filter((id) => !G.lenses.includes(id) && !(other && other.lens === id)));
-      if (kind === 'lens' && !r.lens) { r.kind = 'lacrime'; r.n = 15 + 2 * G.seduta; }
-      return r;
-    },
-    // salta 1 (la distratta) o 2 sedute (distratta e attenta), prendendo i premi corrispondenti
-    skipSeduta(G, count = 1) {
-      if (!R.canSkip(G)) return false;
-      const n = Math.max(1, Math.min(2, count));
-      let discards = 0;
-      for (const r of G.skipRewards.slice(0, n)) {
-        if (r.kind === 'lacrime') G.lacrime += r.n;
-        else if (r.kind === 'card') G.deck.push(r.card);
-        else if (r.kind === 'lens') G.lenses.push(r.lens);
-        else if (r.kind === 'discard') discards += 3;
-      }
-      G.stats.skipped = (G.stats.skipped || 0) + n;
-      G.discard.push(...G.hand, ...G.row);
-      G.bonusDiscardNext = discards;
-      // dall'Ottico ci vai lo stesso: poi si riparte dalla seduta dopo quelle saltate
-      G.seduta += n - 1;
-      G.hand = [];
-      G.row = [];
-      G.mode = 'shop';
-      R.openShop(G);
-      return true;
-    },
-    lensPool(G) { return Object.keys(LENSES).filter((id) => !LENSES[id].curse && (!LENS_LOCK[id] || (G.unlocked || []).includes(id))); },
-    handSize(G) { return HAND + (R.lens(G, 'ciglia') ? 1 : 0); },
-    isTear(c) { return c.kind === 'lacrima' || c.kind === 'lacrimanera'; },
-    lens(G, id) { return G.lenses.includes(id); },
-    progress(G) { return G.target ? G.score / G.target : 0; },
-    rowMax(G) {
-      let m = R.has(G, 'rabbia') && R.progress(G) >= 0.5 && !R.lens(G, 'sole') ? 4 : 5;
-      if (G.intent && G.intent.id === 'socchiude') m = Math.min(m, 3);
-      if (R.lens(G, 'crepata')) m -= 1;
-      if (R.lens(G, 'pesante')) m -= 1;
-      return m;
-    },
-
-    newRun(level = 1, unlocked = [], eye = 'occhio') {
-      const deck = [];
-      for (const c of COLORS) for (let v = 1; v <= 4; v++) deck.push(mk(c, v));
-      const G = {
-        seduta: 0, target: 0, score: 0, battiti: 0, beatPts: 0,
-        deck, drawPile: [], hand: [], row: [], discard: [],
-        lacrime: 0, lenses: [], gaze: null, boss: null,
-        mode: 'play', shop: null, removedThisShop: false,
-        lastGain: 0, stats: { cards: 0, best: 0, total: 0, bestHit: 0 },
-        level: clamp(level, 1, MAX_LEVEL), unlocked: unlocked.slice(), eye: EYES[eye] ? eye : 'occhio', lensSlots: LENS_SLOTS
-      };
-      R.startSeduta(G, 1);
-      return G;
-    },
-
-    startSeduta(G, n) {
-      G.seduta = n;
-      G.target = R.targetOf(G, n);
-      G.curve = R.curveOf(G, n);
-      G.adapted = G.target > G.curve;
-      // la forza misurata adesso decide la soglia della seduta dopo (e non scende mai)
-      G.powerRef = Math.max(G.powerRef || 0, R.deckPower(G));
-      G.sedHits = [];
-      G.score = 0;
-      G.beatPts = 0;
-      G.maxBattiti = (R.lv(G, 8) ? 3 : BATTITI) + (R.lens(G, 'bifocale') ? 1 : 0) + (R.lens(G, 'pesante') ? 2 : 0) + (G.giftHeart && n <= 4 ? 1 : 0);
-      G.battiti = G.maxBattiti;
-      G.boss = R.isBoss(G, n) ? pick(Object.keys(BOSSES)) : null;
-      G.usedDiscard = false;
-      G.playedColors = [];
-      G.memory = [];
-      G.offended = false;
-      G.lastCount = null;
-      G.jealousOf = null;
-      G.drawPile = shuffle(G.deck.slice());
-      G.hand = [];
-      G.row = [];
-      G.discard = [];
-      G.mode = 'play';
-      G.discards = (R.lv(G, 3) ? 1 : DISCARDS) + (G.giftDiscard || 0) + (G.bonusDiscardNext || 0);
-      G.bonusDiscardNext = 0;
-      G.skipRewards = null;
-      G.skipOffered = false;
-      if (G.seduta >= FEATURES.skip && R.tier(n) === 'distratto') R.rollSkipRewards(G);
-      G.bossColor = G.boss === 'ciclope' ? pick(COLORS) : null;
-      G.adrenaline = 0;
-      G.event = null;
-      G.oneShot = false;
-      R.drawTo(G, R.handSize(G));
-      R.rollGaze(G);
-      R.rollIntent(G);
-    },
-
-    // Sceglie l'intenzione dell'occhio per questo battito
-    rollIntent(G) {
-      G.intent = null;
-      if (G.offended) { G.offended = false; G.intent = { id: 'socchiude' }; return; }
-      if (!R.has(G, 'intent')) return;
-      const pool = Object.keys(INTENTS).filter((id) =>
-        (id !== 'cieco' || R.has(G, 'gaze')) && (id !== 'furto' || G.hand.length > 3));
-      // Le minacce si fanno piu' frequenti con le sedute; all'inizio prevalgono calma e occasioni
-      const threat = clamp(0.35 + G.seduta * 0.07, 0.35, 1.2) * (R.lv(G, 6) ? 1.5 : 1);
-      const wOf = (id) => INTENTS[id].w * (INTENTS[id].kind === 'threat' ? threat : 1);
-      const total = pool.reduce((a, id) => a + wOf(id), 0);
-      let r = Math.random() * total;
-      let id = pool[pool.length - 1];
-      for (const k of pool) { if (r < wOf(k)) { id = k; break; } r -= wOf(k); }
-      G.intent = { id };
-      if (id === 'odio') G.intent.color = pick(COLORS);
-      if (id === 'furto') {
-        const i = Math.floor(Math.random() * G.hand.length);
-        const card = G.hand.splice(i, 1)[0];
-        G.discard.push(card);
-        G.intent.stolen = card;
-      }
-    },
-
-    rollEvent(G) {
-      G.event = null;
-      if (G.seduta < 2 || Math.random() > 0.11) return;
-      const ids = Object.keys(EVENTS);
-      const total = ids.reduce((a, id) => a + EVENTS[id].w, 0);
-      let r = Math.random() * total;
-      let id = ids[0];
-      for (const k of ids) { if (r < EVENTS[k].w) { id = k; break; } r -= EVENTS[k].w; }
-      G.event = { id };
-      if (id === 'lacrima') G.lacrime += 3;
-      else if (id === 'adrenalina') { G.battiti += 1; G.adrenaline = (G.adrenaline || 0) + 1; }
-      else if (id === 'ricordo') {
-        const pool = G.hand.filter((c) => c.kind === 'normal' && c.value < 9);
-        if (!pool.length) { G.event = null; return; }
-        const c = pick(pool);
-        c.value = Math.min(9, c.value + 2);
-        c.up = (c.up || 0) + 2;
-        G.event.card = c;
-      } else if (id === 'sbatte') {
-        const n = G.hand.length;
-        G.discard.push(...G.hand);
-        G.hand = [];
-        R.drawTo(G, n);
-      }
-      R.fx('event', G.event);
-    },
-
-    // Scarto: fino a 3 carte dalla mano tornano negli scarti e se ne pescano altrettante
-    discardCards(G, uids) {
-      if (G.mode !== 'play' || G.discards <= 0 || !uids.length) return false;
-      const take = G.hand.filter((c) => uids.includes(c.uid)).slice(0, 3);
-      if (!take.length) return false;
-      G.hand = G.hand.filter((c) => !take.includes(c));
-      G.discard.push(...take);
-      for (let k = 0; k < take.length; k++) {
-        if (!G.drawPile.length) { G.drawPile = shuffle(G.discard.filter((c) => !take.includes(c))); G.discard = take.slice(); }
-        if (G.drawPile.length) G.hand.push(G.drawPile.pop());
-      }
-      G.discards--;
-      G.usedDiscard = true;
-      return true;
-    },
-
-    rollGaze(G) {
-      G.gaze = !R.has(G, 'gaze') || G.boss === 'cieco' ? null : G.boss === 'ciclope' ? G.bossColor : pick(COLORS);
-      // Occhio Geloso: guarda il colore che hai trascurato nel battito prima
-      if (G.gaze && G.eye === 'geloso' && G.lastCount && G.boss !== 'ciclope') {
-        const min = Math.min(...COLORS.map((c) => G.lastCount[c] || 0));
-        G.gaze = pick(COLORS.filter((c) => (G.lastCount[c] || 0) === min));
-      }
-    },
-
-    drawTo(G, n) {
-      while (G.hand.length < n) {
-        if (!G.drawPile.length) {
-          if (!G.discard.length) break;
-          G.drawPile = shuffle(G.discard);
-          G.discard = [];
-        }
-        G.hand.push(G.drawPile.pop());
-      }
-    },
-
-    // Catene: per ogni carta della fila, lunghezza della catena e colori che la tengono viva.
-    // Una carta Bicolore ha due colori; la Lacrima vale come qualsiasi colore.
-    colorsOf(card) {
-      if (card.kind === 'lacrima' || card.kind === 'lacrimanera') return null;
-      return card.color2 ? [card.color, card.color2] : [card.color];
-    },
-    chains(row) {
-      const out = [];
-      let cur = null; // colori che possono continuare la catena (null = qualsiasi)
-      let chain = 0;
-      let prev = null;
-      let surged = false; // solo il primo Slancio della fila conta: gli altri sono carte normali
-      for (const card of row) {
-        if (prev && prev.fx === 'spina') { chain = 0; cur = null; }
-        prev = card;
-        const own = R.colorsOf(card);
-        if (own === null) {
-          chain = chain === 0 ? 1 : chain + 1;
-        } else {
-          const meet = chain === 0 ? [] : cur === null ? own : own.filter((c) => cur.includes(c));
-          if (meet.length) { chain++; cur = meet; } else { chain = 1; cur = own; }
-        }
-        // Slancio conta come due anelli: alza lei e tutte le carte dopo nella stessa catena
-        const surge = card.fx === 'slancio' && !surged;
-        if (surge) { chain++; surged = true; }
-        const colors = cur ? cur.slice() : COLORS.slice();
-        out.push({ chain, colors, color: colors[0], surge });
-      }
-      return out;
-    },
-
-    valueOf(G, card, colors) {
-      let v = card.value;
-      if (R.lens(G, 'graffiata') && card.kind === 'normal' && v <= 2) v = 5;
-      if (R.lens(G, 'incisa') && card.fx) v += 2;
-      if (R.lens(G, 'sole')) v += 1;
-      if (card.fx === 'spina') v += 4;
-      if (G.eye === 'geloso' && G.jealousOf && card.color === G.jealousOf && card.kind === 'normal') v = Math.max(1, v - 1);
-      const LENS_OF = { c: 'lenteC', a: 'lenteA', v: 'lenteV' };
-      if (colors.some((c) => R.lens(G, LENS_OF[c]))) v += 2;
-      return v;
-    },
-
-    // Colore guardato per questa fila: una carta Lampo lo sposta per tutto il battito
-    gazeFor(G, row) {
-      if (!R.has(G, 'gaze')) return G.gaze;
-      if (G.boss === 'cieco') return null;
-      let g = G.intent && G.intent.id === 'cieco' ? null : G.gaze;
-      for (const c of row) if (c.fx === 'lampo') g = c.color;
-      return g;
-    },
-
-    // Questa carta fa parte della prima catena del battito? (per la Lente a contatto)
-    inFirstChain(row, i) {
-      const chs = R.chains(row);
-      for (let j = 1; j <= i; j++) if (chs[j].chain <= (chs[j].surge ? 2 : 1)) return false;
-      return true;
-    },
-    multAt(G, row, i, info) {
-      const card = row[i];
-      let mult = info.chain;
-      if (G.boss === 'ciclope' && (R.colorsOf(card) || []).includes(G.bossColor)) mult = Math.min(mult, 2);
-      if (G.boss === 'cieco' && info.chain >= 2) mult += 1;
-      if (R.lens(G, 'contatto') && R.inFirstChain(row, i)) mult += 1;
-      if (R.lens(G, 'crepata')) mult += 1;
-      if (G.boss === 'bionico') mult = Math.min(mult, 3);
-      return mult;
-    },
-    rowSig(row) { return row.map((c) => (R.isTear(c) ? 'x' : c.color + (c.color2 || ''))).join(''); },
-    hidden(G) { return G.boss === 'bendato' || R.lens(G, 'appannata'); },
-
-    pointsAt(G, row, i) {
-      const info = R.chains(row)[i];
-      const card = row[i];
-      const gaze = R.gazeFor(G, row);
-      const mult = R.multAt(G, row, i, info);
-      const inGaze = (G.event && G.event.id === 'eclisse') || (!!gaze && info.colors.includes(gaze));
-      let pts = R.valueOf(G, card, info.colors) * mult;
-      if (inGaze) pts *= R.lens(G, 'vetro') ? 4 : R.lens(G, 'spessa') ? 3 : 2;
-      else if (R.lens(G, 'vetro') && gaze) pts = Math.floor(pts * 0.5);
-      if (G.boss === 'rettile' && !inGaze) pts = Math.floor(pts / 2);
-      if (G.intent && G.intent.id === 'odio' && info.colors.length === 1 && info.colors[0] === G.intent.color) pts = Math.floor(pts / 2);
-      if (i > 0 && row[i - 1].fx === 'pupilla') pts *= 2;
-      if (i === 0 && R.lens(G, 'monocolo')) pts *= 2;
-      if (i === 0 && R.lens(G, 'nero')) pts *= 3;
-      if (R.lens(G, 'nero') && row.length > 1 && i === row.length - 1) pts = 0;
-      if (info.chain >= 4 && R.lens(G, 'prisma') && (i === 0 || R.chains(row)[i - 1].chain < 4)) pts += 40; // una volta, quando la catena arriva a 4
-      if (card.fx === 'eco' && i > 0) pts += R.pointsAt(G, row, i - 1).pts;
-      return { pts, mult, color: inGaze ? gaze : info.color };
-    },
-
-    // Totale previsto della fila: i danni partono solo quando si chiude lo sguardo
-    rowPoints(G, row = G.row) {
-      const list = row.map((_, i) => R.pointsAt(G, row, i).pts);
-      let total = list.reduce((a, b) => a + b, 0);
-      let bonus = 1;
-      if (G.intent && G.intent.id === 'lacrime') bonus = 1.5;
-      if (G.intent && G.intent.id === 'sfida' && row.length && Math.max(...R.chains(row).map((c) => c.chain)) >= 4) bonus = 2;
-      if (R.lens(G, 'caleidoscopio')) {
-        const cols = new Set();
-        for (const c of row) for (const col of R.colorsOf(c) || []) cols.add(col);
-        total += cols.size * 6;
-      }
-      if (R.lens(G, 'appannata')) bonus *= 1.4;
-      if (R.lens(G, 'insanguinata')) bonus *= 1.5;
-      let gamble = 0;
-      if (row.some((c) => c.fx === 'azzardo')) {
-        const cols = new Set();
-        for (const c of row) for (const col of R.colorsOf(c) || []) cols.add(col);
-        gamble = cols.size <= 1 ? 2 : 0.75;
-        bonus *= gamble;
-      }
-      let repeat = false;
-      let mirror = 0;
-      if (G.eye === 'antico' && row.length && (G.memory || []).includes(R.rowSig(row))) { bonus *= 0.5; repeat = true; }
-      if (G.eye === 'specchio' && list.length >= 2) { mirror = Math.floor(Math.max(...list) / 4); total -= mirror; }
-      total = Math.max(0, Math.round(total * bonus));
-      return { list, total, bonus, repeat, mirror, gamble };
-    },
-
-    preview(G, card) {
-      if (card.kind === 'battito') return null;
-      const row = G.row.concat([card]);
-      const p = R.pointsAt(G, row, row.length - 1);
-      // col Monocolo nero l'ultima vale 0, ma la carta prima torna a valere: conta la differenza
-      if (R.lens(G, 'nero') && G.row.length) return Object.assign({}, p, { pts: R.rowGain(G, row) });
-      return p;
-    },
-    rowGain(G, row) {
-      const sum = (r) => r.reduce((a, _, i) => a + R.pointsAt(G, r, i).pts, 0);
-      return sum(row) - sum(row.slice(0, -1));
-    },
-
-    // Spiega da dove vengono i punti di una carta se giocata adesso
-    explain(G, card) {
-      if (card.kind === 'battito') return { parts: [t('ex.blink1'), t('ex.blink2')], pts: 0 };
-      const row = G.row.concat([card]);
-      const i = row.length - 1;
-      const info = R.chains(row)[i];
-      const parts = [];
-      const base = R.valueOf(G, card, info.colors);
-      parts.push(t('ex.value', { v: base }) + (base !== card.value ? t('ex.base', { b: card.value }) : ''));
-      const mult = R.multAt(G, row, i, info);
-      parts.push(t('ex.chain', { m: mult }) + (info.surge ? t('ex.surge') : '') + (info.chain === 1 ? t('ex.new') : ''));
-      const gz = R.gazeFor(G, row);
-      const inGaze = (G.event && G.event.id === 'eclisse') || (!!gz && info.colors.includes(gz));
-      if (inGaze) parts.push(t('ex.gaze', { m: R.lens(G, 'vetro') ? 4 : R.lens(G, 'spessa') ? 3 : 2 }) + (row.some((c) => c.fx === 'lampo') ? t('ex.flash') : ''));
-      else if (R.lens(G, 'vetro') && gz) parts.push(t('ex.glass'));
-      if (R.lens(G, 'crepata')) parts.push(t('ex.cracked'));
-      if (i === 0 && R.lens(G, 'nero')) parts.push(t('ex.blackFirst'));
-      if (R.lens(G, 'nero') && row.length > 1 && i === row.length - 1) parts.push(t('ex.blackLast'));
-      if (card.fx === 'spina') parts.push(t('ex.thorn'));
-      if (G.boss === 'rettile' && !inGaze) parts.push(t('ex.reptile'));
-      if (G.boss === 'ciclope' && (R.colorsOf(card) || []).includes(G.bossColor)) parts.push(t('ex.cyclops'));
-      if (G.boss === 'cieco' && info.chain >= 2) parts.push(t('ex.blind'));
-      if (R.lens(G, 'contatto') && R.inFirstChain(row, i)) parts.push(t('ex.contact'));
-      if (R.lens(G, 'incisa') && card.fx) parts.push(t('ex.incised'));
-      if (i > 0 && row[i - 1].fx === 'pupilla') parts.push(t('ex.pupil'));
-      if (i === 0 && R.lens(G, 'monocolo')) parts.push(t('ex.mono'));
-      if (info.chain >= 4 && R.lens(G, 'prisma') && (i === 0 || R.chains(row)[i - 1].chain < 4)) parts.push(t('ex.prism'));
-      if (card.fx === 'eco' && i > 0) parts.push(t('ex.echo', { n: R.pointsAt(G, row, i - 1).pts }));
-      return { parts, pts: R.lens(G, 'nero') && i > 0 ? R.rowGain(G, row) : R.pointsAt(G, row, i).pts };
-    },
-
-    addCard(G, card) {
-      G.deck.push(card);
-      G.drawPile.splice(Math.floor(Math.random() * (G.drawPile.length + 1)), 0, card);
-    },
-    applyGift(G, id) {
-      if (id === 'eco') R.addCard(G, mk('c', 3, 'normal', 'eco'));
-      else if (id === 'pupilla') R.addCard(G, mk('a', 4, 'normal', 'pupilla'));
-      else if (id === 'lente') {
-        const l = pick(R.lensPool(G));
-        G.lenses.push(l);
-        if (l === 'bifocale') { G.battiti += 1; G.maxBattiti += 1; }
-      } else if (id === 'lacrime') G.lacrime += 15;
-      else if (id === 'patto') {
-        G.lenses.push(pick(Object.keys(LENSES).filter((l) => LENSES[l].curse)));
-        const l = G.lenses[G.lenses.length - 1];
-        if (l === 'pesante') { G.battiti += 2; G.maxBattiti += 2; }
-      } else if (id === 'lucido') { G.giftDiscard = 2; G.discards += 2; }
-      else if (id === 'slancio') {
-        // uno Slancio e una Pupilla di colori diversi, da 4 o 5
-        const [c1, c2] = shuffle(COLORS.slice());
-        R.addCard(G, mk(c1, 4 + Math.floor(Math.random() * 2), 'normal', 'slancio'));
-        R.addCard(G, mk(c2, 4 + Math.floor(Math.random() * 2), 'normal', 'pupilla'));
-      } else if (id === 'posto') G.lensSlots = 4;
-      else if (id === 'cuore') { G.giftHeart = true; G.battiti += 1; G.maxBattiti += 1; }
-      else if (id === 'bicolore') {
-        R.addCard(G, mk('c', 5, 'normal', 'bicolore', 'v'));
-        R.addCard(G, mk('a', 5, 'normal', 'bicolore', 'c'));
-      }
-      G.gift = id;
-    },
-
-    canPlay(G, i) {
-      const card = G.hand[i];
-      if (G.mode !== 'play' || !card) return false;
-      return card.kind === 'battito' || G.row.length < R.rowMax(G);
-    },
-
-    playCard(G, i) {
-      if (!R.canPlay(G, i)) return null;
-      const card = G.hand.splice(i, 1)[0];
-      G.stats.cards++;
-      if (card.kind === 'battito') {
-        G.discard.push(card, ...G.hand);
-        G.hand = [];
-        R.drawTo(G, R.handSize(G));
-        R.fx('battito');
-        return { kind: 'battito', pts: 0 };
-      }
-      // La carta va nella fila ma non colpisce ancora: si puo' riprendere
-      G.row.push(card);
-      const r = R.pointsAt(G, G.row, G.row.length - 1);
-      return { kind: 'stage', pts: r.pts, mult: r.mult };
-    },
-
-    unstage(G, i) {
-      if (G.mode !== 'play' || !G.row[i]) return false;
-      G.hand.push(G.row.splice(i, 1)[0]);
-      G.stats.cards--;
-      return true;
-    },
-
-    rowFull(G) { return G.mode === 'play' && G.row.length >= R.rowMax(G); },
-
-    endBattito(G) {
-      if (G.mode !== 'play') return false;
-      // Il colpo: tutti i punti della fila arrivano insieme
-      const hit = R.rowPoints(G);
-      const extraDraw = 2 * G.row.filter((c) => c.fx === 'ciglio').length;
-      G.score += hit.total;
-      G.beatPts = hit.total;
-      G.lastGain = hit.total;
-      G.lastHit = hit;
-      (G.sedHits = G.sedHits || []).push(hit.total);
-      G.stats.total += hit.total;
-      G.stats.bestHit = Math.max(G.stats.bestHit || 0, hit.total);
-      for (const p of hit.list) G.stats.best = Math.max(G.stats.best, p);
-      const maxChain = G.row.length ? Math.max(...R.chains(G.row).map((c) => c.chain)) : 0;
-      const firstBlink = G.battiti === G.maxBattiti + (G.adrenaline || 0);
-      for (const c of G.row) for (const col of R.colorsOf(c) || []) if (!G.playedColors.includes(col)) G.playedColors.push(col);
-      if (G.row.length) G.memory.push(R.rowSig(G.row));
-      if (G.row.some((c) => c.kind === 'lacrimanera')) G.offended = true;
-      G.lastCount = {};
-      for (const c of G.row) if (c.color && c.kind === 'normal') G.lastCount[c.color] = (G.lastCount[c.color] || 0) + 1;
-      const most = Math.max(0, ...Object.values(G.lastCount));
-      G.jealousOf = most > 0 ? COLORS.find((c) => G.lastCount[c] === most) : null;
-      R.fx('hit', hit);
-      if (!G.row.length) R.fx('empty');
-      if (maxChain >= 5) R.fx('perfect');
-      if (G.score >= G.target) {
-        // Crollo al primo battito: "sguardo fatale", con lacrime in piu'
-        if (firstBlink) { G.oneShot = true; R.fx('oneshot'); }
-        R.win(G);
-        return true;
-      }
-      if (hit.total >= G.target * 0.4) R.fx('devastating');
-      if (R.has(G, 'noia') && G.beatPts < G.target * (R.lv(G, 5) ? 0.15 : 0.12) && !R.lens(G, 'sole')) {
-        const loss = Math.min(G.score, Math.round(G.target * (R.lv(G, 5) ? 0.11 : 0.08) * (G.eye === 'stanco' ? 2 : 1)));
-        if (loss > 0) {
-          G.score -= loss;
-          R.fx('noia', loss);
-        }
-      }
-      // Occhio Bambino (e Lente insanguinata): tra un battito e l'altro si consola
-      const healK = (G.eye === 'bambino' ? 0.05 : 0) + (R.lens(G, 'insanguinata') ? 0.08 : 0);
-      if (healK && G.score > 0) {
-        const heal = Math.min(G.score, Math.round(G.target * healK));
-        G.score -= heal;
-        R.fx('heal', heal);
-      }
-      G.discard.push(...G.row);
-      G.row = [];
-      G.beatPts = 0;
-      G.battiti--;
-      if (G.battiti <= 0) {
-        G.mode = 'lost';
-        R.fx('lost');
-        return true;
-      }
-      R.drawTo(G, Math.min(9, R.handSize(G) + extraDraw));
-      R.rollGaze(G);
-      R.rollIntent(G);
-      R.rollEvent(G);
-      R.fx('newBeat');
-      return true;
-    },
-
-    win(G) {
-      if (G.boss) G.stats.bosses = (G.stats.bosses || 0) + 1;
-      G.mode = 'won';
-      G.reward = 5 + G.seduta + 2 * (G.battiti - 1) + (G.oneShot ? 5 : 0) + (R.lens(G, 'lacrimale') ? 7 : 0)
-        + (G.eye === 'stanco' && G.battiti >= 3 ? 3 : 0);
-      G.lacrime += G.reward;
-      R.fx('crollo');
-    },
-
-    afterWin(G) {
-      if (G.mode !== 'won') return;
-      G.discard.push(...G.row);
-      G.row = [];
-      if (G.seduta + 1 >= FEATURES.shop) {
-        G.mode = 'shop';
-        R.openShop(G);
-      } else {
-        R.startSeduta(G, G.seduta + 1);
-      }
-    },
-
-    makeShop(G) {
-      const next = G.seduta + 1;
-      const items = [];
-      const fxPool = Object.keys(EFFECTS).filter((k) => next >= EFFECTS[k].from && !EFFECTS[k].curse);
-      for (let i = 0; i < 4; i++) {
-        const v = pick([2, 3, 3, 4, 4, 5, 5, 6]);
-        const card = mk(pick(COLORS), v);
-        let price = Math.max(2, v - 1);
-        // Almeno una carta con effetto per negozio, poi a caso
-        if (fxPool.length && (i === 0 || Math.random() < 0.35)) {
-          const f = pick(fxPool);
-          card.fx = f;
-          if (f === 'bicolore') card.color2 = pick(COLORS.filter((c) => c !== card.color));
-          price += EFFECTS[f].price;
-        }
-        items.push({ type: 'card', card, price });
-      }
-      if (next >= FEATURES.special) {
-        for (const k of shuffle(Object.keys(SPECIALS).filter((k) => !SPECIALS[k].curse)).slice(0, 2)) {
-          items.push({ type: 'card', card: mk(null, SPECIALS[k].value, k), price: SPECIALS[k].price });
-        }
-      }
-      if (next >= FEATURES.lenses && G.lenses.length < (G.lensSlots || LENS_SLOTS)) {
-        const free = shuffle(R.lensPool(G).filter((id) => !G.lenses.includes(id))).slice(0, 2);
-        for (const id of free) items.push({ type: 'lens', lens: id, price: 6 });
-      }
-      // oggetto maledetto: dalla seduta 6, circa una volta su due
-      if (next >= 6 && Math.random() < (G.curseRate != null ? G.curseRate : 0.5)) {
-        const freeSlot = G.lenses.length < (G.lensSlots || LENS_SLOTS);
-        const cl = shuffle(Object.keys(LENSES).filter((id) => LENSES[id].curse && !G.lenses.includes(id)));
-        if (freeSlot && cl.length && Math.random() < 0.5) items.push({ type: 'lens', lens: cl[0], price: 4, curse: true });
-        else {
-          const kind = pick(['lacrimanera', 'spina', 'azzardo']);
-          const card = kind === 'lacrimanera' ? mk(null, SPECIALS.lacrimanera.value, 'lacrimanera') : mk(pick(COLORS), pick([3, 4, 5, 6]), 'normal', kind);
-          items.push({ type: 'card', card, price: kind === 'lacrimanera' ? 3 : Math.max(2, card.value - 1), curse: true });
-        }
-      }
-      if (R.lv(G, 4)) for (const it of items) it.price += 1;
-      G.shop = items;
-    },
-
-    openShop(G) {
-      G.lastUpgrade = null;
-      R.makeShop(G);
-      G.removedThisShop = false;
-      G.upgradedThisShop = false;
-      G.rerollCost = 2;
-      G.shopLog = []; // per la telemetria: cosa si fa dall'Ottico
-    },
-
-    // Nuova offerta dell'Ottico: costa sempre un po' di piu'
-    rerollShop(G) {
-      if (G.mode !== 'shop' || G.lacrime < G.rerollCost) return false;
-      G.lacrime -= G.rerollCost;
-      G.rerollCost++;
-      R.logShop(G, 'nuova_offerta');
-      R.makeShop(G);
-      return true;
-    },
-
-    // Migliora una carta: +1 al numero (una volta per Ottico)
-    upgradeCard(G, cardUid) {
-      if (G.upgradedThisShop || G.lacrime < 3) return false;
-      const c = G.deck.find((k) => k.uid === cardUid);
-      if (!c || c.kind !== 'normal' || c.value >= 9) return false;
-      c.value++;
-      c.up = (c.up || 0) + 1;
-      G.lacrime -= 3;
-      G.upgradedThisShop = true;
-      G.lastUpgrade = { card: c, from: c.value - 1, to: c.value };
-      R.logShop(G, 'migliorata');
-      return true;
-    },
-
-    buy(G, idx) {
-      const it = G.shop && G.shop[idx];
-      if (!it || it.sold || G.lacrime < it.price) return false;
-      if (it.type === 'lens' && G.lenses.length >= (G.lensSlots || LENS_SLOTS)) return false;
-      G.lacrime -= it.price;
-      it.sold = true;
-      if (it.type === 'card') G.deck.push(it.card);
-      else G.lenses.push(it.lens);
-      R.logShop(G, it.type === 'lens' ? 'lente:' + it.lens : it.card.kind !== 'normal' ? 'carta:' + it.card.kind : it.card.fx ? 'carta:' + it.card.fx : 'carta:' + it.card.value);
-      return true;
-    },
-
-    slotPrice(G) {
-      const n = G.lensSlots || LENS_SLOTS;
-      return n >= LENS_SLOTS_MAX ? null : SLOT_PRICE[n] + (R.lv(G, 4) ? 1 : 0);
-    },
-    // Compra un posto in piu' per le lenti; se in vetrina non ci sono lenti, ne arrivano due
-    buySlot(G) {
-      const price = R.slotPrice(G);
-      if (G.mode !== 'shop' || price == null || G.lacrime < price || G.seduta + 1 < FEATURES.lenses) return false;
-      G.lacrime -= price;
-      G.lensSlots = (G.lensSlots || LENS_SLOTS) + 1;
-      R.logShop(G, 'posto_lente');
-      if (!G.shop.some((it) => it.type === 'lens' && !it.sold)) {
-        const free = shuffle(R.lensPool(G).filter((id) => !G.lenses.includes(id))).slice(0, 2);
-        for (const id of free) G.shop.push({ type: 'lens', lens: id, price: 6 + (R.lv(G, 4) ? 1 : 0) });
-      }
-      return true;
-    },
-
-    removeCost(card) { return card && (card.kind === 'lacrimanera' || (card.fx && EFFECTS[card.fx] && EFFECTS[card.fx].curse)) ? 4 : 2; },
-    removeCard(G, cardUid) {
-      const i = G.deck.findIndex((c) => c.uid === cardUid);
-      if (i < 0) return false;
-      const cost = R.removeCost(G.deck[i]);
-      if (G.removedThisShop || G.lacrime < cost || G.deck.length <= 8) return false;
-      G.deck.splice(i, 1);
-      G.lacrime -= cost;
-      G.removedThisShop = true;
-      R.logShop(G, 'dimenticata');
-      return true;
-    },
-
-    logShop(G, what) { (G.shopLog = G.shopLog || []).push(what); },
-
-    leaveShop(G) {
-      if (G.mode !== 'shop') return;
-      R.startSeduta(G, G.seduta + 1);
-    }
-  };
-
-  /* ========================================================================
-     SIMULAZIONE (bilanciamento): Sguardo.simulate(500)
-     ======================================================================== */
-  function bestOrder(G) {
-    // Raggruppa per colore (lo sguardo per primo), ogni gruppo in ordine crescente
-    const groups = {};
-    const lac = [];
-    G.hand.forEach((c, i) => {
-      if (c.kind === 'lacrima' || c.kind === 'lacrimanera') lac.push(i);
-      else if (c.kind === 'normal') (groups[c.color] = groups[c.color] || []).push(i);
-    });
-    const keys = Object.keys(groups).sort((x, y) => {
-      const sx = groups[x].reduce((s, i) => s + G.hand[i].value, 0) + (x === G.gaze ? 50 : 0);
-      const sy = groups[y].reduce((s, i) => s + G.hand[i].value, 0) + (y === G.gaze ? 50 : 0);
-      return sy - sx;
-    });
-    const order = [];
-    keys.forEach((k, gi) => {
-      const g = groups[k].sort((p, q) => G.hand[p].value - G.hand[q].value);
-      if (gi === 0) { order.push(...g.slice(0, 1), ...lac, ...g.slice(1)); } else order.push(...g);
-    });
-    if (!keys.length) order.push(...lac);
-    return order.map((i) => G.hand[i].uid);
-  }
-
-  function simulate(runs = 300, level = 1, allLenses = true, eyeId = 'occhio') {
-    const save = R.fxHandler;
-    R.fxHandler = null;
-    const res = { runs, avg: 0, best: 0, reached: {}, errors: [] };
-    for (let r = 0; r < runs; r++) {
-      const G = R.newRun(level, allLenses ? Object.keys(LENS_LOCK) : [], eyeId);
-      try {
-        let guard = 0;
-        while (G.mode !== 'lost' && G.seduta < 60 && guard++ < 40000) {
-          if (G.mode === 'won') { R.afterWin(G); continue; }
-          if (G.mode === 'shop') {
-            const order = G.shop.map((_, i) => i).sort((a, b) => (G.shop[b].type === 'lens') - (G.shop[a].type === 'lens') || (G.shop[b].card ? G.shop[b].card.value : 0) - (G.shop[a].card ? G.shop[a].card.value : 0));
-            const low = G.deck.filter((c) => c.kind === 'normal').sort((x, y) => x.value - y.value)[0];
-            if (low && low.value <= 2) R.removeCard(G, low.uid);
-            if (G.lenses.length >= (G.lensSlots || LENS_SLOTS) && R.slotPrice(G) != null && G.lacrime >= R.slotPrice(G) + 6) {
-              R.buySlot(G);
-              order.splice(0, order.length, ...G.shop.map((_, i) => i).sort((a, b) => (G.shop[b].type === 'lens') - (G.shop[a].type === 'lens')));
-            }
-            for (const i of order) R.buy(G, i);
-            R.leaveShop(G);
-            continue;
-          }
-          if (G.simSkip && R.canSkip(G) && Math.random() < G.simSkip) { R.skipSeduta(G, G.simSkipN || (Math.random() < 0.5 ? 1 : 2)); continue; }
-          const b = G.hand.findIndex((c) => c.kind === 'battito');
-          if (b >= 0 && Math.random() < 0.5) R.playCard(G, b);
-          for (const id of bestOrder(G)) {
-            if (G.mode !== 'play' || R.rowFull(G)) break;
-            const i = G.hand.findIndex((c) => c.uid === id);
-            if (i >= 0) R.playCard(G, i);
-          }
-          if (G.mode === 'play') R.endBattito(G);
-          if (!Number.isFinite(G.score)) throw new Error('punteggio non valido');
-        }
-        if (guard >= 40000) throw new Error('bloccata in ' + G.mode);
-      } catch (e) { res.errors.push(String(e.message || e)); }
-      res.reached[G.seduta] = (res.reached[G.seduta] || 0) + 1;
-      res.avg += G.seduta / runs;
-      res.best = Math.max(res.best, G.seduta);
-    }
-    R.fxHandler = save;
-    return res;
-  }
+  // Nome della famiglia per le frasi ("i tuoi Ricordi")
+  const famName = (f) => (FAM[f] ? FAM[f].name : '');
 
   /* ========================================================================
      OCCHIO ESPRESSIVO
@@ -1277,21 +325,25 @@
     if (!G) return 'neutro';
     if (G.mode === 'won' || G.mode === 'victory') return 'crollo';
     if (G.mode !== 'play') return 'neutro';
-    const p = R.progress(G);
-    if (p < 0.3) return 'allegro';
-    if (p < 0.55) return 'nervoso';
-    if (p < 0.82) return 'arrabbiato';
-    return 'piange';
+    // l'espressione segue l'emozione che domina
+    const sad = R.progress(G);
+    const rage = G.emo.r / R.rageMax(G);
+    const fear = G.emo.p / R.fearMax(G);
+    if (rage >= 0.8) return 'furia';
+    if (sad >= 0.75) return 'piange';
+    if (rage >= 0.5) return 'arrabbiato';
+    if (fear >= 0.5 || R.fragile(G)) return 'paura';
+    if (fear >= 0.3 || sad >= 0.45) return 'nervoso';
+    if (sad < 0.15 && G.battiti === G.maxBattiti) return 'allegro';
+    return 'fissa';
   }
-  // Paura: la fila pronta, o la fila piu' la carta sotto il mouse, basterebbe a farlo crollare
+  // Paura: la carta sotto il mouse basterebbe a farlo piangere
   let fearOn = false;
   function lethalNow() {
-    if (!G || G.mode !== 'play' || cinema || busy || discardMode) return false;
-    const need = G.target - G.score;
-    if (R.rowPoints(G).total >= need) return true;
+    if (!G || G.mode !== 'play' || cinema || busy || discardMode || R.hidden(G)) return false;
     const c = hoverIdx >= 0 ? G.hand[hoverIdx] : null;
-    if (!c || c.kind === 'battito' || R.rowFull(G)) return false;
-    return R.rowPoints(G, G.row.concat([c])).total >= need;
+    if (!c || !R.canPlay(G, hoverIdx) || def(c).reshuffle) return false;
+    return G.emo.t + R.effectOf(G, c).t >= G.target;
   }
 
   function currentExpr() {
@@ -1566,7 +618,7 @@
     let lv = -1;
     if (Array.isArray(pool[0])) { lv = Math.min(tier(), pool.length - 1); pool = pool[lv]; }
     const all = pool;
-    const color = G && G.gaze ? COL[G.gaze].name.toLowerCase() : null;
+    const color = G && G.intent && G.intent.fam ? famName(G.intent.fam).toLowerCase() : null;
     if (kind === 'boss') pool = [all[Math.max(0, Object.keys(BOSSES).indexOf(arg))]];
     pool = pool.filter((t) => typeof t !== 'string' || !t.includes('{c}') || color);
     if (!pool.length) return;
@@ -1640,8 +692,9 @@
     9: ['###', '# #', '###', '  #', '###']
   };
 
-  function cardColor(card) { return card.kind === 'normal' ? card.color : 'x'; }
-  function cardSym(card) { return card.kind === 'normal' ? COL[card.color].sym : card.kind === 'lacrima' || card.kind === 'lacrimanera' ? '~' : '@'; }
+  // Colore e simbolo della carta: quelli della sua famiglia
+  function cardColor(card) { return FAM[def(card).fam].k; }
+  function cardSym(card) { return FAM[def(card).fam].sym; }
 
   // Stili delle carte, come i set di caratteri dell'occhio.
   // tl/tr/bl/br angoli, h/v bordi (vr = bordo destro se diverso), fh bordo delle carte con effetto,
@@ -1670,68 +723,84 @@
     return { top, bot, l: st.v, r: st.vr || st.v };
   }
 
+  /* ---- Le carte: un nome e cosa fa, a simboli. Niente numeri. ----
+     ~ tristezza  ! rabbia  ? paura  (un trattino davanti: la calma)
+     o Nostalgia  x Ferito  * Inquieto  (un + davanti: il segno che lascia) */
+  const CW = 13; // larghezza interna della carta
+  function pips(n, ch) { return n > 0 ? ch.repeat(n) : n < 0 ? '-' + ch.repeat(-n) : ''; }
+  function wrapWords(text, w) {
+    const out = [];
+    let line = '';
+    for (const word of String(text).split(' ')) {
+      if (line && (line + ' ' + word).length > w) { out.push(line); line = word; } else line = line ? line + ' ' + word : word;
+    }
+    if (line) out.push(line);
+    return out;
+  }
+  // Cosa fa la carta, a simboli, su due righe
+  function cardSigns(d) {
+    const parts = [pips(d.t || 0, '~'), pips(d.r || 0, '!'), pips(d.p || 0, '?')];
+    for (const k of MARK_KEYS) if (d.add && d.add[k]) parts.push('+' + MARKS[k].sym.repeat(d.add[k]));
+    if (d.rule) parts.push(d.rule);
+    return wrapWords(parts.filter(Boolean).join(' '), CW - 2).slice(0, 2);
+  }
   function cardArt(card) {
+    const d = def(card);
     const st = cardStyle();
-    const s = cardSym(card);
-    const s2 = card.color2 ? COL[card.color2].sym : s;
-    const e = edges(9, !!card.fx, st);
-    let top = e.top;
-    let bot = e.bot;
-    // carta potenziata all'Ottico: [+N] nel bordo in alto e in basso
-    if (card.up) {
-      const mark = `[+${Math.min(card.up, 9)}]`;
-      top = top.slice(0, 6) + mark + top.slice(10);
-      bot = bot.slice(0, 6) + mark + bot.slice(10);
-    }
-    let mid;
-    if (card.kind === 'battito') {
-      mid = ['         ', '   .-.   ', '  ( @ )  ', "   '-'   ", '  < ! >  '];
-    } else {
-      mid = digitRows(card.value, st).map((d) => `   ${d}   `);
-    }
-    let foot;
-    if (card.kind !== 'normal') foot = SPECIALS[card.kind].foot;
-    else if (card.fx) foot = EFFECTS[card.fx].label;
-    else foot = `${s}       ${s}`;
-    return [top, `${e.l}${s}       ${s2}${e.r}`, ...mid.map((m) => `${e.l}${m}${e.r}`), `${e.l}${foot}${e.r}`, bot].join('\n');
+    const e = edges(CW, !!d.curse || d.fam === 'x', st);
+    const pad = (s) => (s.length > CW ? s.slice(0, CW) : s + ' '.repeat(CW - s.length));
+    const name = wrapWords(d.name.toUpperCase(), CW - 2).slice(0, 2);
+    while (name.length < 2) name.push('');
+    const signs = cardSigns(d);
+    while (signs.length < 2) signs.push('');
+    const head = `${FAM[d.fam].sym} ${(d.curse ? t('card.cursed', null, 'maledetta') : FAM[d.fam].name).toUpperCase()}`;
+    const rows = [head, '', ...name, '', ...signs];
+    return [e.top, ...rows.map((r) => `${e.l}${pad(' ' + r)}${e.r}`), e.bot].join('\n');
+  }
+  // Dorso della carta (quando la peschi si gira)
+  function backArt() {
+    const st = cardStyle();
+    const e = edges(CW, false, st);
+    const mid = ['.-.-.-.-.-.-.', '-.-.-.-.-.-.-', '    .---.    ', '   ( (@) )   ', "    '---'    ", '-.-.-.-.-.-.-', '.-.-.-.-.-.-.'];
+    return [e.top, ...mid.map((m) => e.l + m + e.r), e.bot].join('\n');
   }
 
-  function cardDesc(card) {
-    if (card.kind !== 'normal') return SPECIALS[card.kind].note;
-    return card.fx ? `${EFFECTS[card.fx].name}: ${EFFECTS[card.fx].desc}` : '';
-  }
+  function cardDesc(card) { return def(card).desc; }
 
   const cardRegistry = new Map();
   function cardHtml(card, opts = {}) {
     if (card && card.uid != null) cardRegistry.set(card.uid, card);
-    const cursed = card.kind === 'lacrimanera' || (card.fx && EFFECTS[card.fx] && EFFECTS[card.fx].curse);
-    const cls = ['card', 'k-' + cardColor(card)].concat(card.color2 ? ['bi'] : [], card.fx ? ['fx'] : [], cursed ? ['curse'] : [], opts.cls || []).join(' ');
-    const bi = card.color2 ? ` style="--c1:var(--k-${card.color});--c2:var(--k-${card.color2})"` : '';
-    const desc = cardDesc(card);
-    const short = card.kind !== 'normal' ? SHORT[card.kind] : card.fx ? SHORT[card.fx] : '';
-    const note = opts.note === true ? short : opts.note;
+    const d = def(card);
+    const extra = Array.isArray(opts.cls) ? opts.cls : [opts.cls || ''];
+    const cls = ['card', 'k-' + cardColor(card)].concat(d.fam === 'x' ? ['fx'] : [], d.curse ? ['curse'] : [], extra).filter(Boolean).join(' ');
+    const note = opts.note === true ? d.name : opts.note;
     const style = opts.style ? ` style="${opts.style}"` : '';
-    return `<div class="${cls}"${style} ${opts.data || ''} data-cid="${card.uid}">${opts.preview !== undefined ? `<div class="pv">${esc(opts.preview)}</div>` : ''}<pre${bi}>${esc(cardArt(card))}</pre>${note ? `<div class="note">${esc(note)}</div>` : ''}</div>`;
+    return `<div class="${cls}"${style} ${opts.data || ''} data-cid="${card.uid}">${opts.preview !== undefined ? `<div class="pv">${esc(opts.preview)}</div>` : ''}<pre>${esc(cardArt(card))}</pre>${note ? `<div class="note">${esc(note)}</div>` : ''}</div>`;
   }
 
-  function slotArt(card, mult, n, locked) {
-    const e = edges(5, !!(card && card.fx));
-    if (locked) return [e.top, `${e.l}/////${e.r}`, `${e.l}/////${e.r}`, `${e.l}/////${e.r}`, e.bot].join('\n');
-    if (!card) return ['.  .  .', '.     .', `.  ${n}  .`, '.     .', '.  .  .'].join('\n');
-    const s = cardSym(card);
-    const v = card.kind === 'lacrima' ? '~' : String(card.value);
-    return [e.top, `${e.l}${s}   ${s}${e.r}`, `${e.l}  ${v.padEnd(3)}${e.r}`, `${e.l}${('x' + mult).padStart(4)} ${e.r}`, e.bot].join('\n');
+  // Carta giocata in questo battito: piccola, col nome e quanto ha fatto piangere
+  function playedArt(card, gain) {
+    const d = def(card);
+    const e = edges(9, d.fam === 'x' || !!d.curse);
+    const words = wrapWords(d.name.toUpperCase(), 9);
+    const l1 = (words[0] || '').slice(0, 9).padEnd(9);
+    const l2 = (words[1] || '').slice(0, 9).padEnd(9);
+    const tears = gain > 0 ? '~'.repeat(Math.min(gain, 9)) : '.';
+    return [e.top, `${e.l}${l1}${e.r}`, `${e.l}${l2}${e.r}`, `${e.l}${tears.padEnd(9)}${e.r}`, e.bot].join('\n');
   }
 
-  function barHtml(p, w = 38, ghost = 0) {
-    const filled = Math.round(clamp(p, 0, 1) * w);
-    const projected = Math.round(clamp(p + ghost, 0, 1) * w);
+  // Barra di un'emozione: piena, anteprima (=) o quello che la carta toglierebbe (barrato)
+  function barHtml(val, max, ghost, cls, w = 30, half = false) {
+    const cell = (x) => Math.round(clamp(x / max, 0, 1) * w);
+    const now = cell(val);
+    const next = cell(Math.max(0, val + ghost));
+    const mid = half ? Math.round(w / 2) : -1;
     let html = '[';
     for (let i = 0; i < w; i++) {
-      const t = i / w;
-      const k = t < 0.3 ? 'k-c' : t < 0.55 ? 'k-a' : t < 0.82 ? 'k-o' : 'k-r';
-      if (i < filled) html += `<b class="${k}">#</b>`;
-      else if (i < projected) html += '<b class="ghost">=</b>';
+      if (i === mid) html += '<i class="half">|</i>';
+      if (i < Math.min(now, next)) html += `<b class="${cls}">#</b>`;
+      else if (i < next) html += '<b class="ghost">=</b>';
+      else if (i < now) html += '<s class="gone">#</s>';
       else html += '<i>.</i>';
     }
     return html + ']';
@@ -1742,23 +811,24 @@
     lenteC: ['   .-----.   ', "  /  o o  \\  ", ' |  o O o  | ', "  \\  o o  /  ", "   '-----'   ", 'k-c'],
     lenteA: ['   .-----.   ', "  /  ^ ^  \\  ", ' |  ^ A ^  | ', "  \\  ^ ^  /  ", "   '-----'   ", 'k-a'],
     lenteV: ['   .-----.   ', "  /  * *  \\  ", ' |  * V *  | ', "  \\  * *  /  ", "   '-----'   ", 'k-v'],
-    monocolo: ['    .---.    ', '   ( 2 x )   ', "    '---'\\   ", '          \\  ', '           o ', 'k-x'],
-    spessa: ['  .=======.  ', ' ((  x3   )) ', ' ((  ( )  )) ', ' ((       )) ', "  '======='  ", 'k-o'],
-    prisma: ['      ^      ', '     / \\     ', '    /   \\ -o-', '   /     \\-^-', '  /_______\\-*', 'k-v'],
+    monocolo: ['    .---.    ', '   ( ~ ~ )   ', "    '---'\\   ", '          \\  ', '           o ', 'k-x'],
+    spessa: ['  .=======.  ', ' ((  o->~  )) ', ' ((  ( )  )) ', ' ((       )) ', "  '======='  ", 'k-o'],
+    prisma: ['      ^      ', '     / \\     ', '    /   \\ -o-', '   /     \\-x-', '  /_______\\-*', 'k-v'],
     sole: [' ____   ____ ', '|####|-|####|', '|####| |####|', " '--'   '--' ", '   ~ zzz ~   ', 'k-a'],
-    bifocale: ['   .-----.   ', '  /   +1  \\  ', ' |---------| ', '  \\  ( )  /  ', "   '-----'   ", 'k-c'],
-    graffiata: ['   .-----.   ', '  /  \\ |  \\  ', ' |  1-+-2  | ', '  \\  / |  /  ', "   '-----'   ", 'k-r'],
-    contatto: ['   _______   ', '  /       \\  ', ' (  ~ ~ ~  ) ', '  \\_______/  ', '   catena+1  ', 'k-c'],
-    caleidoscopio: ['   .-----.   ', '  / o ^ * \\  ', ' | * o ^ o | ', '  \\ ^ * o /  ', "   '-----'   ", 'k-v'],
+    bifocale: ['   .-----.   ', '  /  (o)  \\  ', ' |---------| ', '  \\  (o)  /  ', "   '-----'   ", 'k-c'],
+    graffiata: ['   .-----.   ', '  /  \\ |  \\  ', ' |  o-+-x  | ', '  \\  / *  /  ', "   '-----'   ", 'k-r'],
+    terzo: ['     .-.     ', '    ( @ )    ', "  .-'-'-'-.  ", ' ( o     o ) ', "  '-------'  ", 'k-v'],
+    contatto: ['   _______   ', '  /       \\  ', ' (  o o o  ) ', '  \\_______/  ', '   occhiata  ', 'k-c'],
+    caleidoscopio: ['   .-----.   ', '  / o ^ * \\  ', ' | * o ^ x | ', '  \\ ^ * o /  ', "   '-----'   ", 'k-v'],
     appannata: ['   .-----.   ', '  /:::::::\\  ', ' |:: ? ? ::| ', '  \\:::::::/  ', "   '-----'   ", 'k-x'],
-    ciglia: ['  \\ | | | /  ', '   .-----.   ', '  (  ( )  )  ', "   '-----'   ", '      +1     ', 'k-c'],
-    lacrimale: ['   .-----.   ', '  /   ~   \\  ', ' |   ~ ~   | ', '  \\  ~~~  /  ', "   '--+4-'   ", 'k-c'],
-    incisa: ['   .-----.   ', '  /  ===  \\  ', ' | = +3 =  | ', '  \\  ===  /  ', "   '-----'   ", 'k-a'],
-    vetro: ['   .-----.   ', '  /  x4   \\  ', ' |  ( @ )  | ', '  \\  /.\\  /  ', "   '-----'   ", 'k-r'],
+    ciglia: ['  \\ | | | /  ', '   .-----.   ', '  (  ( )  )  ', "   '-----'   ", '    carta    ', 'k-c'],
+    lacrimale: ['   .-----.   ', '  /   ~   \\  ', ' |   ~ ~   | ', '  \\  ~~~  /  ', "   '-----'   ", 'k-c'],
+    incisa: ['   .-----.   ', '  /  ===  \\  ', ' | = o x = | ', '  \\  ===  /  ', "   '-----'   ", 'k-a'],
+    vetro: ['   .-----.   ', '  /  ~ !  \\  ', ' |  ( @ )  | ', '  \\  /.\\  /  ', "   '-----'   ", 'k-r'],
     insanguinata: ['   .-----.   ', '  / ~/~\\~ \\  ', ' |~( + )~ | ', '  \\ ~\\~/~ /  ', "   '--,--'   ", 'k-r'],
     crepata: ['   .--.--.   ', '  /  /|\\  \\  ', ' | -+-+-+- | ', '  \\  \\|/  /  ', "   '--'--'   ", 'k-r'],
-    nero: ['    .---.    ', '   (#x4##)   ', "    '---'\\   ", '          \\  ', '          0  ', 'k-r'],
-    pesante: ['   .=====.   ', '  ((  +2 )) ', ' ((  ( )  ))', '  ((  -1 )) ', "   '====='   ", 'k-r']
+    nero: ['    .---.    ', '   (#~~~#)   ', "    '---'\\   ", '          \\  ', '          .  ', 'k-r'],
+    pesante: ['   .=====.   ', '  ((  ( )  ))', ' ((  ( )  ))', '  ((  ( )  ))', "   '====='   ", 'k-r']
   };
   function lensArt(k) {
     const a = LENS_ART[k] || LENS_ART.lenteC;
@@ -1788,7 +858,7 @@
   function render() {
     renderStats();
     renderProgress();
-    renderGaze();
+    renderMarks();
     renderRow();
     renderHand();
     renderModal();
@@ -1819,8 +889,11 @@
     let pips = '';
     for (let i = 0; i < max; i++) pips += i < G.battiti ? '<b>(o)</b>' : '<i>(-)</i>';
     const last = G.battiti === 1;
+    let looks = '';
+    for (let i = 0; i < G.occhiate; i++) looks += '<b>o</b>';
     box.className = 'beats-big' + (last ? ' last' : '');
-    box.innerHTML = `<span class="bb-label">${t(last ? 'beats.last' : 'beats.left', { n: G.battiti })}</span><span class="bb-pips${max >= 5 ? ' many' : ''}">${pips}</span>`;
+    box.innerHTML = `<span class="bb-label">${t(last ? 'beats.last' : 'beats.left', { n: G.battiti })}</span><span class="bb-pips${max >= 5 ? ' many' : ''}">${pips}</span>
+      <span class="bb-label">${t('looks.left', null, 'occhiate')}</span><span class="bb-looks">${looks || '<i>-</i>'}</span>`;
   }
   // l'ultimo battito si annuncia: lampeggio rosso sul contatore e un battito di cuore
   function lastBeatAlert() {
@@ -1835,7 +908,6 @@
     if (!G) { el.stats.innerHTML = ''; return; }
     const maxB = G.maxBattiti || BATTITI;
     let beats = '';
-    // un carattere per battito, cosi' anche 5 o 6 battiti stanno su una riga
     for (let i = 0; i < Math.max(maxB, G.battiti); i++) beats += i < G.battiti ? '<b class="k-c">o</b> ' : '<i>-</i> ';
     const rec = store.get('record', 0);
     const parts = [
@@ -1852,14 +924,11 @@
     const it = G && G.intent ? INTENTS[G.intent.id] : null;
     if (!it) return '';
     const card = G.intent.stolen;
-    const cardName = card ? (card.kind !== 'normal' ? SPECIALS[card.kind].name : `${COL[card.color].name} ${card.value}`) : '';
-    return it[field].replace(/\{c\}/g, G.intent.color ? COL[G.intent.color].name.toLowerCase() : '').replace(/\{card\}/g, cardName);
+    return it[field].replace(/\{f\}/g, G.intent.fam ? famName(G.intent.fam) : '').replace(/\{card\}/g, card ? def(card).name : '');
   }
   function eventDesc(G) {
     const ev = G && G.event ? EVENTS[G.event.id] : null;
-    if (!ev) return '';
-    const c = G.event.card;
-    return ev.desc.replace(/\{card\}/g, c ? `${COL[c.color].name} ${c.value}` : '');
+    return ev ? ev.desc : '';
   }
   function renderIntent() {
     const box = $('s-intent');
@@ -1891,6 +960,15 @@
     return `<span class="cyc">${parts.join(' > ')}</span>`;
   }
 
+  // Anteprima: cosa farebbe la carta sotto il mouse (le barre la mostrano con =)
+  function previewEff() {
+    if (!G || G.mode !== 'play' || hoverIdx < 0 || busy || discardMode || R.hidden(G)) return null;
+    const c = G.hand[hoverIdx];
+    if (!c || !R.canPlay(G, hoverIdx) || def(c).reshuffle) return null;
+    return R.effectOf(G, c);
+  }
+
+  // Le tre emozioni dell'occhio
   function renderProgress() {
     renderIntent();
     if (!G || G.mode === 'shop') {
@@ -1902,115 +980,81 @@
     const e = EXPR[currentExpr()];
     const who = G.boss ? BOSSES[G.boss].name.toUpperCase() + ' ::' : t('mood.eye');
     el.mood.textContent = `-- ${who} ${e.label} --`;
-    const staged = G.mode === 'play' && G.row.length ? R.rowPoints(G).total : 0;
-    el.bar.innerHTML = `${barHtml(R.progress(G), 38, staged / G.target)} <b>${G.score}</b>${staged ? `<b class="ghost"> +${staged}</b>` : ''}/${G.target}`;
-    const chips = [cycleHtml(), t('chip.chain')];
-    if (R.has(G, 'gaze')) chips.push(t('chip.gaze', { n: R.lens(G, 'spessa') ? 3 : 2 }));
-    if (R.has(G, 'noia')) chips.push(t('chip.noia', { n: Math.ceil(G.target * 0.12) }));
-    if (G.adapted) chips.push(`<span class="k-a">${t('chip.adapt')}</span>`);
-    if (R.has(G, 'rabbia')) chips.push(`<span class="${R.rowMax(G) === 4 ? 'k-r' : ''}">${t('chip.rage')}</span>`);
-    if (G.boss) chips.push(`<span class="k-o">[${esc(BOSSES[G.boss].desc)}]</span>`);
+    const pv = previewEff();
+    const g = (k) => (pv ? pv[k] : 0);
+    const hide = R.hidden(G);
+    const rm = R.rageMax(G);
+    const fm = R.fearMax(G);
+    const state = (k) => {
+      if (k === 'r') return G.emo.r + g('r') >= rm ? `<b class="k-r warn">${t('emo.r.boom', null, 'esplode!')}</b>` : R.closed(G) ? `<span class="k-r">${t('emo.r.closed', null, 'si chiude a riccio')}</span>` : `<i>${t('emo.r.note', null, 'piena: esplode')}</i>`;
+      return G.emo.p + g('p') >= fm && G.boss !== 'rettile' ? `<b class="k-v warn">${t('emo.p.boom', null, 'chiude l\'occhio!')}</b>` : R.fragile(G) ? `<span class="k-v">${t('emo.p.fragile', null, 'e\' fragile')}</span>` : `<i>${t('emo.p.note', null, 'piena: chiude l\'occhio')}</i>`;
+    };
+    const tLine = hide ? `[${'?'.repeat(30)}]` : barHtml(G.emo.t, G.target, g('t'), 'k-t');
+    el.bar.innerHTML = `
+      <div class="emo emo-t"><span class="emo-n k-t">${esc(EMO_NAME.t())}</span><pre>${tLine}</pre><span class="emo-s">${t('emo.t.note', null, 'piena: piange')}</span></div>
+      <div class="emo emo-r"><span class="emo-n k-r">${esc(EMO_NAME.r())}</span><pre>${hide ? `[${'?'.repeat(30)}]` : barHtml(G.emo.r, rm, g('r'), 'k-r', 30, true)}</pre><span class="emo-s">${state('r')}</span></div>
+      <div class="emo emo-p"><span class="emo-n k-v">${esc(EMO_NAME.p())}</span><pre>${hide ? `[${'?'.repeat(30)}]` : barHtml(G.emo.p, fm, g('p'), 'k-v', 30, true)}</pre><span class="emo-s">${state('p')}</span></div>`;
+    const chips = [cycleHtml()];
+    if (G.boss) chips.push(`<span class="k-o">[${esc(BOSSES[G.boss].desc)}${G.boss === 'ciclope' && G.bossFam ? ` (${esc(famName(G.bossFam))})` : ''}]</span>`);
+    if (G.eye === 'geloso' && G.jealousOf) chips.push(`<span class="k-v">${t('eyes.jealous', { f: esc(famName(G.jealousOf)) }, 'geloso dei tuoi ' + famName(G.jealousOf))}</span>`);
     el.rules.innerHTML = chips.join(' ');
   }
+  const EMO_NAME = { t: () => t('emo.t', null, 'Tristezza'), r: () => t('emo.r', null, 'Rabbia'), p: () => t('emo.p', null, 'Paura') };
 
-  const GAZE_ART = { c: '<< o', a: '^ ^', v: '* >>' };
-  function renderGaze() {
-    const active = !!(G && R.has(G, 'gaze') && G.mode === 'play');
-    for (const c of COLORS) {
-      const m = $('gaze-' + c);
-      m.classList.toggle('hidden', !active);
-      const on = active && G.gaze === c;
-      m.classList.toggle('on', on);
-      m.textContent = `${GAZE_ART[c]} ${COL[c].name.toLowerCase()}${on ? ` x${R.lens(G, 'spessa') ? 3 : 2}` : ''}`;
-    }
+  // I segni sull'occhio (al posto dello sguardo sui colori)
+  function renderMarks() {
+    const box = $('s-marks');
+    if (!box) return;
+    if (!G || G.mode !== 'play') { box.innerHTML = ''; return; }
+    const pv = previewEff();
+    box.innerHTML = MARK_KEYS.map((k) => {
+      const m = MARKS[k];
+      const now = G.marks[k];
+      let after = now;
+      if (pv) after = clamp((pv.set[k] != null ? pv.set[k] : now) + (pv.add[k] || 0), 0, MARK_MAX);
+      let p = '';
+      for (let i = 0; i < Math.max(now, after); i++) {
+        if (i < Math.min(now, after)) p += `<b>${m.sym}</b>`;
+        else if (i < after) p += `<b class="ghost">${m.sym}</b>`;
+        else p += `<s class="gone">${m.sym}</s>`;
+      }
+      const hide = R.hidden(G);
+      return `<div class="mark mark-${k} ${now || after ? 'on' : ''}" data-tip="${esc(m.name)}: ${esc(m.desc)}" tabindex="0"><span class="mark-n">${esc(m.name)}</span> <span class="mark-p">${hide ? '?' : p || '<i>-</i>'}</span></div>`;
+    }).join('');
   }
 
+  // Le carte gia' giocate in questo battito
   function renderRow() {
     if (!G || G.mode !== 'play') { el.row.innerHTML = ''; el.rowInfo.textContent = ''; return; }
-    const max = R.rowMax(G);
-    let html = '';
-    const chs = R.chains(G.row);
-    for (let i = 0; i < 5; i++) {
-      const card = G.row[i];
-      if (card) {
-        const r = R.pointsAt(G, G.row, i);
-        // filo verso la carta prima se la catena continua: piu' lunga la catena, piu' spesso il filo
-        const chain = chs[i] ? chs[i].chain : 1;
-        let link = '';
-        if (i > 0 && chain > 1) {
-          const n = Math.min(3, chain - 1);
-          const ch = chain >= 4 ? '=' : '~';
-          link = ` data-link="${'\n'.repeat(Math.floor((5 - n) / 2)) + Array(n).fill(ch).join('\n')}" data-hot="${chain >= 4 ? 1 : 0}"`;
-        }
-        html += `<div class="slot k-${cardColor(card)} staged"${link} data-row="${i}" title="${esc(t('row.take'))}"><pre>${esc(slotArt(card, r.mult))}</pre><span class="pts">${R.hidden(G) ? '+?' : '+' + r.pts}</span></div>`;
-      } else {
-        html += `<div class="slot ${i >= max ? 'k-r' : 'empty'}"><pre>${esc(slotArt(null, 0, i + 1, i >= max))}</pre><span class="pts"></span></div>`;
-      }
-    }
-    el.row.innerHTML = html;
-    const ch = R.chains(G.row);
-    const tot = R.rowPoints(G).total;
-    const rp = R.rowPoints(G);
-    const warn = (rp.gamble ? ` <span class="${rp.gamble > 1 ? 'k-a' : 'k-r'}">${t(rp.gamble > 1 ? 'curse.gambleOk' : 'curse.gambleKo')}</span>` : '')
-      + (rp.repeat ? ` <span class="k-r">${t('eyes.repeat')}</span>` : '') + (rp.mirror && !R.hidden(G) ? ` <span class="k-v">${t('eyes.mirror', { n: rp.mirror })}</span>` : '');
-    el.rowInfo.innerHTML = G.row.length ? t('row.ready', { tot: R.hidden(G) ? '?' : tot, ch: ch[ch.length - 1].chain }) + warn : t('row.empty');
-  }
-
-  // Carta in miniatura (9 x 4) per gli esempi
-  function exCard(spec) {
-    const [col, v, fx, col2] = spec;
-    if (col === 'x') return mk(null, SPECIALS[fx].value, fx);
-    return mk(col, v, 'normal', fx || null, col2 || null);
-  }
-  function miniArt(card) {
-    const s = cardSym(card);
-    const val = card.kind === 'lacrima' ? '~' : card.kind === 'battito' ? '@' : String(card.value);
-    const label = (card.kind !== 'normal' ? SPECIALS[card.kind].name : card.fx ? EFFECTS[card.fx].name : '').toUpperCase().slice(0, 7);
-    const pad = Math.floor((7 - label.length) / 2);
-    const mid = ' '.repeat(pad) + label + ' '.repeat(7 - label.length - pad);
-    const e = edges(7, !!card.fx);
-    return [e.top, `${e.l}${s}     ${val}${e.r}`, `${e.l}${mid}${e.r}`, e.bot].join('\n');
-  }
-  function miniHtml(card) {
-    const bi = card.color2 ? ` style="--c1:var(--k-${card.color});--c2:var(--k-${card.color2})"` : '';
-    return `<pre class="mini k-${cardColor(card)}${card.color2 ? ' bi' : ''}"${bi}>${esc(miniArt(card))}</pre>`;
-  }
-  // Fila d'esempio: mini carte, catena e punti sotto ciascuna, totale e confronto
-  function exampleHtml(key, animated) {
-    const ex = EXAMPLE_ROWS[key];
-    if (!ex) return '';
-    if (ex.single) return `<div class="exrow single">${miniHtml(exCard(ex.single))}</div>`;
-    const fakeG = { row: [], lenses: [], gaze: ex.gaze || null, boss: null, seduta: 5, intent: null, event: null };
-    const row = ex.row.map(exCard);
-    const ch = R.chains(row);
-    const pts = row.map((_, i) => R.pointsAt(fakeG, row, i).pts);
-    const total = pts.reduce((a, b) => a + b, 0);
-    const wRow = ex.without.map(exCard);
-    const wTot = wRow.reduce((a, _, i) => a + R.pointsAt(fakeG, wRow, i).pts, 0);
-    let mult = ch.map((c) => c.chain);
-    let html = `<div class="exrow${animated ? ' anim' : ''}"><div class="exlab"><span>&nbsp;</span><span>${t('exr.chain')}</span><span>${t('exr.pts')}</span></div>`;
-    row.forEach((c, i) => {
-      html += `<div class="excol" style="--i:${i}">${miniHtml(c)}<span class="exm">x${mult[i]}</span><span class="exp">${i ? '+' : ''}${pts[i]}</span></div>`;
-    });
-    html += `<div class="extot" style="--i:${row.length}"><b class="k-a">= ${total}</b></div></div>`;
-    const raw = key === 'base' ? '' : (EFFECTS[key] ? EFFECTS[key].name : SPECIALS[key] ? SPECIALS[key].name : '');
-    const name = raw ? raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase() : '';
-    html += `<div class="exwo">${ex.broken ? t('exr.broken', { n: wTot }) : t('exr.without', { name, n: wTot })}</div>`;
-    return html;
+    const gains = G.playedGains || [];
+    el.row.innerHTML = G.played.map((c, i) => `<div class="slot k-${cardColor(c)} staged" data-cid="${c.uid}"><pre>${esc(playedArt(c, R.hidden(G) ? 0 : gains[i] || 0))}</pre></div>`).join('');
+    el.rowInfo.innerHTML = G.played.length
+      ? t('row.played', { n: G.played.length }, 'giocate in questo battito')
+      : t('row.none', null, 'Gioca fino a tre carte: agiscono subito. Poi chiudi lo sguardo.');
   }
 
   // Scheda della carta: compare subito accanto alla carta sotto il mouse
   function cardTipHtml(c, inHand) {
-    const name = c.kind !== 'normal' ? SPECIALS[c.kind].name : `${COL[c.color].name}${c.color2 ? '/' + COL[c.color2].name : ''} ${c.value}`;
-    const key = c.kind !== 'normal' ? c.kind : c.fx;
-    let html = `<div class="tip-name">${esc(name)}${c.up ? ` <span class="k-a">[+${c.up}]</span>` : ''}</div>`;
-    if (c.fx) html += `<div class="tip-fx"><b>${esc(EFFECTS[c.fx].name)}</b> :: ${esc(EFFECTS[c.fx].desc)}</div>`;
-    else if (c.kind !== 'normal') html += `<div class="tip-fx">${esc(SPECIALS[c.kind].note)}</div>`;
-    else html += `<div class="tip-fx muted">${esc(t('tip.plain'))}</div>`;
-    if (key && EXAMPLES[key]) html += `<div class="tip-ex">${esc(EXAMPLES[key])}</div>${exampleHtml(key, false)}`;
-    if (inHand && G && G.mode === 'play') {
-      const ex = R.explain(G, c);
-      html += `<div class="tip-pts"><i>${esc(t('tip.now'))}</i> ${ex.parts.map(esc).join(' &middot; ')}${c.kind === 'battito' ? '' : ` = <b class="k-a">${R.hidden(G) ? '+?' : '+' + ex.pts}</b>`}</div>`;
+    const d = def(c);
+    let html = `<div class="tip-name k-${cardColor(c)}">${esc(d.name)}${d.curse ? ` <span class="k-r">${t('curse.tag')}</span>` : ''}</div>`;
+    html += `<div class="tip-fx">${esc(d.desc)}</div>`;
+    html += `<div class="tip-ex muted">${esc(FAM[d.fam].name)} :: ${esc(FAM[d.fam].desc)}</div>`;
+    if (inHand && G && G.mode === 'play' && !R.hidden(G)) {
+      const parts = [];
+      if (d.reshuffle) parts.push(esc(t('hand.newhand')));
+      else {
+        const e = R.effectOf(G, c);
+        if (e.t > 0) parts.push(`<b class="k-t">${'~'.repeat(Math.min(e.t, 40))}</b>`);
+        if (e.r) parts.push(`<b class="k-r">${pips(e.r, '!')}</b>`);
+        if (e.p) parts.push(`<b class="k-v">${pips(e.p, '?')}</b>`);
+        for (const k of MARK_KEYS) {
+          if (e.set[k] != null && G.marks[k] > 0) parts.push(`<span class="muted">${esc(MARKS[k].name)}:</span> <s>${MARKS[k].sym.repeat(G.marks[k])}</s>`);
+          if (e.add[k] > 0) parts.push(`+${MARKS[k].sym.repeat(e.add[k])}`);
+        }
+        if (!parts.length) parts.push(`<span class="muted">${esc(t('tip.nothing', null, 'adesso non fa niente'))}</span>`);
+        for (const n of e.notes) parts.push(`<span class="muted">${esc(t(n, null, n))}</span>`);
+      }
+      html += `<div class="tip-pts"><i>${esc(t('tip.now'))}</i> ${parts.join(' &middot; ')}</div>`;
     }
     return html;
   }
@@ -2022,7 +1066,7 @@
     const r = node.getBoundingClientRect();
     const tw = tip.offsetWidth;
     const th = tip.offsetHeight;
-    let x = r.left + r.width / 2 - tw / 2;
+    const x = r.left + r.width / 2 - tw / 2;
     let y = r.top - th - 12;
     if (y < 8) y = r.bottom + 12;
     tip.style.left = `${clamp(x, 8, window.innerWidth - tw - 8)}px`;
@@ -2034,9 +1078,7 @@
   }
   function cardInfo() { /* sostituita dalla scheda accanto alla carta */ }
 
-  const BACK_ART = ['+---------+', '|.-.-.-.-.|', '|-.-.-.-.-|', '|  .---.  |', '| ( (@) ) |', "|  '---'  |", '|-.-.-.-.-|', '|.-.-.-.-.|', '+---------+'].join('\n');
   let prevHand = new Set();
-  let prevRow = new Set();
   function renderHand() {
     const playing = G && G.mode === 'play';
     el.end.disabled = !playing || busy || discardMode;
@@ -2045,48 +1087,46 @@
     const tutCards = tut.active ? tut.allowed() : null;
     let fresh = 0;
     el.hand.innerHTML = G.hand.map((c, i) => {
-      const pv = R.preview(G, c);
-      const drawn = !prevHand.has(c.uid) && !prevRow.has(c.uid);
+      const d = def(c);
+      const drawn = !prevHand.has(c.uid);
       const ok = R.canPlay(G, i) && !busy && (!tutCards || tutCards.includes(c.uid));
       const cls = [ok ? '' : 'dim', tutCards && tutCards.includes(c.uid) ? 'tut-target' : ''];
-      const preview = pv ? `${R.hidden(G) ? '+?' : '+' + pv.pts}${pv.mult > 1 ? ` x${pv.mult}` : ''}` : (c.kind === 'battito' ? t('hand.newhand') : '');
-      if (pv && pv.mult > 1) cls.push('chain');
+      let preview = '';
+      if (d.reshuffle) preview = t('hand.newhand');
+      else if (!R.hidden(G)) {
+        const e = R.effectOf(G, c);
+        preview = e.t > 0 ? '~'.repeat(Math.min(e.t, 12)) + (e.t > 12 ? '+' : '') : '';
+        if (e.uses > 0) cls.push('chain');
+        if (G.emo.t + e.t >= G.target) cls.push('gazed');
+      }
       if (discardMode) { cls.length = 0; cls.push(marked.includes(c.uid) ? 'marked' : 'markable'); }
-      if (pv && G.gaze && pv.color === G.gaze) cls.push('gazed');
-      const tag = c.kind !== 'normal' ? SHORT[c.kind] : c.fx ? SHORT[c.fx] : '';
-      // Ventaglio: le carte si inclinano verso il centro della mano. Con tante carte
-      // l'inclinazione e la discesa si riducono, cosi' le carte ai lati non escono dallo schermo.
       const half = Math.max(1, (G.hand.length - 1) / 2);
       const off = i - (G.hand.length - 1) / 2;
       const rot = off * Math.min(4, 9 / half);
       const dy = off * off * Math.min(3, 12 / (half * half));
       let fan = `--rot:${rot.toFixed(1)}deg;--dy:${dy.toFixed(1)}px`;
       if (drawn) { cls.push('drawn'); fan += `;--fd:${(fresh++ * 0.07).toFixed(2)}s`; }
-      return cardHtml(c, { cls, style: fan, data: `data-hand="${i}"`, preview: `${i + 1}: ${preview}`, note: tag });
+      return cardHtml(c, { cls, style: fan, data: `data-hand="${i}"`, preview: `${i + 1}: ${preview}` });
     }).join('');
     prevHand = new Set(G.hand.map((c) => c.uid));
-    prevRow = new Set(G.row.map((c) => c.uid));
     // la carta mostra il dorso, si gira a meta' animazione
+    const back = backArt();
     el.hand.querySelectorAll('.card.drawn').forEach((n) => {
       const pre = n.querySelector('pre');
       if (!pre) return;
       const front = pre.textContent;
       const delay = parseFloat(n.style.getPropertyValue('--fd')) * 1000 || 0;
-      pre.textContent = BACK_ART;
+      pre.textContent = back;
       pre.classList.add('back');
       setTimeout(() => { pre.textContent = front; pre.classList.remove('back'); }, delay + 210);
     });
-    // Se le carte non entrano in larghezza si sovrappongono quanto basta
     const first = el.hand.firstElementChild;
     if (first) {
       const n = G.hand.length;
-      // Lo spazio disponibile si misura sulla colonna che contiene la mano:
-      // la mano stessa si restringe con le carte e falserebbe il calcolo
       const need = n * (first.offsetWidth + 8);
       const avail = (el.hand.parentElement || el.hand).clientWidth - 24;
       el.hand.style.setProperty('--ov', need > avail && n > 1 ? `${((avail - need) / (n - 1) / 2).toFixed(1)}px` : '0px');
     }
-    cardInfo(-1);
     el.piles.textContent = t('piles', { d: G.drawPile.length, s: G.discard.length, c: G.deck.length });
   }
 
@@ -2214,25 +1254,20 @@
     return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 16).toString(16));
   }
   // Telemetria (supabase-partite.sql + supabase-telemetria.sql): anonima, solo per bilanciare il gioco
-  const BUILD = '2026-12-08b';
+  const BUILD = '2026-12-11-emozioni';
   function deckInfo() {
-    const fx = {};
-    let sum = 0;
-    let n = 0;
-    for (const c of G.deck) {
-      const k = c.kind !== 'normal' ? c.kind : c.fx;
-      if (k) fx[k] = (fx[k] || 0) + 1;
-      if (c.kind === 'normal') { sum += c.value; n++; }
-    }
-    return { carte: G.deck.length, media: n ? Math.round((sum / n) * 10) / 10 : 0, effetti: fx };
+    const ids = {};
+    for (const c of G.deck) ids[c.id] = (ids[c.id] || 0) + 1;
+    return { carte: G.deck.length, carte_per_tipo: ids };
   }
   function sedutaInfo() {
     return {
-      tier: R.tier(G.seduta), boss: G.boss || null,
-      soglia: G.target, soglia_curva: G.curve || G.target, adattata: !!G.adapted, forza: Math.round(G.powerRef || 0),
-      punti: G.score, colpi: (G.sedHits || []).slice(0, 12), battiti: G.maxBattiti, scarti_rimasti: G.discards,
+      tier: R.tier(G.seduta), boss: G.boss || null, soglia: G.target,
+      tristezza: G.emo.t, rabbia: G.emo.r, paura: G.emo.p, segni: Object.assign({}, G.marks),
+      pianti: (G.sedHits || []).slice(0, 12), battiti: G.maxBattiti, scarti_rimasti: G.discards,
       oneshot: !!G.oneShot, lenti: G.lenses.slice(), lacrime: G.lacrime, mazzo: deckInfo(),
-      saltate: G.stats.skipped || 0, miglior_colpo: G.stats.bestHit || 0
+      saltate: G.stats.skipped || 0, miglior_pianto: G.stats.bestHit || 0,
+      esplosioni: G.stats.explosions || 0, palpebre: G.stats.closes || 0
     };
   }
   function track(evento, extra) {
@@ -2333,7 +1368,6 @@
     el.modal.classList.toggle('setup', kind === 'setup');
     if (!kind) return;
     const b = el.box;
-    const sample = [mk('c', 2), mk('c', 3), mk('c', 4)];
     const help = !store.get('noHelp', false);
 
     if (kind === 'title') {
@@ -2414,33 +1448,29 @@
       const items = G.shop.map((it, i) => {
         const can = !it.sold && G.lacrime >= it.price && !(it.type === 'lens' && G.lenses.length >= (G.lensSlots || LENS_SLOTS));
         const body = it.type === 'card'
-          ? cardHtml(it.card, { cls: 'static', note: true })
+          ? cardHtml(it.card, { cls: 'static', note: def(it.card).desc })
           : `<div class="lens"><pre class="${lensArt(it.lens).cls}">${esc(lensArt(it.lens).art)}</pre><b>${LENSES[it.lens].name}</b><div class="note">${LENSES[it.lens].desc}</div></div>`;
         const cursed = it.curse || (it.type === 'lens' && LENSES[it.lens].curse);
         return `<div class="shop-item ${it.sold ? 'sold' : ''} ${cursed ? 'curse' : ''}">${cursed ? `<div class="curse-tag">${t('curse.tag')}</div>` : ''}${body}
           <button class="ab" type="button" data-buy="${i}" ${can ? '' : 'disabled'}>${it.sold ? t('shop.sold') : `~${it.price}`}</button></div>`;
       }).join('');
-      const canRemove = !G.removedThisShop && G.lacrime >= 2 && G.deck.length > 8;
+      const canRemove = !G.removedThisShop && G.lacrime >= 2 && G.deck.length > 6;
       b.innerHTML = `<h2>${t('shop.title')}</h2>
-        <p>${t('shop.text', { l: G.lacrime, t: R.targetOf(G, G.seduta + 1) })}</p>
-        ${G.lastUpgrade ? `<div class="upgraded-note">${miniHtml(G.lastUpgrade.card)}<span>${t('up.done', { from: G.lastUpgrade.from, to: G.lastUpgrade.to })}</span></div>` : ''}
+        <p>${t('shop.text2', { l: G.lacrime }, `Hai <b class="k-c">~${G.lacrime}</b> lacrime da spendere.`)}</p>
         <div class="row-c">${items}</div>
-        <div class="btn-row">${R.slotPrice(G) != null && G.seduta + 1 >= FEATURES.lenses ? btn('lens-slot', t('shop.slot', { n: R.slotPrice(G), a: G.lensSlots || LENS_SLOTS, b: (G.lensSlots || LENS_SLOTS) + 1 }), false, G.lacrime < R.slotPrice(G)) : ''}${btn('reroll', t('shop.reroll', { n: G.rerollCost }), false, G.lacrime < G.rerollCost)}${btn('upgrade', t('shop.upgrade'), false, G.upgradedThisShop || G.lacrime < 3)}${btn('remove', t('shop.remove'), false, !canRemove)}${btn('leave', t('common.next'), true)}</div>`;
-    } else if (kind === 'upgrade') {
-      const ups = G.deck.filter((c) => c.kind === 'normal' && c.value < 9).sort((x, y) => y.value - x.value);
-      b.innerHTML = `<h2>${t('up.title')}</h2><p class="muted">${t('up.text')}</p>
-        <div class="row-c">${ups.map((c) => cardHtml(c, { cls: 'static pick', note: true, preview: `${c.value} -> ${c.value + 1}`, data: `data-upgrade="${c.uid}"` })).join('')}</div>
-        <div class="btn-row">${btn('back', t('common.back'))}</div>`;
+        <div class="btn-row">${R.slotPrice(G) != null && G.seduta + 1 >= FEATURES.lenses ? btn('lens-slot', t('shop.slot', { n: R.slotPrice(G), a: G.lensSlots || LENS_SLOTS, b: (G.lensSlots || LENS_SLOTS) + 1 }), false, G.lacrime < R.slotPrice(G)) : ''}${btn('reroll', t('shop.reroll', { n: G.rerollCost }), false, G.lacrime < G.rerollCost)}${btn('remove', t('shop.remove'), false, !canRemove)}${btn('leave', t('common.next'), true)}</div>`;
     } else if (kind === 'remove') {
+      const order = (c) => ['ricordi', 'ferite', 'conforti', 'ombre', 'x'].indexOf(def(c).fam);
       b.innerHTML = `<h2>${t('remove.title')}</h2><p class="muted">${t('remove.text')}</p>
-        <div class="row-c">${G.deck.slice().sort((x, y) => x.value - y.value).map((c) => {
+        <div class="row-c">${G.deck.slice().sort((x, y) => order(x) - order(y)).map((c) => {
           const cost = R.removeCost(c);
-          return cardHtml(c, { cls: 'static pick' + (G.lacrime < cost ? ' dim' : ''), note: cost > 2 ? `~${cost}` : true, data: `data-remove="${c.uid}"` });
+          return cardHtml(c, { cls: 'static pick' + (G.lacrime < cost ? ' dim' : ''), note: cost > 2 ? `~${cost}` : '', data: `data-remove="${c.uid}"` });
         }).join('')}</div>
         <div class="btn-row">${btn('back', t('common.back'))}</div>`;
     } else if (kind === 'deck') {
+      const order = (c) => ['ricordi', 'ferite', 'conforti', 'ombre', 'x'].indexOf(def(c).fam);
       b.innerHTML = `<h2>${t('deck.title')}</h2><p class="muted">${t('deck.count', { n: G.deck.length })}</p>
-        <div class="row-c">${G.deck.slice().sort((x, y) => (x.color || 'z').localeCompare(y.color || 'z') || x.value - y.value).map((c) => cardHtml(c, { cls: 'static', note: true })).join('')}</div>
+        <div class="row-c">${G.deck.slice().sort((x, y) => order(x) - order(y)).map((c) => cardHtml(c, { cls: 'static' })).join('')}</div>
         <div class="btn-row">${btn('back', t('common.close'))}</div>`;
     } else if (kind === 'lost') {
       const typed = $('board-name') ? $('board-name').value : store.get('nome', '');
@@ -2451,7 +1481,7 @@
       const rec = store.get('record', 0);
       const nextGift = GIFTS.find((g) => g.need > rec);
       b.innerHTML = `${G.newRecord ? `<div class="tag-new">${t('lost.record')}</div>` : ''}<h2>${t('lost.title')}</h2>
-        <p>${t('lost.text', { s: G.seduta, m: G.target - G.score, r: rec })}<br>
+        <p>${t('lost.text', { s: G.seduta, m: Math.max(0, G.target - G.emo.t), r: rec })}<br>
         ${(G.newGifts || []).map((g) => `<span class="k-a">${t('lost.gift', { name: g.name, desc: g.desc })}</span><br>`).join('')}
         ${G.newEye ? `<span class="k-v">${t('eyes.unlocked', { n: esc(EYES[G.newEye].name) })} :: ${esc(EYES[G.newEye].desc)}</span><br>` : ''}
         ${G.newLevel ? `<span class="k-r">${t('lvl.unlocked', { n: G.newLevel })} :: ${t('lvl.' + G.newLevel)}</span><br>` : ''}
@@ -2562,16 +1592,18 @@
         <div class="catalog">${groups}</div>
         <div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'catalog') {
-      const ex = (k) => `<div class="cat-ex">${esc(EXAMPLES[k])}</div>${exampleHtml(k, true)}`;
-      const fxCards = Object.keys(EFFECTS).map((k, n) => {
-        const c = mk(['c', 'a', 'v'][n % 3], 3 + (n % 3), 'normal', k, k === 'bicolore' ? 'a' : null);
-        if (k === 'bicolore') c.color = 'c';
-        return `<div class="cat-item">${cardHtml(c, { cls: 'static' })}<div class="cat-text"><b>${esc(EFFECTS[k].name)}</b> <span class="muted">(${t('cat.from', { n: EFFECTS[k].from })})</span><br>${esc(EFFECTS[k].desc)}${ex(k)}</div></div>`;
+      const fams = ['ricordi', 'ferite', 'conforti', 'ombre', 'x'];
+      const cards = fams.map((f) => {
+        const ids = Object.keys(CARDS).filter((id) => CARDS[id].fam === f && !CARDS[id].curse);
+        return `<h3>&gt; ${esc(FAM[f].sym)} ${esc(FAM[f].name)} <span class="muted">:: ${esc(FAM[f].desc)}</span></h3>` + ids.map((id) => {
+          const d = CARDS[id];
+          const when = d.from >= 99 ? t('cat.starter', null, 'nel mazzo iniziale') : t('cat.from', { n: Math.max(d.from, FEATURES.shop) });
+          return `<div class="cat-item">${cardHtml(mk(id), { cls: 'static' })}<div class="cat-text"><b>${esc(d.name)}</b> <span class="muted">(${when})</span><br>${esc(d.desc)}</div></div>`;
+        }).join('');
       }).join('');
-      const spCards = Object.keys(SPECIALS).map((k) => {
-        const c = mk(null, SPECIALS[k].value, k);
-        return `<div class="cat-item">${cardHtml(c, { cls: 'static' })}<div class="cat-text"><b>${esc(SPECIALS[k].name)}</b><br>${esc(SPECIALS[k].note)}${ex(k)}</div></div>`;
-      }).join('');
+      const curses = Object.keys(CARDS).filter((id) => CARDS[id].curse).map((id) =>
+        `<div class="cat-item">${cardHtml(mk(id), { cls: 'static' })}<div class="cat-text"><b class="k-r">${esc(CARDS[id].name)}</b> <i class="k-r">${t('curse.tag')}</i><br>${esc(CARDS[id].desc)}</div></div>`).join('');
+      const marks = MARK_KEYS.map((k) => `<div class="cat-lens"><b class="mark-${k}">${MARKS[k].sym} ${esc(MARKS[k].name)}</b> :: ${esc(MARKS[k].desc)}</div>`).join('');
       const open = unlockedLenses();
       const lens = Object.keys(LENSES).map((k) => {
         const locked = LENS_LOCK[k] && !open.includes(k);
@@ -2579,32 +1611,34 @@
         return `<div class="cat-lens ${locked ? 'locked' : ''}"><b class="${locked ? 'muted' : 'k-c'}">${locked ? '[-]' : '(o)'} ${esc(LENSES[k].name)}</b> :: ${esc(LENSES[k].desc)}${locked ? ` <i class="k-a">${t('cat.lensLock', { a: t('ach.n.' + LENS_LOCK[k]) })}</i>` : ''}</div>`;
       }).join('');
       b.innerHTML = `<h2>${t('cat.title')}</h2><div class="catalog">
-        <h3>&gt; ${t('cat.h.base')}</h3>
-        <div class="cat-item">${cardHtml(mk('c', 3), { cls: 'static' })}<div class="cat-text">${t('cat.base')}${ex('base')}</div></div>
-        <h3>&gt; ${t('cat.h.fx')}</h3>${fxCards}
-        <h3>&gt; ${t('cat.h.special')}</h3>${spCards}
+        <p>${t('cat.signs', null, 'Sulle carte: <b class="k-t">~</b> tristezza, <b class="k-r">!</b> rabbia, <b class="k-v">?</b> paura (un trattino davanti vuol dire che la calma). <b>+o</b> <b>+x</b> <b>+*</b> sono i segni che la carta lascia sull\'occhio. La freccia vuol dire che la carta trasforma qualcosa: <b>o -&gt; ~~</b> consuma la Nostalgia e ogni segno diventa due lacrime.')}</p>
+        <h3>&gt; ${t('cat.h.marks', null, 'I segni sull\'occhio')}</h3>${marks}
+        ${cards}
+        <h3>&gt; ${t('cat.h.curse', null, 'Carte maledette')}</h3>${curses}
         <h3>&gt; ${t('cat.h.lens')}</h3>${lens}
       </div><div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'guide') {
       const sd = G ? G.seduta : 1;
       const line = (f, html) => (sd >= FEATURES[f] ? `<p>${html}</p>` : `<p class="locked">${t('guide.locked', { n: FEATURES[f] })}</p>`);
       b.innerHTML = `<h2>${t('guide.title')}</h2><div class="guide">
-        <h3>&gt; ${t('guide.h.base')}</h3>
-        <p>${t('guide.base1')}</p>
-        <pre class="example"><span class="k-c">o2 o3 o4</span> -> 2x1 + 3x2 + 4x3 = 20
-<span class="k-c">o2</span> <span class="k-a">^3</span> <span class="k-c">o4</span> -> 2 + 3 + 4       = 9</pre>
-        <p>${t('guide.base2')}</p>
-        <h3>&gt; ${t('guide.h.gaze')}</h3>${line('gaze', t('guide.gaze'))}
-        <h3>&gt; ${t('guide.h.shop')}</h3>${line('shop', t('guide.shop'))}
-        <h3>&gt; ${t('guide.h.intent')}</h3>${line('intent', t('guide.intent'))}
+        <h3>&gt; ${t('g2.h.goal', null, 'Lo scopo')}</h3>
+        <p>${t('g2.goal', null, 'L\'occhio non ha una barra della vita: ha tre emozioni. Devi <b class="k-t">farlo piangere</b>: riempi la Tristezza prima che finiscano i battiti.')}</p>
+        <h3>&gt; ${t('g2.h.beat', null, 'Il battito')}</h3>
+        <p>${t('g2.beat', null, 'A ogni battito hai <b>tre occhiate</b>: giochi fino a tre carte, e ognuna agisce subito. Poi <b>chiudi lo sguardo</b> (spazio) e arriva il battito dopo. L\'ordine delle carte non conta: conta come prepari l\'occhio.')}</p>
+        <h3>&gt; ${t('g2.h.emo', null, 'Rabbia e Paura')}</h3>
+        <p>${t('g2.emo', null, '<b class="k-r">Rabbia</b>: oltre meta\' barra l\'occhio <b>si chiude a riccio</b> e piange meno. Piena, <b>esplode</b>: butta via la tua mano, smette un po\' di piangere e perde i segni Ferito.<br><b class="k-v">Paura</b>: oltre meta\' barra l\'occhio e\' <b>fragile</b> e piange di piu\'. Piena, <b>chiude la palpebra</b>: perdi un battito e i segni Inquieto.<br>A ogni battito la Rabbia scende di poco e la Paura di piu\'.')}</p>
+        <h3>&gt; ${t('g2.h.marks', null, 'I segni e le combo')}</h3>
+        <p>${t('g2.marks', null, 'Le carte lasciano <b>segni</b> sull\'occhio che restano per tutta la seduta: <b class="k-c">o Nostalgia</b>, <b class="k-r">x Ferito</b>, <b class="k-v">* Inquieto</b>. Altre carte li <b>sfruttano</b> (piangono di piu\' per ogni segno), li <b>consumano</b> (ogni segno diventa lacrime) o li <b>trasformano</b>. Esempi: Vecchia foto e poi Album di famiglia; Insulto e poi Verita\' scomoda; Carezza trasforma le ferite in nostalgia; Bugia trasforma la rabbia in paura. Le ferite bruciano: a fine battito ogni due segni Ferito fanno salire la Rabbia.')}</p>
+        <h3>&gt; ${t('g2.h.read', null, 'Leggere le carte')}</h3>
+        <p>${t('cat.signs', null, 'Sulle carte: ~ tristezza, ! rabbia, ? paura.')} ${t('g2.read', null, 'Passa sopra una carta: la scheda dice cosa farebbe <b>adesso</b>, e le barre lo mostrano con <b>=</b>.')}</p>
+        <h3>&gt; ${t('guide.h.shop')}</h3>${line('shop', NEWS.shop.text)}
+        <h3>&gt; ${t('guide.h.intent')}</h3>${line('intent', NEWS.intent.text)}
         <h3>&gt; ${t('guide.h.discard')}</h3><p>${t('guide.discard')}</p>
-        <h3>&gt; ${t('guide.h.noia')}</h3>${line('noia', t('guide.noia'))}
-        <h3>&gt; ${t('guide.h.lenses')}</h3>${line('lenses', t('guide.lenses'))}
-        <h3>&gt; ${t('guide.h.rage')}</h3>${line('rabbia', t('guide.rage'))}
-        <h3>&gt; ${t('guide.h.fx')}</h3>${line('shop', Object.values(EFFECTS).map((e) => `<b>${e.name}</b>: ${e.desc}`).join('<br>'))}
-        <h3>&gt; ${t('guide.h.special')}</h3>${line('special', t('guide.special'))}
-        <h3>&gt; ${t('guide.h.curse')}</h3>${line('curse', t('guide.curse'))}
-        <h3>&gt; ${t('guide.h.boss')}</h3>${line('boss', t('guide.boss'))}
+        <h3>&gt; ${t('guide.h.noia')}</h3>${line('noia', NEWS.noia.text)}
+        <h3>&gt; ${t('guide.h.lenses')}</h3>${line('lenses', NEWS.lenses.text)}
+        <h3>&gt; ${t('guide.h.special')}</h3>${line('special', NEWS.special.text)}
+        <h3>&gt; ${t('guide.h.curse')}</h3>${line('curse', NEWS.curse.text)}
+        <h3>&gt; ${t('guide.h.boss')}</h3>${line('boss', NEWS.boss.text)}
         <h3>&gt; ${t('guide.h.eyes')}</h3><p>${t('guide.eyes')}</p>
         <h3>&gt; ${t('guide.h.levels')}</h3><p>${t('guide.levels')}</p>
         <h3>&gt; ${t('guide.h.save')}</h3><p>${t('guide.save')}</p>
@@ -2619,12 +1653,12 @@
     active: false,
     step: 0,
     steps: [
-      { text: 'Questo occhio ti giudica. Devi farlo <b>crollare</b>: riempi questa barra prima che finiscano i <b>4 battiti</b>.', target: '#progress', button: true, say: 'first' },
-      { text: 'Scegli una carta: <b>clicca quella evidenziata</b>. Va nella fila, ma <b>non colpisce ancora</b>.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.color === 'c' && c.value === 1).map((c) => c.uid) },
-      { text: 'Ora un\'altra carta <b>dello stesso colore</b> (o): la catena sale e il moltiplicatore diventa <b>x2</b>.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.color === 'c').map((c) => c.uid) },
-      { text: 'Il numero sopra ogni carta e\' quanto aggiunge <b>se la metti adesso</b>. Continua la catena ciano!', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.color === 'c').map((c) => c.uid) },
-      { text: 'Vedi il <b>colpo pronto</b> e la parte <b>=====</b> nella barra? Se cambi idea, <b>clicca una carta della fila</b> per riprenderla. Quando sei pronto premi <b>Chiudi lo sguardo</b>: solo allora l\'occhio prende il colpo.', target: '#btn-end', wait: 'beat', unstage: true },
-      { text: 'Colpo arrivato. Ogni battito: scegli, sistema la fila, poi colpisci. Ogni seduta aggiunge <b>una regola nuova</b>: te la spiego quando arriva.', target: '#battiti', button: true }
+      { text: 'Questo occhio ti giudica. Non ha una barra della vita: ha <b>tre emozioni</b>. Devi <b>farlo piangere</b>: riempi la Tristezza prima che finiscano i <b>4 battiti</b>.', target: '#progress', button: true, say: 'first' },
+      { text: 'Gioca il <b>Ricordo sbiadito</b> evidenziato: fa piangere un po\' e lascia un segno di <b>Nostalgia</b> (o) sull\'occhio. Le carte agiscono subito.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'sbiadito').map((c) => c.uid) },
+      { text: 'I segni restano per tutta la seduta. Ora il <b>Ricordo d\'infanzia</b>: piange di piu\' per ogni Nostalgia. Le combo nascono cosi\'.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'infanzia').map((c) => c.uid) },
+      { text: 'Ultima occhiata di questo battito. Passa sopra le carte: la scheda dice cosa farebbero <b>adesso</b> e le barre lo mostrano con <b>=</b>. La <b>Frecciata</b> fa piangere ma fa salire la <b>Rabbia</b>: piena, l\'occhio esplode.', target: '#hand', wait: 'card', cards: (g) => g.hand.map((c) => c.uid) },
+      { text: 'Occhiate finite. Premi <b>Chiudi lo sguardo</b>: arriva il battito dopo, la Rabbia scende un po\' e peschi nuove carte.', target: '#btn-end', wait: 'beat' },
+      { text: 'Ogni seduta aggiunge <b>una regola nuova</b>: te la spiego quando arriva. La <b>guida</b> a sinistra spiega tutto, anche le combo.', target: '#battiti', button: true }
     ],
     start() { this.active = true; this.step = 0; },
     cur() { return this.steps[this.step]; },
@@ -2676,34 +1710,13 @@
 
   let paintSfx = null;
   /* ---- Cambio lingua: tabelle del gioco e testi fissi della pagina ---- */
-  const IT_DATA = (() => {
-    const keep = (tbl, fields) => {
-      const o = {};
-      for (const k of Object.keys(tbl)) {
-        o[k] = {};
-        for (const f of fields) if (tbl[k][f] !== undefined) o[k][f] = tbl[k][f];
-      }
-      return o;
-    };
-    return {
-      COL: keep(COL, ['name']), NEWS: keep(NEWS, ['title', 'text']), INTENTS: keep(INTENTS, ['say', 'desc']), EVENTS: keep(EVENTS, ['title', 'say', 'desc']), BOSSES: keep(BOSSES, ['name', 'desc']), EYES: keep(EYES, ['name', 'desc']),
-      LENSES: keep(LENSES, ['name', 'desc']), SPECIALS: keep(SPECIALS, ['name', 'note', 'foot']),
-      EFFECTS: keep(EFFECTS, ['label', 'name', 'desc']), EXPR: keep(EXPR, ['label']),
-      GIFTS: Object.fromEntries(GIFTS.map((g) => [g.id, { name: g.name, desc: g.desc }])),
-      SHORT: Object.assign({}, SHORT), LINES: Object.assign({}, LINES), EXAMPLES: Object.assign({}, EXAMPLES)
-    };
-  })();
+  // Le tabelle del nuovo gameplay sono per ora solo in italiano: dall'inglese si prendono
+  // soltanto le etichette delle espressioni e le frasi dell'occhio
+  const IT_DATA = { EXPR: Object.fromEntries(Object.keys(EXPR).map((k) => [k, { label: EXPR[k].label }])), LINES: Object.assign({}, LINES) };
   function applyLangData() {
     const en = LANG === 'en' && I18N.en && I18N.en.data ? I18N.en.data : {};
-    const tables = { COL, NEWS, BOSSES, EYES, LENSES, SPECIALS, EFFECTS, EXPR, INTENTS, EVENTS };
-    for (const [name, tbl] of Object.entries(tables)) {
-      const from = en[name] || IT_DATA[name];
-      for (const k of Object.keys(from)) if (tbl[k]) Object.assign(tbl[k], from[k]);
-    }
-    const gifts = en.GIFTS || IT_DATA.GIFTS;
-    GIFTS.forEach((g) => { if (gifts[g.id]) Object.assign(g, gifts[g.id]); });
-    Object.assign(SHORT, en.SHORT || IT_DATA.SHORT);
-    Object.assign(EXAMPLES, en.EXAMPLES || IT_DATA.EXAMPLES);
+    const expr = en.EXPR || IT_DATA.EXPR;
+    for (const k of Object.keys(expr)) if (EXPR[k]) Object.assign(EXPR[k], expr[k]);
     const lines = en.LINES || IT_DATA.LINES;
     for (const k of Object.keys(lines)) LINES[k] = lines[k];
     document.documentElement.lang = LANG;
@@ -2809,20 +1822,6 @@
     void el.eyeOut.offsetWidth;
     el.eyeOut.classList.add('punch');
   }
-  // Numero dei danni disegnato con le cifre ASCII grandi (le stesse delle carte)
-  function bigNumber(n, share) {
-    const PLUS = ['   ', ' # ', '###', ' # ', '   '];
-    const st = cardStyle();
-    const plus = PLUS.map((r) => r.replace(/#/g, st.fill === 'val' ? '+' : st.fill));
-    const glyphs = [plus].concat(String(n).split('').map((d) => digitRows(+d, st)));
-    const lines = [0, 1, 2, 3, 4].map((r) => glyphs.map((g) => g[r]).join(' '));
-    const f = document.createElement('pre');
-    const lvl = share >= 0.16 ? 'k-r' : share >= 0.08 ? 'k-o' : share >= 0.04 ? 'k-a' : 'k-c';
-    f.className = `big-dmg ${lvl}${share >= 0.16 ? ' crit' : ''}`;
-    f.textContent = lines.join('\n');
-    el.floatEye.appendChild(f);
-    setTimeout(() => f.remove(), 1500);
-  }
   function hurt() {
     document.body.classList.remove('hurt');
     void document.body.offsetWidth;
@@ -2839,48 +1838,57 @@
     el.stage.classList.add('shake');
   }
 
-  let lastRowMax = 5;
   let lastTier = 0;
+  let lastClosed = false;
+  let lastFragile = false;
   function flushFx() {
     while (pending.length) {
       const [kind, args] = pending.shift();
-      if (kind === 'hit') {
-        const [hit] = args;
-        const share = hit.total / G.target;
-        bigNumber(hit.total, share);
-        if (hit.total >= 200) achieve('colpo200');
-        if (share >= 0.33) glitch(share);
-        if (eye) eye.addBurst(share * 3);
-        flashBar();
-        if (share >= 0.16) hurt();
-        const r = { mult: Math.max(1, ...R.chains(G.row).map((c) => c.chain)) };
-        sfx.hit(share);
-        if (share < 0.05 && r.mult <= 1) {
-          react('ride', 1.3);
-          setTimeout(() => sfx.laugh(), 250);
-          say('weak');
-        } else if (share >= 0.16) {
-          react('furia', 1.1);
-          shake();
-          punch();
-          say('strong', null, true);
-          if (eye) eye.triggerBlink(false, true);
-          if (eye && R.progress(G) > 0.6) eye.triggerTear();
-        } else if (share >= 0.08 || r.mult >= 3) {
-          react('arrabbiato', 0.9);
-          say('mid');
-          if (eye) eye.triggerBlink(false, false);
+      if (kind === 'play') {
+        const [res] = args;
+        const e = res.eff;
+        const share = e.t / G.target;
+        const hidden = R.hidden(G);
+        if (e.t > 0) {
+          if (!hidden) tearsAt(e.t, share);
+          if (eye) eye.addBurst(clamp(share * 3, 0.1, 1));
+          flashBar();
+          sfx.hit(share);
+          if (share >= 0.25) { glitch(share); hurt(); }
+          if (eye && (share >= 0.2 || R.progress(G) > 0.6)) eye.triggerTear();
+          if (e.t >= 15) achieve('catena5');
+          if (e.uses >= 8) achieve('colpo200');
         }
+        // l'occhio reagisce all'emozione che la carta ha mosso di piu'
+        if (share >= 0.2) { react('piange', 1.4); say('strong', null, true); if (eye) eye.triggerBlink(false, true); }
+        else if (e.r >= 3) { react('arrabbiato', 1.1); say('mid'); }
+        else if (e.p >= 3) { react('paura', 1.1); }
+        else if (e.r < 0 && e.t <= 1) { react('allegro', 1.2); }
+        else if (e.t > 0 && share < 0.06 && !MARK_KEYS.some((k) => (e.add[k] || 0) > 0 || e.set[k] != null)) { react('ride', 1.1); setTimeout(() => sfx.laugh(), 200); say('weak'); }
+        else if (e.t > 0) { react('nervoso', 0.8); chatter('place', 0.25); }
+        if (e.uses > 0) banner(t('ban.consume', null, 'SEGNI IN LACRIME'), '', 'gold', 2);
+        if (MARK_KEYS.some((k) => G.marks[k] !== res.before[k])) setTimeout(() => sfx.coin(), 120);
+      } else if (kind === 'explode') {
+        banner(t('ban.explode', null, 'ESPLODE'), t('ban.explodeSub', null, 'perdi la mano e i segni Ferito'), 'hot', 3);
+        react('furia', 2);
+        shake();
+        punch();
+        glitch(0.8);
+        sfx.hit(1);
+        say('rabbia', null, true);
+        if (eye) eye.addBurst(1);
+      } else if (kind === 'closeLid') {
+        banner(t('ban.lid', null, 'CHIUDE L\'OCCHIO'), t('ban.lidSub', null, 'perdi un battito e i segni Inquieto'), 'event', 3);
+        if (eye) eye.triggerBlink(true, true);
+        react('crollo', 1.6);
+        sfx.heartbeat();
+        say('fear', null, true);
+      } else if (kind === 'burn') {
+        floatText(`${t('fx.burn', null, 'le ferite bruciano')} ${'!'.repeat(args[0])}`, 'k-r', 50, 30);
       } else if (kind === 'oneshot') {
         achieve('oneshot');
-        lastBanner = { prio: 9, at: simTime }; // niente altri striscioni sopra la sequenza
+        lastBanner = { prio: 9, at: simTime };
         startFatal();
-      } else if (kind === 'devastating') {
-        banner(t('ban.devast'), '', 'hot', 3);
-        if (eye) setTimeout(() => eye.addBurst(0.9), 150);
-      } else if (kind === 'perfect') {
-        achieve('catena5');
-        setTimeout(() => { banner(t('ban.perfect'), '', 'gold', 2); sfx.coin(); }, 350);
       } else if (kind === 'empty') {
         achieve('silenzio');
         react('sbadiglio', 2.6);
@@ -2892,12 +1900,12 @@
         sfx.coin();
         setTimeout(() => sayText(ev.say), 300);
       } else if (kind === 'heal') {
-        floatText(`~ -${args[0]}`, 'k-c', 50, 30);
-        react('piange', 1.2);
+        floatText('~ ' + t('fx.heal', null, 'si consola'), 'k-c', 50, 30);
+        react('allegro', 1.2);
         setTimeout(() => say('heal', null, true), 300);
       } else if (kind === 'noia') {
         sfx.noia();
-        floatText(`zzz -${args[0]}`, 'k-a', 50, 30);
+        floatText('zzz', 'k-a', 50, 30);
         react('ride', 1.8);
         say('noia', null, true);
       } else if (kind === 'crollo') {
@@ -2923,7 +1931,6 @@
         sfx.newBeat();
         if (eye) eye.triggerBlink(false, false);
         if (G.battiti === 1) {
-          // ultimo battito: avvisa (e minaccia)
           lastBeatAlert();
           setTimeout(() => say('lastbeat', null, true), 350);
         } else if (G.event) { /* parla l'evento */ } else if (G.intent && G.intent.id !== 'calma') sayText(intentText(G, 'say'));
@@ -2934,13 +1941,27 @@
     }
     // Commenti sui cambi di stato
     if (G && G.mode === 'play') {
-      const t = tier();
-      if (t > lastTier) say('tier', null, true);
-      lastTier = t;
-      const rm = R.rowMax(G);
-      if (rm < lastRowMax) say('rabbia', null, true);
-      lastRowMax = rm;
+      const tr = tier();
+      if (tr > lastTier) say('tier', null, true);
+      lastTier = tr;
+      const cl = R.closed(G);
+      if (cl && !lastClosed) say('rabbia', null, true);
+      lastClosed = cl;
+      const fr = R.fragile(G);
+      if (fr && !lastFragile) chatter('fear', 1);
+      lastFragile = fr;
     }
+  }
+  // Le lacrime volano dall'occhio verso la barra della Tristezza
+  function tearsAt(n, share) {
+    const f = document.createElement('pre');
+    const lvl = share >= 0.25 ? 'k-r' : share >= 0.12 ? 'k-o' : share >= 0.06 ? 'k-a' : 'k-c';
+    f.className = `big-dmg tears ${lvl}${share >= 0.25 ? ' crit' : ''}`;
+    const rows = [];
+    for (let left = Math.min(n, 48); left > 0; left -= 12) rows.push('~'.repeat(Math.min(12, left)));
+    f.textContent = rows.join('\n');
+    el.floatEye.appendChild(f);
+    setTimeout(() => f.remove(), 1500);
   }
 
   // La partita si salva da sola a ogni aggiornamento; finita (o persa) si cancella
@@ -2957,7 +1978,7 @@
   }
   function savedRun() {
     const r = store.get('run', null);
-    return r && Array.isArray(r.deck) && r.seduta >= 1 && r.mode !== 'lost' ? r : null;
+    return r && Array.isArray(r.deck) && r.deck.every((c) => c.id && CARDS[c.id]) && r.emo && r.seduta >= 1 && r.mode !== 'lost' ? r : null;
   }
   function continueRun() {
     const r = savedRun();
@@ -2971,11 +1992,11 @@
     modal = null;
     // le carte in mano, in fila e nei mazzetti tornano a essere le stesse del mazzo
     const byUid = new Map(r.deck.map((c) => [c.uid, c]));
-    for (const k of ['hand', 'row', 'drawPile', 'discard']) r[k] = (r[k] || []).map((c) => byUid.get(c.uid) || c);
+    for (const k of ['hand', 'played', 'drawPile', 'discard']) r[k] = (r[k] || []).map((c) => byUid.get(c.uid) || c);
     let top = 0;
-    for (const k of ['deck', 'hand', 'row', 'drawPile', 'discard']) for (const c of r[k]) top = Math.max(top, c.uid || 0);
+    for (const k of ['deck', 'hand', 'played', 'drawPile', 'discard']) for (const c of r[k] || []) top = Math.max(top, c.uid || 0);
     for (const it of r.shop || []) if (it.card) top = Math.max(top, it.card.uid || 0);
-    uid = top + 1;
+    R.setUid(top + 1);
     G = r;
     tut.active = false;
     applyLook();
@@ -3033,7 +2054,7 @@
   // Seduta vinta: obiettivi, occhi speciali battuti, livello successivo
   function onWinAch() {
     if (DIRECTOR) return;
-    if (G.seduta >= 3 && G.playedColors.length === 1) achieve('mono');
+    if (G.seduta >= 3 && G.famsUsed.length === 1) achieve('mono');
     if (G.seduta >= 5 && !G.usedDiscard) achieve('nodiscard');
     if (G.seduta >= 8 && !G.lenses.length) achieve('nolens');
     if (G.lenses.filter((l) => LENSES[l] && LENSES[l].curse).length >= 2) achieve('patto');
@@ -3114,7 +2135,7 @@
   function skipRewardText(r) {
     if (!r) return '';
     if (r.kind === 'lacrime') return t('skip.r.lacrime', { n: r.n });
-    if (r.kind === 'card') return t('skip.r.card', { c: `${COL[r.card.color].name} ${r.card.value} ${EFFECTS[r.card.fx].name}` });
+    if (r.kind === 'card') return t('skip.r.card', { c: def(r.card).name });
     if (r.kind === 'lens') return t('skip.r.lens', { l: LENSES[r.lens].name });
     return t('skip.r.discard');
   }
@@ -3134,7 +2155,8 @@
       }, 1900);
     }
     chat.last = simTime; // le chiacchiere ripartono dall'inizio della seduta
-    lastRowMax = 5;
+    lastClosed = false;
+    lastFragile = false;
     lastTier = 0;
     if (G.boss) say('boss', G.boss, true);
     else if (G.eye !== 'occhio' && (G.seduta === 1 || Math.random() < 0.5)) say('eye_' + G.eye, null, true);
@@ -3217,11 +2239,13 @@
     reaction = null;
     if (withTut) {
       // Prima mano preparata per la guida
-      const want = [['c', 1], ['c', 2], ['a', 3], ['c', 4], ['v', 2]];
-      const all = G.drawPile.concat(G.hand);
-      const hand = want.map(([c, v]) => all.find((k) => k.color === c && k.value === v));
+      const want = ['sbiadito', 'infanzia', 'frecciata', 'pacca', 'ombra'];
+      const all = G.drawPile.concat(G.hand, G.discard);
+      const hand = want.map((id) => all.find((k) => k.id === id));
       G.hand = hand;
-      G.drawPile = shuffle(all.filter((k) => !hand.includes(k)));
+      G.discard = [];
+      G.drawPile = S.shuffle(all.filter((k) => !hand.includes(k)));
+      R.rollIntent(G);
       tut.start();
     } else {
       tut.active = false;
@@ -3266,7 +2290,7 @@
     if (!c) return;
     if (marked.includes(c.uid)) marked = marked.filter((u) => u !== c.uid);
     else if (marked.length < 3) marked.push(c.uid);
-    sfx.hover(c.value);
+    sfx.hover(3);
     update();
   }
   function confirmDiscard() {
@@ -3281,47 +2305,27 @@
     if (!G || busy || modal || !R.canPlay(G, i)) return;
     const allowed = tut.active ? tut.allowed() : null;
     if (allowed && !allowed.includes(G.hand[i].uid)) return;
+    const node = el.hand.querySelector(`[data-hand="${i}"]`);
     const res = R.playCard(G, i);
-    if (res && res.kind === 'stage') {
-      sfx.place(res.mult);
-      chatter('place', 0.22);
-      // L'occhio intuisce il colpo in arrivo
-      const share = R.rowPoints(G).total / G.target;
-      if (share >= 0.16) react('nervoso', 0.8);
+    hoverIdx = -1;
+    hideTip();
+    if (res && res.kind === 'play') {
+      sfx.place(Math.min(5, 1 + Math.floor(res.eff.t / 3)));
+      if (node && res.eff.t > 0 && !R.hidden(G)) trailTo(node, '~'.repeat(Math.min(res.eff.t, 8)));
+      // l'occhio ha pianto: breve pausa per vederlo prima della finestra
+      if (G.mode === 'won') holdFor(G.oneShot ? 4300 : 1900);
     } else if (res && res.kind === 'battito') sfx.shuffle();
     update();
-    if (res && res.kind === 'stage') tut.on('card');
-  }
-
-  function unstage(i) {
-    if (!G || busy || modal || G.mode !== 'play') return;
-    if (tut.active && !tut.cur().unstage) return;
-    if (R.unstage(G, i)) { sfx.unplace(); update(); }
+    if (res && res.kind === 'play') tut.on('card');
   }
 
   function closeBeat() {
     if (!G || G.mode !== 'play' || modal || busy) return;
     if (tut.active && tut.cur().wait !== 'beat') return;
-    const hit = R.rowPoints(G);
-    const step = 190;
-    busy = true;
-    renderHand();
-    // Ogni carta della fila "suona" e mostra i suoi punti, in fila
-    const slots = el.row.querySelectorAll('.slot.staged');
-    hit.list.forEach((pts, i) => {
-      setTimeout(() => {
-        const sl = slots[i];
-        if (sl) { sl.classList.add('fire'); floatAt(sl, `+${pts}`); trailTo(sl, `+${pts}`); }
-        sfx.tick(i, pts);
-      }, i * step);
-    });
-    setTimeout(() => {
-      busy = false;
-      R.endBattito(G);
-      if (G.mode !== 'play') holdFor(G.mode === 'lost' ? 5000 : G.oneShot ? 4300 : 1700);
-      update();
-      tut.on('beat');
-    }, hit.list.length * step + 120);
+    R.endBattito(G);
+    if (G.mode !== 'play') holdFor(G.mode === 'lost' ? 5000 : 1900);
+    update();
+    tut.on('beat');
   }
 
   // Un numero vola dalla carta alla barra dell'occhio lasciando una scia di caratteri
@@ -3332,7 +2336,7 @@
     const b = bar.getBoundingClientRect();
     const x0 = a.left + a.width / 2;
     const y0 = a.top + a.height / 3;
-    const x1 = b.left + b.width * clamp(R.progress(G), 0.05, 0.95);
+    const x1 = b.left + b.width * 0.35 * clamp(R.progress(G), 0.05, 0.95) + b.width * 0.1;
     const y1 = b.top + b.height / 2;
     const side = x0 < innerWidth / 2 ? -1 : 1;
     const mx = (x0 + x1) / 2 + side * 140;
@@ -3419,125 +2423,14 @@
     update();
   }
 
-  /* ---- Trascinamento: riordina la mano e la fila, o sposta una carta dall'una all'altra ---- */
-  const drag = { src: null, from: -1, node: null, x0: 0, y0: 0, on: false, ghost: null, mark: null, dx: 0, dy: 0 };
+  // Le carte agiscono subito: niente trascinamento
   let dragSuppress = false;
-  function dropTarget(x, y) {
-    const zones = [['row', el.row, '.slot.staged'], ['hand', el.hand, '[data-hand]']];
-    for (const [zone, box, sel] of zones) {
-      const r = box.getBoundingClientRect();
-      if (x < r.left - 40 || x > r.right + 40 || y < r.top - 30 || y > r.bottom + 30) continue;
-      const items = [...box.querySelectorAll(sel)];
-      let idx = items.length;
-      for (let i = 0; i < items.length; i++) {
-        const ir = items[i].getBoundingClientRect();
-        if (x < ir.left + ir.width / 2) { idx = i; break; }
-      }
-      return { zone, idx, items, box };
-    }
-    return null;
-  }
-  // Si puo' lasciare la carta li'? (la fila ha un massimo, il battito non ci va)
-  function dropOk(tg) {
-    if (!tg) return false;
-    if (tg.zone === drag.src) return true;
-    if (tg.zone === 'row') return R.canPlay(G, drag.from) && G.hand[drag.from].kind !== 'battito';
-    return true;
-  }
-  function endDrag() {
-    if (drag.ghost) drag.ghost.remove();
-    if (drag.mark) drag.mark.remove();
-    if (drag.node) drag.node.classList.remove('dragging');
-    document.body.classList.remove('is-dragging');
-    Object.assign(drag, { src: null, node: null, on: false, ghost: null, mark: null });
-  }
   addEventListener('pointerdown', () => playerActed(), true);
   addEventListener('keydown', () => playerActed(), true);
-  document.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || !G || G.mode !== 'play' || busy || modal || discardMode || cinema || tut.active) return;
-    const n = e.target.closest('[data-hand],[data-row]');
-    if (!n) return;
-    drag.src = n.dataset.hand !== undefined ? 'hand' : 'row';
-    drag.from = +(drag.src === 'hand' ? n.dataset.hand : n.dataset.row);
-    drag.node = n;
-    drag.x0 = e.clientX;
-    drag.y0 = e.clientY;
-    drag.on = false;
-  });
-  document.addEventListener('pointermove', (e) => {
-    if (!drag.src) return;
-    if (!drag.on) {
-      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 8) return;
-      drag.on = true;
-      hideTip();
-      const r = drag.node.getBoundingClientRect();
-      drag.dx = drag.x0 - r.left;
-      drag.dy = drag.y0 - r.top;
-      drag.ghost = drag.node.cloneNode(true);
-      drag.ghost.classList.add('drag-ghost');
-      drag.ghost.removeAttribute('data-hand');
-      drag.ghost.removeAttribute('data-row');
-      drag.ghost.style.width = r.width + 'px';
-      document.body.appendChild(drag.ghost);
-      drag.mark = document.createElement('div');
-      drag.mark.className = 'drop-mark';
-      document.body.appendChild(drag.mark);
-      drag.node.classList.add('dragging');
-      document.body.classList.add('is-dragging');
-    }
-    drag.ghost.style.left = (e.clientX - drag.dx) + 'px';
-    drag.ghost.style.top = (e.clientY - drag.dy) + 'px';
-    const tg = dropTarget(e.clientX, e.clientY);
-    const ok = dropOk(tg);
-    drag.ghost.classList.toggle('no-drop', !!tg && !ok);
-    if (!ok) { drag.mark.style.display = 'none'; return; }
-    const br = tg.box.getBoundingClientRect();
-    let x;
-    if (!tg.items.length) x = br.left + 4;
-    else if (tg.idx < tg.items.length) x = tg.items[tg.idx].getBoundingClientRect().left - 5;
-    else x = tg.items[tg.items.length - 1].getBoundingClientRect().right + 3;
-    const ref = tg.items[0] ? tg.items[0].getBoundingClientRect() : br;
-    Object.assign(drag.mark.style, { display: 'block', left: x + 'px', top: ref.top + 'px', height: ref.height + 'px' });
-  });
-  document.addEventListener('pointerup', (e) => {
-    if (!drag.src) return;
-    if (!drag.on) { endDrag(); return; }
-    const tg = dropTarget(e.clientX, e.clientY);
-    const ok = dropOk(tg) && G && G.mode === 'play' && !busy;
-    const src = drag.src;
-    const from = drag.from;
-    endDrag();
-    dragSuppress = true;
-    setTimeout(() => { dragSuppress = false; }, 60);
-    if (!ok) return;
-    if (tg.zone === src) {
-      const arr = src === 'hand' ? G.hand : G.row;
-      let to = tg.idx;
-      if (to > from) to--;
-      if (to === from) return;
-      arr.splice(to, 0, arr.splice(from, 1)[0]);
-      chatter('drag', 0.3);
-      if (src === 'row') sfx.place(R.pointsAt(G, G.row, to).mult);
-      else sfx.ui();
-    } else if (tg.zone === 'row') {
-      const card = G.hand.splice(from, 1)[0];
-      G.row.splice(tg.idx, 0, card);
-      G.stats.cards++;
-      sfx.place(R.pointsAt(G, G.row, tg.idx).mult);
-      const share = R.rowPoints(G).total / G.target;
-      if (share >= 0.16) react('nervoso', 0.8);
-    } else {
-      G.hand.splice(tg.idx, 0, G.row.splice(from, 1)[0]);
-      G.stats.cards--;
-      sfx.unplace();
-    }
-    update();
-  });
-  document.addEventListener('pointercancel', endDrag);
 
   document.addEventListener('click', (e) => {
     if (dragSuppress) { dragSuppress = false; return; }
-    const t = e.target.closest('[data-hand],[data-act],[data-buy],[data-remove],[data-set],[data-gift],[data-row],[data-upgrade]');
+    const t = e.target.closest('[data-hand],[data-act],[data-buy],[data-remove],[data-set],[data-gift]');
     if (!t || t.disabled) return;
     if (t.dataset.act || t.dataset.set || t.dataset.gift) sfx.ui();
     if (t.dataset.gift) { R.applyGift(G, t.dataset.gift); modal = null; return update(); }
@@ -3550,7 +2443,6 @@
       }
       return update();
     }
-    if (t.dataset.row !== undefined) return unstage(+t.dataset.row);
     if (t.dataset.set) {
       const k = t.dataset.set;
       const v = t.dataset.val;
@@ -3560,7 +2452,6 @@
       else eyeSet[k] = v;
       return saveEye();
     }
-    if (t.dataset.upgrade !== undefined) { if (R.upgradeCard(G, +t.dataset.upgrade)) sfx.coin(); modal = null; return update(); }
     if (t.dataset.remove !== undefined) {
       if (R.removeCard(G, +t.dataset.remove)) modal = null;
       else sfx.noia();
@@ -3597,7 +2488,6 @@
     else if (a === 'discard-ok') confirmDiscard();
     else if (a === 'reroll') { if (R.rerollShop(G)) sfx.shuffle(); update(); }
     else if (a === 'lens-slot') { if (R.buySlot(G)) sfx.coin(); update(); }
-    else if (a === 'upgrade') { modal = { kind: 'upgrade' }; update(); }
     else if (a === 'sfx-toggle') { sfx.toggle(); renderAudio(); }
     else if (a === 'sfx-vol') { sfx.setVolume(Math.round((sfx.volume + +t.dataset.val) * 6) / 6); renderAudio(); }
     else if (a === 'music-toggle') toggleAudio();
@@ -3654,25 +2544,25 @@
     tip.style.top = `${clamp(r.top - 4, 8, window.innerHeight - th - 8)}px`;
   }
   document.addEventListener('focusin', (e) => {
-    const lens = e.target.closest && e.target.closest('.lens-slot[data-tip]');
+    const lens = e.target.closest && e.target.closest('.lens-slot[data-tip],.mark[data-tip]');
     if (lens) showLensTip(lens);
   });
   document.addEventListener('mouseover', (e) => {
     if (DIRECTOR) return; // nel trailer il mouse non conta
-    const lens = e.target.closest('.lens-slot[data-tip]');
+    const lens = e.target.closest('.lens-slot[data-tip],.mark[data-tip]');
     if (lens) { showLensTip(lens); return; }
     const node = e.target.closest('.card[data-cid]');
-    if (!node) { hideTip(); return; }
+    if (!node) { hideTip(); if (hoverIdx >= 0) { hoverIdx = -1; renderProgress(); renderMarks(); } return; }
     if (node.closest('.catalog')) { hideTip(); return; } // nel catalogo la spiegazione e' gia' accanto
     const inHand = node.dataset.hand !== undefined;
     const c = inHand && G ? G.hand[+node.dataset.hand] : cardRegistry.get(+node.dataset.cid);
     showTip(node, c, inHand);
     if (inHand) {
       const i = +node.dataset.hand;
-      if (i !== hoverIdx && c) { hoverIdx = i; sfx.hover(c.value); }
+      if (i !== hoverIdx && c) { hoverIdx = i; sfx.hover(3); renderProgress(); renderMarks(); }
     }
   });
-  el.hand.addEventListener('mouseleave', () => { hoverIdx = -1; hideTip(); });
+  el.hand.addEventListener('mouseleave', () => { hoverIdx = -1; hideTip(); renderProgress(); renderMarks(); });
   document.addEventListener('mousedown', hideTip);
   el.hand.addEventListener('mouseleave', () => cardInfo(-1));
   el.tutNext.addEventListener('click', () => tut.advance());
@@ -3691,7 +2581,7 @@
     if (G.mode === 'lost') return 'outro';
     if (G.mode === 'shop' || G.mode === 'won') return 'build';
     if (G.mode !== 'play') return 'intro';
-    const p = R.progress(G) + (G.row.length ? R.rowPoints(G).total / Math.max(1, G.target) : 0);
+    const p = R.progress(G);
     if (fearOn || p >= 0.75) return 'drop';
     if (p >= 0.35 || G.boss) return 'main';
     return 'build';
@@ -4343,7 +3233,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
       if (G && !G.scarSeed) G.scarSeed = 1 + Math.floor(Math.random() * 997);
       eye.scars = G && !cinema ? G.seduta - 1 + (G.mode === 'won' ? 1 : 0) : 0;
       eye.scarSeed = G ? G.scarSeed : 1;
-      eye.reflect = G && !cinema && G.mode === 'play' ? G.row.map((c) => (R.isTear(c) ? 'x' : c.color)) : [];
+      eye.reflect = G && !cinema && G.mode === 'play' ? G.played.map((c) => ({ c: 'c', a: 'a', v: 'v' })[cardColor(c)] || 'x') : [];
       renderMoodBg(ex);
       if (ex !== lastExpr) { lastExpr = ex; renderProgress(); }
     }
@@ -4359,7 +3249,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
   update();
   requestAnimationFrame(frame);
 
-  window.Sguardo = { R, TARGETS, targetFor, simulate, store, react, say, speech, achieve, get G() { return G; } };
+  window.Sguardo = { R, regole: S, simulate: S.simulate, store, react, say, speech, achieve, get G() { return G; } };
   // Comandi per il regista del trailer (trailer-director.js)
   if (DIRECTOR) {
     document.body.classList.add('director');

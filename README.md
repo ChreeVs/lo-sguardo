@@ -1,13 +1,14 @@
 # Lo Sguardo
 
-Deckbuilder roguelite in ASCII: un occhio ti giudica e tu devi farlo crollare con catene di carte dello stesso colore. Il gioco non finisce: le soglie salgono a ogni seduta. Fin dove arrivi?
+Deckbuilder roguelite in ASCII: un occhio ti giudica e tu devi farlo piangere con carte-mossa a tema: ricordi, ferite, conforti e ombre. Il gioco non finisce: le soglie salgono a ogni seduta. Fin dove arrivi?
 
 **Gioca:** apri `sguardo.html` (online: la pagina GitHub Pages del repository).
 
 ## Come si gioca
-- Ogni carta ha un colore e un numero. Giocale in fila: ogni carta vale *numero x catena*, dove la catena conta le carte dello stesso colore di seguito.
-- Hai 4 battiti per seduta per riempire la barra e far crollare l'occhio.
-- Ogni seduta aggiunge una regola nuova (sguardo, Ottico, noia, lenti, rabbia, carte speciali, occhi speciali).
+- Le carte non hanno numeri: ognuna e' una mossa (Vecchia foto, Insulto, Carezza, Bugia...) che muove le tre emozioni dell'occhio.
+- **Tristezza** piena: l'occhio piange e vinci la seduta. **Rabbia** piena: esplode e perdi la mano. **Paura** piena: chiude la palpebra e perdi un battito.
+- Le carte lasciano **segni** che restano per la seduta (Nostalgia, Ferito, Inquieto): altre carte li sfruttano, li consumano o li trasformano. Sono queste le combo.
+- 4 battiti per seduta, fino a 3 carte per battito. Le regole e le carte (`sguardo-regole.js`) si possono simulare in node: `node -e "console.log(require('./sguardo-regole.js').simulate(200))"`.
 - Tasti: `1-5` gioca una carta, `spazio` chiude lo sguardo, `m` suono.
 
 ## Classifica online (Supabase, gratuita)
@@ -28,6 +29,7 @@ Nel gioco premi **C**: occhio a tutto schermo, personalizzabile. **J** scatta un
 
 ## File
 - `sguardo.html`, `sguardo.js`, `sguardo.css`: il gioco
+- `sguardo-regole.js`: regole, carte, lenti e simulazione (funziona anche in node)
 - `ascii-engine.js`, `scenes.js`, `eye-expressive.js`, `synth-audio.js`, `style.css`: motore ASCII, occhio animato ed espressivo, suono
 - `sguardo-lang.js`: testi in italiano e inglese
 - `export-tools.js`: GIF e ZIP senza librerie esterne

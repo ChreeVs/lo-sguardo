@@ -1211,3 +1211,18 @@ body.low-luc .s-eye-wrap { animation: lowluc 1.1s ease-in-out infinite; }
 @keyframes lowluc { 0%, 100% { scale: 1; } 12% { scale: 1.025; } 24% { scale: 1; } 36% { scale: 1.018; } }
 body.low-luc .s-eye-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px rgba(255, 40, 60, 0.18); animation: blinkt 1.1s ease-in-out infinite alternate; }
 body.calm-fx #eye-out, body.calm-fx.low-luc .s-eye-wrap { animation: none !important; }
+/* Carte orizzontali: riposo, rimescola, dimentica */
+.card.land pre.tarot.land { flex-direction: row; align-items: center; gap: 10px; width: 300px; padding: 8px 10px; }
+.card.land pre.tarot.land .pic { font-size: 5px; line-height: 5.3px; min-height: 106px; }
+.card.land .txt { display: flex; flex-direction: column; gap: 5px; white-space: normal; min-width: 0; }
+.card.land .hd { color: currentColor; }
+.card.land .nm { text-align: left; }
+.card.land .ds { font-size: 11px; color: #aab3c5; line-height: 1.3; }
+.card.land.k-x pre.tarot { border-color: rgba(200, 205, 222, 0.3); }
+.shop-services { margin-top: 10px; }
+/* Lucidita' al centro, sotto le carte */
+.luc-bar { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; }
+.luc-bar:empty { display: none; }
+.luc-bar .lb-label { font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--k-a); opacity: 0.85; }
+.luc-bar .lb-bar { margin: 0; font-size: 17px; font-weight: 700; line-height: 1; color: var(--k-a); text-shadow: 0 0 8px rgba(242, 184, 75, 0.45); background: none !important; }
+.luc-bar.last .lb-bar { animation: lowluc 1.1s ease-in-out infinite; color: var(--k-r); }

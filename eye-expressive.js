@@ -16,11 +16,11 @@
     neutro:     { open: 1.0,  droop: 0.0,   tilt: 0.0,   men: 0, raise: 0.0,   red: 0,    mood: 'alert',       pupil: 0.40, label: 'TI OSSERVA' },
     allegro:    { open: 0.88, droop: 0.04,  tilt: 0.03,  men: 0, raise: 0.21,  red: 0,    mood: 'alert',       pupil: 0.52, label: 'È ALLEGRO' },
     ride:       { open: 0.52, droop: 0.08,  tilt: 0.04,  men: 0.4, raise: 0.3, red: 0.05, mood: 'alert',       pupil: 0.55, label: 'RIDE DI TE' },
-    nervoso:    { open: 1.26, droop: -0.08, tilt: -0.04, men: 0, raise: 0.0,   red: 0.15, mood: 'alarmed',     pupil: 0.30, label: 'È NERVOSO' },
-    arrabbiato: { open: 0.74, droop: 0.14,  tilt: -0.2,  men: 0, raise: 0.08,  red: 0.45, mood: 'alarmed',     pupil: 0.22, label: 'È ARRABBIATO' },
-    furia:      { open: 0.62, droop: 0.17,  tilt: -0.25, men: 0, raise: 0.1,   red: 0.8,  mood: 'alarmed',     pupil: 0.17, label: 'È FURIOSO' },
-    piange:     { open: 0.82, droop: 0.09,  tilt: 0.18,  men: 1, raise: 0.04,  red: 0.4,  mood: 'melancholic', pupil: 0.48, label: 'PIANGE' },
-    paura:      { open: 1.32, droop: -0.1, tilt: 0.12,  men: 0.6, raise: 0.0, red: 0.2, mood: 'alarmed',     pupil: 0.16, label: 'HA PAURA' },
+    nervoso:    { open: 1.3,  droop: -0.08, tilt: -0.04, men: 0, raise: 0.0,   red: 0.15, mood: 'alarmed',     pupil: 0.30, label: 'È NERVOSO' },
+    arrabbiato: { open: 0.64, droop: 0.14,  tilt: -0.2,  men: 0, raise: 0.08,  red: 0.45, mood: 'alarmed',     pupil: 0.22, label: 'È ARRABBIATO' },
+    furia:      { open: 0.5,  droop: 0.17,  tilt: -0.25, men: 0, raise: 0.1,   red: 0.8,  mood: 'alarmed',     pupil: 0.17, label: 'È FURIOSO' },
+    piange:     { open: 0.78, droop: 0.12,  tilt: 0.24,  men: 1, raise: 0.04,  red: 0.4,  mood: 'melancholic', pupil: 0.48, label: 'PIANGE' },
+    paura:      { open: 1.45, droop: -0.1, tilt: 0.12,  men: 0.6, raise: 0.0, red: 0.2, mood: 'alarmed',     pupil: 0.16, label: 'HA PAURA' },
     minaccia:   { open: 0.96, droop: 0.12,  tilt: -0.17, men: 0, raise: 0.06,  red: 0.5,  mood: 'alert',       pupil: 0.15, label: 'TI FISSA, FURIOSO' },
     fissa:      { open: 1.08, droop: 0.04,  tilt: -0.06, men: 0.2, raise: 0.05, red: 0,  mood: 'alert',       pupil: 0.26, label: 'TI FISSA' },
     sbadiglio:  { open: 0.38, droop: 0.16,  tilt: 0.04,  men: 0.3, raise: 0.0, red: 0,    mood: 'sleepy',      pupil: 0.44, label: 'SBADIGLIA' },
@@ -72,7 +72,12 @@
         // Il sopracciglio si muove un po' più svelto delle palpebre: è il primo a reagire
         const bt = BROW[this.expr] || BROW.neutro;
         const kb = 1 - Math.exp(-9 * dt);
-        for (const key of Object.keys(this.brow)) this.brow[key] += (bt[key] - this.brow[key]) * kb;
+        // sopracciglia piu' mobili: e' li' che si legge l'umore
+        const gain = this.browGain || 1;
+        for (const key of Object.keys(this.brow)) {
+          const target = key === 'lift' || key === 'tilt' || key === 'tent' ? bt[key] * gain : bt[key];
+          this.brow[key] += (target - this.brow[key]) * kb;
+        }
         this.browTime = t;
       }
       render(engine, t, pointer, config) {

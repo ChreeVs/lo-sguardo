@@ -255,9 +255,10 @@
   const engine = hasEye ? new A.AsciiEngine() : null;
   // Due occhi: lo stesso occhio disegnato due volte, il sinistro a specchio (stesso sguardo, stessi battiti)
   const engineL = hasEye ? new A.AsciiEngine() : null;
-  const EYE_GAP = 0.05;
+  const EYE_GAP = 0.04;
+  const EYE_SIDE = 0.03;
   const eye = hasEye ? new ExpressiveEye() : null;
-  if (eye) eye.fitMul = 0.93;
+  if (eye) { eye.fitMul = 0.93; eye.browGain = 1.35; }
   const synth = A.EyeSynth ? new A.EyeSynth() : null;
   const eyeConfig = { eyeMorph: 'human', eyeMood: 'alert', gazeMode: 'cursor', pupilSize: 0.4 };
   const pointer = { nx: 0, ny: 0, active: false, lastMove: -10 };
@@ -349,7 +350,9 @@
   function react(expr, secs) { reaction = { expr, until: simTime + secs }; }
 
   /* ---- Animazioni dell'occhio legate al gioco ---- */
-  const anim = { scan: null, look: null, jitterUntil: 0, jitterAmp: 0, idleAt: 0, follow: 0 };
+  const anim = { scan: null, look: null, jitterUntil: 0, jitterAmp: 0, idleAt: 0, follow: 0, wink: null, hoverAt: 0, micro: { at: 0, dx: 0, dy: 0 } };
+  // occhiolino: un occhio solo si chiude e si riapre
+  function eyeWink(side = 'L', dur = 0.5) { anim.wink = { side, dur, until: simTime + dur }; }
   // direzione dello sguardo verso un elemento dello schermo
   function dirOf(node) {
     if (!node) return null;
@@ -385,10 +388,11 @@
       }
     } else if (anim.look && simTime < anim.look.until) g = [anim.look.nx, anim.look.ny];
     else if (hoverIdx >= 0 && !busy) {
-      // segue la carta che stai pensando di giocare
+      // ti legge: guarda la carta che stai per giocare, poi alza lo sguardo su di te, poi torna alla carta
       const n = el.hand.querySelector(`[data-hand="${hoverIdx}"]`);
       const d = dirOf(n);
-      if (d) g = [d[0] * 0.85, d[1]];
+      const ph = (simTime - anim.hoverAt) % 2.2;
+      if (d) g = ph > 1.5 && simTime - anim.hoverAt > 1 ? [0, -0.12] : [d[0], d[1]];
     } else if (G.hidden) {
       // nascosto: ogni tanto sbircia una carta a caso
       const k = Math.floor(simTime / 2.6);
@@ -402,7 +406,13 @@
       const r = Math.random();
       if (r < 0.35) { eyeLook(0.1, -0.95, 1.3); react('sbadiglio', 1.8); setTimeout(() => sfx.noia(), 300); }
       else if (r < 0.7) { eyeScan(0, 2.6); react('nervoso', 2.6); }
-      else { react('ride', 1.2); eyeTremble(0.4, 0.08); }
+      else { react('ride', 1.2); eyeTremble(0.4, 0.08); setTimeout(() => eyeWink(Math.random() < 0.5 ? 'L' : 'R', 0.5), 350); }
+    }
+    // micro-saccadi: anche quando fissa qualcosa lo sguardo fa piccoli scatti, come un occhio vero
+    if (g) {
+      const m = anim.micro;
+      if (simTime >= m.at) { m.at = simTime + 0.35 + Math.random() * 0.8; m.dx = (Math.random() - 0.5) * 0.09; m.dy = (Math.random() - 0.5) * 0.06; }
+      g = [g[0] + m.dx, g[1] + m.dy];
     }
     if (simTime < anim.jitterUntil) {
       const a = anim.jitterAmp;
@@ -806,8 +816,7 @@
     const sym = FAM[d.fam].sym;
     return `<span class="hd k-${k}">${esc(sym + ' ' + FAM[d.fam].one.toUpperCase() + ' ' + sym)}</span>` +
       `<span class="pic">${picHtml(card)}</span>` +
-      `<span class="nm">${esc(d.name.toUpperCase())}</span>` +
-      `<span class="sg">${signsHtml(cardSigns(d))}</span>`;
+      `<span class="nm">${esc(d.name.toUpperCase())}</span>`;
   }
   // Simboli colorati
   function signsHtml(parts) {
@@ -824,15 +833,29 @@
     return parts;
   }
   function cardArt(card) { const n = document.createElement('div'); n.innerHTML = cardArtHtml(card); return n.textContent; }
+  // Carte orizzontali per tutto cio' che non e' una carta da gioco (riposo, dimentica, rimescola)
+  const LAND = {
+    riposo: { head: '+ CURA +', rgb: [242, 184, 75], k: 'a' },
+    dimentica: { head: '- OBLIO -', rgb: [200, 205, 222], k: 'x' },
+    rimescola: { head: '@ CASO @', rgb: [200, 205, 222], k: 'x' }
+  };
+  function landPic(id) {
+    return ArteC ? ArteC.html(id, Math.round(performance.now() / 1000 / ART_STEP) * ART_STEP, 30, 20, LAND[id].rgb) : '';
+  }
+  function landCardHtml(id, name, desc) {
+    const L = LAND[id];
+    return `<div class="card land k-${L.k}" data-art="${id}"><pre class="tarot land"><span class="pic">${landPic(id)}</span><span class="txt"><span class="hd">${esc(L.head)}</span><span class="nm">${esc(name.toUpperCase())}</span><span class="ds">${desc}</span></span></pre></div>`;
+  }
   // Dorso della carta (quando la peschi si gira): un occhio che ti guarda
   function backArtHtml() {
     const pic = ArteC ? ArteC.html('dorso', Math.round(performance.now() / 1000 / ART_STEP) * ART_STEP, ART_COLS, ART_ROWS, [184, 145, 74]) : '';
-    return `<span class="hd">o o o</span><span class="pic">${pic}</span><span class="nm">LO SGUARDO</span><span class="sg">&nbsp;</span>`;
+    return `<span class="hd">o o o</span><span class="pic">${pic}</span><span class="nm">LO SGUARDO</span>`;
   }
   // Anima i disegni delle carte visibili (con molte carte aperte, a turno)
   let artRound = 0;
   setInterval(() => {
     if (document.hidden) return;
+    document.querySelectorAll('.card[data-art] > pre.tarot > .pic').forEach((pic) => { pic.innerHTML = landPic(pic.parentNode.parentNode.dataset.art); });
     const pics = Array.from(document.querySelectorAll('.card[data-cid] > pre.tarot:not(.back) > .pic'));
     artRound++;
     const many = pics.length > 8;
@@ -928,15 +951,20 @@
   function renderBeatsBig() {
     const box = $('beats-big');
     if (!box) return;
-    if (!G || G.mode !== 'play') { box.innerHTML = ''; box.className = 'beats-big'; document.body.classList.remove('low-luc'); return; }
+    if (!G || G.mode !== 'play') { box.innerHTML = ''; box.className = 'beats-big'; if ($('luc-bar')) $('luc-bar').innerHTML = ''; document.body.classList.remove('low-luc'); return; }
     const pv = previewEff();
     const low = G.luc <= 3;
     let looks = '';
     for (let i = 0; i < G.occhiate; i++) looks += '<b>o</b>';
     box.className = 'beats-big' + (low ? ' last' : '');
     document.body.classList.toggle('low-luc', low);
-    box.innerHTML = `<span class="bb-label">${t('v3.luc', null, 'la tua lucidit&agrave;')}</span><pre class="bb-luc">${barHtml(G.luc, LUC_MAX, pv ? pv.luc - G.luc : 0, 'k-a', 10)}</pre>
-      <span class="bb-label">${t('looks.left', null, 'occhiate')}</span><span class="bb-looks">${looks || '<i>-</i>'}</span>`;
+    box.innerHTML = `<span class="bb-label">${t('looks.left', null, 'occhiate')}</span><span class="bb-looks">${looks || '<i>-</i>'}</span>`;
+    // la Lucidita' sta al centro, sotto le carte
+    const lb = $('luc-bar');
+    if (lb) {
+      lb.className = 'luc-bar' + (low ? ' last' : '');
+      lb.innerHTML = `<span class="lb-label">${t('v3.luc', null, 'la tua lucidit&agrave;')}</span><pre class="lb-bar">${barHtml(G.luc, LUC_MAX, pv ? pv.luc - G.luc : 0, 'k-a', 30)}</pre>`;
+    }
   }
   // Lucidita' bassa: lampeggio rosso e un battito di cuore
   function lastBeatAlert() {
@@ -989,18 +1017,16 @@
     const pv = previewEff();
     const g = (k) => (pv ? Math.min(pv[k], k === 't' ? G.target : k === 'r' ? RAGE_MAX : FEAR_MAX) - G.emo[k] : 0);
     const note = (k) => {
-      if (k === 't') return pv && pv.win ? `<b class="k-t warn">${t('v3.t.win', null, 'piange!')}</b>` : `<i>${t('v3.t.note', null, 'piena: piange, vinci')}</i>`;
-      if (k === 'r') return pv && pv.explode ? `<b class="k-r warn">${t('v3.r.boom', null, 'esplode!')} -${heartsTxt(EXPLODE_DMG)}</b>` : `<i>${t('v3.r.note', null, 'piena: esplode e ti colpisce')}</i>`;
-      return pv && pv.hide ? `<b class="k-v warn">${t('v3.p.boom', null, 'si nasconde!')}</b>` : `<i>${t('v3.p.note', null, 'piena: si nasconde, niente attacco')}</i>`;
+      // solo gli avvisi: cosa succede se la barra si riempie con la carta che stai guardando
+      if (k === 't') return pv && pv.win ? `<b class="k-t warn">${t('v3.t.win', null, 'piange!')}</b>` : '';
+      if (k === 'r') return pv && pv.explode ? `<b class="k-r warn">${t('v3.r.boom', null, 'esplode!')} -${heartsTxt(EXPLODE_DMG)}</b>` : '';
+      return pv && pv.hide ? `<b class="k-v warn">${t('v3.p.boom', null, 'si nasconde!')}</b>` : '';
     };
     el.bar.innerHTML = `
-      <div class="emo emo-t"><span class="emo-n k-t">${esc(EMO_NAME.t())}</span><pre>${barHtml(G.emo.t, G.target, g('t'), 'k-t')}</pre><span class="emo-s">${note('t')}</span></div>
-      <div class="emo emo-r"><span class="emo-n k-r">${esc(EMO_NAME.r())}</span><pre>${barHtml(G.emo.r, RAGE_MAX, g('r'), 'k-r')}</pre><span class="emo-s">${note('r')}</span></div>
-      <div class="emo emo-p"><span class="emo-n k-v">${esc(EMO_NAME.p())}</span><pre>${barHtml(G.emo.p, FEAR_MAX, g('p'), 'k-v')}</pre><span class="emo-s">${note('p')}</span></div>`;
-    // le combo: quelle gia' fatte in questo turno si accendono
-    const fams = (k) => (COMBOS[k].fams ? COMBOS[k].fams.map((f) => `<b class="k-${FAM[f].k}">${FAM[f].sym}</b>`).join('+') : '<b>3=</b>');
-    el.rules.innerHTML = `<span class="combo-h">${t('v3.combo', null, 'combo')}:</span> ` + COMBO_KEYS.concat('crollo').map((k) =>
-      `<span class="combo-chip ${G.combosDone && G.combosDone.includes(k) ? 'done' : ''}" data-tip="${esc(COMBOS[k].name)}: ${esc(COMBOS[k].desc)}" tabindex="0">${fams(k)} ${esc(COMBOS[k].name)}</span>`).join(' ');
+      <div class="emo emo-t" tabindex="0" data-tip="${esc(t('v3.t.tip', null, 'Piena: l\'occhio piange e vinci la seduta.'))}"><span class="emo-n k-t">${esc(EMO_NAME.t())}</span><pre>${barHtml(G.emo.t, G.target, g('t'), 'k-t')}</pre><span class="emo-s">${note('t')}</span></div>
+      <div class="emo emo-r" tabindex="0" data-tip="${esc(t('v3.r.tip', null, 'Piena: l\'occhio esplode e ti colpisce forte.'))}"><span class="emo-n k-r">${esc(EMO_NAME.r())}</span><pre>${barHtml(G.emo.r, RAGE_MAX, g('r'), 'k-r')}</pre><span class="emo-s">${note('r')}</span></div>
+      <div class="emo emo-p" tabindex="0" data-tip="${esc(t('v3.p.tip', null, 'Piena: l\'occhio si nasconde e salta l\'attacco.'))}"><span class="emo-n k-v">${esc(EMO_NAME.p())}</span><pre>${barHtml(G.emo.p, FEAR_MAX, g('p'), 'k-v')}</pre><span class="emo-s">${note('p')}</span></div>`;
+    el.rules.innerHTML = '';
   }
   const EMO_NAME = { t: () => t('emo.t', null, 'Tristezza'), r: () => t('emo.r', null, 'Rabbia'), p: () => t('emo.p', null, 'Paura') };
 
@@ -1449,7 +1475,7 @@
         const can = !it.sold && G.lacrime >= it.price && !full;
         const body = it.type === 'card'
           ? cardHtml(it.card, { cls: 'static', note: def(it.card).desc })
-          : `<div class="lens rest"><pre class="k-a">   .--.  .--.\n  (    \\/    )\n   \\        /\n    '.    .'\n      '..'</pre><b>${t('v3.rest', null, 'Riposo')}</b><div class="note">${t('v3.restDesc', null, 'Recuperi tre tacche di Lucidit&agrave;.')}</div></div>`;
+          : landCardHtml('riposo', t('v3.rest', null, 'Riposo'), t('v3.restDesc', null, 'Recuperi tre tacche di Lucidit&agrave;.'));
         return `<div class="shop-item ${it.sold ? 'sold' : ''}">${body}
           <button class="ab" type="button" data-buy="${i}" ${can ? '' : 'disabled'}>${it.sold ? t('shop.sold') : `~${it.price}`}</button></div>`;
       }).join('');
@@ -1457,7 +1483,11 @@
       b.innerHTML = `<h2>${t('shop.title')}</h2>
         <p>${t('shop.text2', { l: G.lacrime }, `Hai <b class="k-c">~${G.lacrime}</b> lacrime da spendere.`)} <span class="muted">${t('v3.lucNow', null, 'Lucidit&agrave;')}:</span> <span class="bb-luc">${barHtml(G.luc, LUC_MAX, 0, 'k-a', 10)}</span></p>
         <div class="row-c">${items}</div>
-        <div class="btn-row">${btn('reroll', t('shop.reroll', { n: G.rerollCost }), false, G.lacrime < G.rerollCost)}${btn('remove', t('v3.remove', { n: R.removeCost() }, `dimentica una carta (~${R.removeCost()})`), false, !canRemove)}${btn('leave', t('common.next'), true)}</div>`;
+        <div class="row-c shop-services">
+          <div class="shop-item">${landCardHtml('rimescola', t('v3.reroll', null, 'Rimescola'), t('v3.rerollDesc', null, 'Cambia le carte in vendita.'))}${btn('reroll', `~${G.rerollCost}`, false, G.lacrime < G.rerollCost)}</div>
+          <div class="shop-item">${landCardHtml('dimentica', t('v3.forget', null, 'Dimentica'), t('v3.forgetDesc', null, 'Togli una carta dal tuo mazzo.'))}${btn('remove', `~${R.removeCost()}`, false, !canRemove)}</div>
+        </div>
+        <div class="btn-row">${btn('leave', t('common.next'), true)}</div>`;
     } else if (kind === 'remove') {
       const order = (c) => FAM_KEYS.indexOf(def(c).fam);
       b.innerHTML = `<h2>${t('remove.title')}</h2><p class="muted">${t('remove.text')}</p>
@@ -2511,10 +2541,11 @@
       const i = +node.dataset.hand;
       if (i !== hoverIdx && c) {
         hoverIdx = i;
+        anim.hoverAt = simTime;
         sfx.hover(3);
         // l'occhio ti legge: ride se provi la carta che ha bloccato, si agita se stai per fare una combo
         if (G && G.mode === 'play' && !busy) {
-          if (c.uid === G.gaze) react('ride', 0.9);
+          if (c.uid === G.gaze) { react('ride', 0.9); if (Math.random() < 0.5) eyeWink('L', 0.45); }
           else if (R.resolve(G, c).combos.length) react('nervoso', 0.8);
         }
         renderProgress(); renderMarks(); renderBeatsBig();
@@ -2977,15 +3008,52 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     const rows = clamp(Math.round((cols * metrics.cellAspect) / aspect), 18, 150);
     const fs = Math.max(3, Math.min(W / (cols * metrics.charW), H / (rows * metrics.lineH)));
     el.eyeOut.style.fontSize = fs.toFixed(2) + 'px';
+    // due occhi vicini come in un volto: margine ai lati, poco spazio in mezzo
     const gap = Math.max(2, Math.round(cols * EYE_GAP));
-    const half = Math.max(30, Math.floor((cols - gap) / 2));
+    const sidePad = Math.max(0, Math.round(cols * EYE_SIDE));
+    const half = Math.max(30, Math.floor((cols - gap - 2 * sidePad) / 2));
     engine.resize(half, rows, metrics.cellAspect);
     engineL.resize(half, rows, metrics.cellAspect);
     eyeGapStr = ' '.repeat(gap);
+    eyeSideStr = ' '.repeat(sidePad);
+    // distanza (in px) di ogni occhio dal centro: serve per farli convergere su cio' che guardano
+    eyeSep = Math.abs(((sidePad + half / 2) / (2 * sidePad + 2 * half + gap) - 0.5) * W);
     renderTut();
   }
 
   let eyeGapStr = '   ';
+  let eyeSideStr = '';
+  let eyeSep = 300;
+  // Differenze tra i due occhi per espressione (sinistro L, destro R): un sopracciglio alzato,
+  // un occhio piu' socchiuso... cosi' la faccia non e' mai perfettamente simmetrica
+  const ASYM = {
+    fissa: { L: { lift: 0.07 }, R: { open: -0.1 } },
+    minaccia: { L: { open: -0.12 }, R: { lift: -0.03 } },
+    ride: { L: { open: -0.18, lift: 0.04 }, R: {} },
+    nervoso: { L: { lift: 0.06 }, R: { lift: -0.02 } },
+    allegro: { L: { lift: 0.03 }, R: {} },
+    sbadiglio: { L: { open: -0.08 }, R: {} },
+    paura: { L: { lift: 0.04 }, R: {} }
+  };
+  // Disegna un occhio con le sue piccole differenze, poi rimette lo stato com'era
+  function renderOneEye(en, side, gxEye) {
+    const a = (ASYM[eye.expr] || {})[side] || {};
+    const save = { gx: eye.gx, pgx: eye.prevGx, open: eye.lidOpenMult, lift: eye.brow.lift, blink: eye.blinkPhase };
+    const flip = side === 'L';
+    eye.gx = flip ? -gxEye : gxEye;
+    eye.prevGx = flip ? -save.pgx : save.pgx;
+    if (a.open) eye.lidOpenMult = Math.max(0.05, eye.lidOpenMult + a.open);
+    if (a.lift) eye.brow.lift += a.lift;
+    // occhiolino: solo un occhio si chiude
+    if (anim.wink && anim.wink.side === side && simTime < anim.wink.until) eye.blinkPhase = clamp(1 - (anim.wink.until - simTime) / anim.wink.dur, 0, 0.99);
+    const pnx = pointer.nx;
+    if (flip) pointer.nx = -pnx;
+    en.clearOverrides();
+    eye.render(en, simTime, pointer, eyeConfig);
+    pointer.nx = pnx;
+    eye.gx = save.gx; eye.prevGx = save.pgx; eye.lidOpenMult = save.open; eye.brow.lift = save.lift; eye.blinkPhase = save.blink;
+    if (flip) mirrorEngine(en);
+  }
   const MIRROR_CH = { 47: 92, 92: 47, 40: 41, 41: 40, 91: 93, 93: 91, 123: 125, 125: 123, 60: 62, 62: 60 };
   // Ribalta da sinistra a destra il disegno di un motore (luci, colori, caratteri fissi)
   function mirrorEngine(en) {
@@ -3206,22 +3274,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
       steerGaze(ex);
       eye.update(dt, simTime, pointer, eyeConfig);
       if (ex === 'piange' && Math.random() < dt * 0.5) eye.triggerTear();
-      engine.clearOverrides();
-      eye.render(engine, simTime, pointer, eyeConfig);
-      // occhio sinistro: stesso stato, sguardo rovesciato, poi il disegno si specchia
-      const gx = eye.gx;
-      const pgx = eye.prevGx;
-      const pnx = pointer.nx;
-      eye.gx = -gx; eye.prevGx = -pgx; pointer.nx = -pnx;
-      engineL.clearOverrides();
-      eye.render(engineL, simTime, pointer, eyeConfig);
-      eye.gx = gx; eye.prevGx = pgx; pointer.nx = pnx;
-      mirrorEngine(engineL);
+      // ogni occhio guarda il punto dal suo posto: su cio' che e' vicino convergono un po'
+      const verge = clamp(eyeSep / (window.innerWidth * 0.45) * 0.56 * 0.42, 0, 0.2);
+      renderOneEye(engine, 'R', eye.gx - verge);
+      renderOneEye(engineL, 'L', eye.gx + verge);
       const colored = eyeSet.theme === 'iride';
       const ropt = { charset: eyeSet.charset, contrast: 1.05, edges: eyeSet.edges, dither: eyeSet.dither, ditherStrength: 9, invert: false, colored };
       const outL = engineL.render(ropt);
       const out = engine.render(ropt);
-      const both = (a, b) => { const la = a.split('\n'); const lb = b.split('\n'); return la.map((l, i) => l + eyeGapStr + (lb[i] || '')).join('\n'); };
+      const both = (x, y) => { const la = x.split('\n'); const lb = y.split('\n'); return la.map((l, i) => eyeSideStr + l + eyeGapStr + (lb[i] || '') + eyeSideStr).join('\n'); };
       if (colored) el.eyeOut.innerHTML = both(outL.html, out.html); else el.eyeOut.textContent = both(outL.plain, out.plain);
       if (synth && synth.enabled) synth.updateFromEye(eye.getAudioState(eyeConfig));
       eye.damage = !G || cinema ? 0 : G.mode === 'won' ? 1 : G.mode === 'play' || G.mode === 'lost' ? R.progress(G) : 0;

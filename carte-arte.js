@@ -398,6 +398,74 @@
       c.fillStyle = '#fff'; ell(c, wx - 9, wy - 10, 4, 3, -0.6); c.fill();
     },
 
+    /* ---------------- NEGOZIO ---------------- */
+    riposo(c, t) {
+      // una tazza calda: il vapore sale e disegna un cuore
+      c.fillStyle = rg(c, 100, 170, 10, 120, 'rgba(255,255,255,0.22)', 'rgba(0,0,0,0)'); c.fillRect(0, 0, W, H);
+      c.fillStyle = '#5a5a5a'; ell(c, 100, 214, 76, 14); c.fill();
+      c.fillStyle = '#9a9a9a'; ell(c, 100, 210, 66, 10); c.fill();
+      c.fillStyle = rg(c, 80, 160, 6, 70, '#f4f4f4', '#7a7a7a');
+      c.beginPath(); c.moveTo(52, 140); c.lineTo(148, 140); c.quadraticCurveTo(146, 206, 100, 208); c.quadraticCurveTo(54, 206, 52, 140); c.fill();
+      c.strokeStyle = '#d8d8d8'; c.lineWidth = 9; c.beginPath(); c.arc(150, 166, 16, -1.2, 1.3); c.stroke();
+      c.fillStyle = '#3a3a3a'; ell(c, 100, 140, 48, 8); c.fill();
+      c.fillStyle = '#6a6a6a'; ell(c, 100, 141, 40, 5); c.fill();
+      // vapore
+      for (let k = 0; k < 3; k++) {
+        const ph = (t * 0.35 + k / 3) % 1;
+        c.strokeStyle = `rgba(255,255,255,${Math.sin(ph * Math.PI) * 0.8})`; c.lineWidth = 4;
+        c.beginPath();
+        for (let y = 0; y < 50; y += 3) { const x = 80 + k * 20 + Math.sin(y * 0.15 + t * 2 + k) * 8; const yy = 130 - ph * 40 - y; if (y === 0) c.moveTo(x, yy); else c.lineTo(x, yy); }
+        c.stroke();
+      }
+      // cuore che pulsa nel vapore
+      const b = 1 + 0.12 * Math.sin(t * 3), hx = 100, hy = 52;
+      c.save(); c.translate(hx, hy); c.scale(b, b);
+      c.fillStyle = rg(c, -6, -6, 2, 30, '#ffffff', '#9a9a9a');
+      c.beginPath(); c.moveTo(0, 22); c.bezierCurveTo(-34, 0, -26, -28, 0, -12); c.bezierCurveTo(26, -28, 34, 0, 0, 22); c.fill();
+      c.restore();
+    },
+    dimentica(c, t) {
+      // una carta che si sbriciola in polvere e vola via
+      const ph = (t * 0.3) % 1;
+      c.save(); c.translate(100, 120); c.rotate(-0.08);
+      c.fillStyle = '#2e2e2e'; rrect(c, -50, -74, 100, 148, 8); c.fill();
+      c.fillStyle = rg(c, -10, -20, 6, 90, '#e6e6e6', '#8a8a8a'); rrect(c, -44, -68, 88, 136, 6); c.fill();
+      c.strokeStyle = '#5a5a5a'; c.lineWidth = 2; ell(c, 0, -10, 22, 26); c.stroke();
+      for (let i = 0; i < 3; i++) line(c, -26, 34 + i * 10, 26 - i * 10, 34 + i * 10, 2, '#5a5a5a');
+      c.restore();
+      // la parte destra si sbriciola: maschera nera che avanza
+      const edge = 150 - ph * 110;
+      c.fillStyle = '#000';
+      c.beginPath(); c.moveTo(edge, 0);
+      for (let y = 0; y <= H; y += 8) c.lineTo(edge + (rnd(y) - 0.5) * 18, y);
+      c.lineTo(W, H); c.lineTo(W, 0); c.fill();
+      // polvere
+      c.fillStyle = '#fff';
+      for (let i = 0; i < 40; i++) {
+        const q = (ph * 1.6 + rnd(i)) % 1, y0 = 50 + rnd(i + 50) * 140;
+        const x = edge + q * 90 + Math.sin(t * 2 + i) * 4, y = y0 - q * 60;
+        if (x < W) { c.globalAlpha = 1 - q; ell(c, x, y, 1.8, 1.8); c.fill(); }
+      }
+      c.globalAlpha = 1;
+    },
+    rimescola(c, t) {
+      // tre carte che girano una sull'altra
+      for (let i = 0; i < 3; i++) {
+        const a = t * 1.2 + i * TAU / 3, x = 100 + Math.cos(a) * 46, y = 120 + Math.sin(a) * 22, z = Math.sin(a);
+        c.save(); c.translate(x, y); c.rotate(Math.cos(a) * 0.35);
+        const sh = Math.round(120 + 110 * (z * 0.5 + 0.5));
+        c.fillStyle = '#1a1a1a'; rrect(c, -36, -54, 72, 108, 7); c.fill();
+        c.fillStyle = `rgb(${sh},${sh},${sh})`; rrect(c, -32, -50, 64, 100, 5); c.fill();
+        c.strokeStyle = '#333'; c.lineWidth = 2; c.beginPath(); c.moveTo(-18, 0); c.quadraticCurveTo(0, -16, 18, 0); c.quadraticCurveTo(0, 16, -18, 0); c.stroke();
+        c.fillStyle = '#222'; ell(c, 0, 0, 5, 5); c.fill();
+        c.restore();
+      }
+      // frecce del giro
+      c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 3;
+      c.beginPath(); c.arc(100, 120, 88, t * 1.2, t * 1.2 + 1.4); c.stroke();
+      c.beginPath(); c.arc(100, 120, 88, t * 1.2 + Math.PI, t * 1.2 + Math.PI + 1.4); c.stroke();
+    },
+
     /* ---------------- DORSO ---------------- */
     dorso(c, t) {
       c.fillStyle = rg(c, 100, 120, 10, 120, 'rgba(255,255,255,0.12)', 'rgba(0,0,0,0)'); c.fillRect(0, 0, W, H);

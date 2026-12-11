@@ -1357,3 +1357,9 @@ body.calm-fx .card-scene .cs-art, body.calm-fx .card-scene .cs-in, body.calm-fx 
 .s-hand .card:hover + .card { transform: translateX(30px); }
 .s-hand .card:has(+ .card:hover) { transform: translateX(-30px); }
 body.calm-fx .s-hand .card { transition-duration: 0.12s; }
+
+/* Tutte le carte alte uguali (la riga sotto il nome ha sempre posto per due righe),
+   e sopra la mano c'e' lo spazio per la carta ingrandita: non copre piu' testi e linea */
+.card pre.tarot .inf { min-height: 2.4em; display: flex; align-items: flex-start; justify-content: center; }
+.s-hand { padding-top: 44px; }
+.s-hand .card:hover, .s-hand .card:hover:not(.dim) { transform: translateY(-6px) scale(1.1); }

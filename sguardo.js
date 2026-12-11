@@ -1128,7 +1128,7 @@
     if (inHand && node.parentElement === el.hand) {
       const hr = el.hand.getBoundingClientRect();
       const bottom = hr.bottom - parseFloat(getComputedStyle(el.hand).paddingBottom || 0);
-      top = Math.min(r.top, bottom - 16 - node.offsetHeight * 1.14);
+      top = Math.min(r.top, bottom - 6 - node.offsetHeight * 1.1);
     }
     let y = top - th - 10;
     if (y < 8) y = r.bottom + 12;

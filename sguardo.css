@@ -1336,17 +1336,24 @@ body.calm-fx .card-scene .cs-art, body.calm-fx .card-scene .cs-in, body.calm-fx 
    quel carattere sparirebbe prima del rilascio e il clic andrebbe perso. Il clic lo prende la carta. */
 .card pre.tarot > *, .card pre.tarot .pic *, .card.land .txt * { pointer-events: none; }
 
-/* Fascio dello sguardo verso la carta fissata */
-.gaze-beam { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 2; overflow: visible; }
-.gaze-beam .cone { fill: url(#gz-g); animation: gzPulse 2.4s ease-in-out infinite; }
-.gaze-beam .ray { stroke: #ff5c6c; stroke-width: 1; stroke-dasharray: 2 7; opacity: 0.55; animation: gzFlow 0.9s linear infinite; }
-.gaze-beam .ring { fill: none; stroke: #ff5c6c; stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; animation: gzRing 1.8s ease-out infinite; }
-.gaze-beam .ring.r2 { animation-delay: 0.9s; }
-.gaze-beam g.fresh { animation: gzIn 0.7s ease-out both; }
-@keyframes gzPulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
-@keyframes gzFlow { to { stroke-dashoffset: -18; } }
-@keyframes gzRing { 0% { opacity: 0.9; transform: scale(0.4); } 100% { opacity: 0; transform: scale(1.25); } }
-@keyframes gzIn { 0% { opacity: 0; clip-path: inset(0 0 100% 0); } 100% { opacity: 1; clip-path: inset(0 0 0 0); } }
-body.cinema .gaze-beam, body.defeat .gaze-beam, body.fatal .gaze-beam, body.title-screen .gaze-beam, body.setup-screen .gaze-beam { display: none; }
+/* Lo sguardo che si posa sulla carta: effetto breve, solo sulla carta */
+.card pre.tarot { position: relative; }
+.gaze-hit { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: 10px; }
+.gaze-hit i { position: absolute; left: 50%; top: 42%; width: 140px; height: 70px; margin: -35px 0 0 -70px; border: 2px solid #ff5c6c; border-radius: 50%;
+  opacity: 0; animation: gzRing 1.2s ease-out forwards; box-shadow: 0 0 12px #ff5c6c; }
+.gaze-hit i:nth-child(2) { animation-delay: 0.25s; }
+.gaze-hit i:nth-child(3) { animation-delay: 0.5s; }
+@keyframes gzRing { 0% { opacity: 1; transform: scale(0.2); } 100% { opacity: 0; transform: scale(1.4); } }
+.s-hand .card.gaze-land pre.tarot { animation: gzLand 1.6s ease-out; }
+@keyframes gzLand { 0% { box-shadow: 0 0 0 2px #ff5c6c, 0 0 40px 4px #ff5c6c; filter: brightness(1.6); } 100% { box-shadow: 0 0 10px -4px #ff5c6c; filter: saturate(0.55) brightness(0.8); } }
 .s-hand .card.eyed pre.tarot { animation: eyedThrob 1.8s ease-in-out infinite; }
 @keyframes eyedThrob { 0%, 100% { box-shadow: 0 0 10px -4px #ff5c6c; } 50% { box-shadow: 0 0 26px -2px #ff5c6c; } }
+
+/* Mano: carte dritte; al passaggio del mouse la carta si ingrandisce e le vicine si scostano, in modo fluido */
+.s-hand .card { transform: none; transform-origin: 50% 100%; transition: transform 0.28s cubic-bezier(.2,.8,.2,1), opacity 0.2s; will-change: transform; }
+.s-hand .card:hover, .s-hand .card:hover:not(.dim) { transform: translateY(-16px) scale(1.14); z-index: 6; }
+.s-hand .card:hover ~ .card { transform: translateX(22px); }
+.s-hand .card:has(~ .card:hover) { transform: translateX(-22px); }
+.s-hand .card:hover + .card { transform: translateX(30px); }
+.s-hand .card:has(+ .card:hover) { transform: translateX(-30px); }
+body.calm-fx .s-hand .card { transition-duration: 0.12s; }

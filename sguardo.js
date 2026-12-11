@@ -1123,7 +1123,14 @@
     const tw = tip.offsetWidth;
     const th = tip.offsetHeight;
     const x = r.left + r.width / 2 - tw / 2;
-    let y = r.top - th - 12;
+    let top = r.top;
+    // in mano la carta si sta ingrandendo: la scheda va sopra la carta gia' grande, non sopra quella piccola
+    if (inHand && node.parentElement === el.hand) {
+      const hr = el.hand.getBoundingClientRect();
+      const bottom = hr.bottom - parseFloat(getComputedStyle(el.hand).paddingBottom || 0);
+      top = Math.min(r.top, bottom - 16 - node.offsetHeight * 1.14);
+    }
+    let y = top - th - 10;
     if (y < 8) y = r.bottom + 12;
     tip.style.left = `${clamp(x, 8, window.innerWidth - tw - 8)}px`;
     tip.style.top = `${clamp(y, 8, window.innerHeight - th - 8)}px`;
@@ -1160,8 +1167,10 @@
       const off = i - (G.hand.length - 1) / 2;
       const rot = off * Math.min(4, 9 / half);
       const dy = off * off * Math.min(3, 12 / (half * half));
-      let fan = `--rot:${rot.toFixed(1)}deg;--dy:${dy.toFixed(1)}px`;
-      if (drawn) { cls.push('drawn'); fan += `;--fd:${(fresh++ * 0.07).toFixed(2)}s`; }
+      // carte dritte (si leggono meglio): niente ventaglio
+      let fan = '';
+      void rot; void dy;
+      if (drawn) { cls.push('drawn'); fan += `--fd:${(fresh++ * 0.07).toFixed(2)}s`; }
       return cardHtml(c, { cls, style: fan, data: `data-hand="${i}"`, preview, previewHtml: true });
     }).join('');
     prevHand = new Set(G.hand.map((c) => c.uid));
@@ -1189,38 +1198,21 @@
     threadTimer = setTimeout(drawBondThreads, 750);
   }
 
-  // Lo sguardo: due fasci di luce partono dalle pupille e arrivano sulla carta che l'occhio fissa
+  // Lo sguardo si posa su una carta: un breve effetto solo sulla carta (anelli rossi e un lampo), poi sparisce
   let lastGazeUid = null;
   function drawGazeBeam() {
-    let svg = document.querySelector('svg.gaze-beam');
-    if (!svg) {
-      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('class', 'gaze-beam');
-      document.body.appendChild(svg);
-    }
-    const n = G && G.mode === 'play' && !G.hidden ? el.hand.querySelector('.card.eyed pre') : null;
-    if (!n) { svg.innerHTML = ''; lastGazeUid = null; return; }
-    svg.setAttribute('viewBox', `0 0 ${window.innerWidth} ${window.innerHeight}`);
-    const r = n.getBoundingClientRect();
-    const tx = r.left + r.width / 2;
-    const ty = r.top + r.height * 0.42;
-    const fresh = lastGazeUid !== G.gaze;
+    const node = G && G.mode === 'play' && !G.hidden ? el.hand.querySelector('.card.eyed') : null;
+    if (!node) { lastGazeUid = null; return; }
+    if (lastGazeUid === G.gaze) return;
     lastGazeUid = G.gaze;
-    const eo = el.eyeOut.getBoundingClientRect();
-    const ecx = eo.width ? eo.left + eo.width / 2 : freeRect.cx;
-    const ecy = eo.height ? eo.top + eo.height / 2 : freeRect.cy;
-    const beams = [-1, 1].map((s) => {
-      const ex = ecx + s * eyeSep;
-      const ey = ecy;
-      // un cono sottile: stretto sulla pupilla, largo quanto la carta in basso
-      const w = r.width * 0.42;
-      return `<path class="cone" d="M${(ex - 3).toFixed(1)} ${ey.toFixed(1)} L${(tx - w).toFixed(1)} ${ty.toFixed(1)} L${(tx + w).toFixed(1)} ${ty.toFixed(1)} L${(ex + 3).toFixed(1)} ${ey.toFixed(1)} Z"/>
-        <line class="ray" x1="${ex.toFixed(1)}" y1="${ey.toFixed(1)}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}"/>`;
-    }).join('');
-    svg.innerHTML = `<defs><linearGradient id="gz-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5c6c" stop-opacity="0.02"/><stop offset="1" stop-color="#ff5c6c" stop-opacity="0.22"/></linearGradient></defs>
-      <g class="${fresh ? 'fresh' : ''}">${beams}
-      <ellipse class="ring" cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" rx="${(r.width * 0.46).toFixed(1)}" ry="${(r.width * 0.22).toFixed(1)}"/>
-      <ellipse class="ring r2" cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" rx="${(r.width * 0.46).toFixed(1)}" ry="${(r.width * 0.22).toFixed(1)}"/></g>`;
+    const pre = node.querySelector('pre');
+    if (!pre) return;
+    const fx = document.createElement('div');
+    fx.className = 'gaze-hit';
+    fx.innerHTML = '<i></i><i></i><i></i>';
+    pre.appendChild(fx);
+    node.classList.add('gaze-land');
+    setTimeout(() => { fx.remove(); node.classList.remove('gaze-land'); }, 1700);
   }
 
   // Fili dorati tra le carte legate che hai in mano (es. Insulto e Carezza)

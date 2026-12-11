@@ -810,3 +810,20 @@ window.SGUARDO_I18N = {
     'ach.d.silenzio': 'Close the gaze without playing any card.'
   });
 })(window.SGUARDO_I18N);
+
+/* ---- Lo sguardo ti legge: testi aggiornati (il resto dei testi nuovi e' in sguardo.js, per ora solo in italiano) ---- */
+(function (I) {
+  if (!I) return;
+  Object.assign(I.it.ui, {
+    'lost.text': 'Hai perso la testa alla seduta <b>{s}</b>. Record: <b>{r}</b>.',
+    'ach.n.catena5': 'Crollo', 'ach.d.catena5': 'Gioca tre carte della stessa famiglia nello stesso turno.',
+    'ach.n.oneshot': 'Sguardo fatale', 'ach.d.oneshot': 'Fai piangere l\'occhio al primo turno.',
+    'ach.n.mono': 'Mente lucida', 'ach.d.mono': 'Vinci una seduta, dalla 5 in poi, con la Lucidita\' piena.'
+  });
+  Object.assign(I.en.ui, {
+    'lost.text': 'You lost your mind at session <b>{s}</b>. Record: <b>{r}</b>.',
+    'ach.n.catena5': 'Collapse', 'ach.d.catena5': 'Play three cards of the same family in one turn.',
+    'ach.n.oneshot': 'Fatal gaze', 'ach.d.oneshot': 'Make the eye cry on the first turn.',
+    'ach.n.mono': 'Clear mind', 'ach.d.mono': 'Win any session from session 5 on with full sanity.'
+  });
+})(window.SGUARDO_I18N);

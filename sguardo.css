@@ -1135,3 +1135,27 @@ b.k-t { text-shadow: 0 0 8px currentColor; }
 .bb-looks { letter-spacing: 0.4em; color: var(--k-c); font-weight: 700; }
 .big-dmg.tears { color: var(--k-t); letter-spacing: 0.1em; }
 body.cinema .s-marks { visibility: hidden; }
+
+/* ==========================================================================
+   LO SGUARDO TI LEGGE: carta fissata, combo, attacco, lucidita'
+   ========================================================================== */
+.s-hand .card.eyed { opacity: 0.55; cursor: not-allowed; }
+.s-hand .card.eyed pre { border-radius: 2px; box-shadow: 0 0 0 1px var(--k-r), 0 0 18px -4px var(--k-r); filter: saturate(0.4); }
+.s-hand .card.eyed .pv { color: var(--k-r); }
+.s-hand .card .pv .eye-on { color: var(--k-r); text-shadow: 0 0 10px var(--k-r); animation: blinkt 1.2s steps(2) infinite; }
+.s-hand .card.combo pre { box-shadow: 0 0 0 1px var(--k-a), 0 0 22px -2px var(--k-a); animation: comboGlow 1.1s ease-in-out infinite alternate; }
+@keyframes comboGlow { from { filter: brightness(1); } to { filter: brightness(1.35); } }
+.s-marks .attack { background: rgba(5, 6, 10, 0.82); padding: 0 1.2ch; border: 1px dashed #4a2a30; font-size: 13px; cursor: help; }
+.s-marks .attack b { color: #ff8a8a; letter-spacing: 0.08em; }
+.s-marks .attack.fulmina { border-color: var(--k-r); }
+.s-marks .attack.fulmina b { color: var(--k-r); text-shadow: 0 0 10px var(--k-r); }
+.s-marks .attack.nascosto { border-color: var(--k-v); }
+.s-marks .attack.nascosto b { color: var(--k-v); }
+.s-marks .attack.changed { animation: blinkt 0.6s steps(2) infinite; }
+.s-rules .combo-h { color: var(--dim); }
+.s-rules .combo-chip { display: inline-block; padding: 0 0.8ch; border: 1px dashed #2b3240; color: var(--dim); font-size: 11.5px; cursor: help; margin: 1px 0; }
+.s-rules .combo-chip.done { color: var(--k-a); border-color: var(--k-a); text-shadow: 0 0 8px currentColor; }
+.bb-luc { margin: 0 0 4px; font-size: 13px; color: var(--k-a); }
+pre.bb-luc, span.bb-luc { white-space: pre; }
+.beats-big.last .bb-luc { animation: blinkt 0.8s steps(2) infinite; }
+.lens.rest pre { margin: 6px 0; }

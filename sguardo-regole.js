@@ -1,15 +1,14 @@
 /* ==========================================================================
-   LO SGUARDO — Regole: LE EMOZIONI DELL'OCCHIO
+   LO SGUARDO — Regole: LO SGUARDO TI LEGGE
    Regole pure su G, senza interfaccia (le usa sguardo.js e la simulazione in node).
 
-   L'occhio non ha una barra della vita: ha tre emozioni.
-   - Tristezza: piena, l'occhio piange e la seduta e' vinta.
-   - Rabbia: oltre meta' l'occhio si chiude a riccio (piange meno); piena, esplode.
-   - Paura: oltre meta' l'occhio e' fragile (piange di piu'); piena, chiude la palpebra.
-   Le carte non hanno numeri: sono mosse con un nome che spingono le emozioni e
-   lasciano SEGNI sull'occhio (Nostalgia, Ferito, Inquieto) che restano per tutta
-   la seduta. Le combo nascono dai segni: alcune carte li lasciano, altre li
-   sfruttano, li consumano o li trasformano. L'ordine delle carte non conta.
+   - Tu hai la Lucidita'. L'occhio ha Tristezza, Rabbia e Paura.
+   - Peschi 5 carte e ne giochi fino a 3. Ogni carta muove una barra.
+   - L'occhio fissa una carta della tua mano: quella non si puo' giocare.
+   - Finite le carte l'occhio ti attacca: piu' e' arrabbiato, piu' Lucidita' perdi.
+   - Barre piene: Tristezza = piange e vinci; Rabbia = esplode e ti colpisce forte;
+     Paura = si nasconde e salta l'attacco.
+   - Combo: coppie di famiglie giocate nello stesso turno, in qualsiasi ordine.
    ========================================================================== */
 (function (root) {
   'use strict';
@@ -28,221 +27,112 @@
   /* ========================================================================
      DATI
      ======================================================================== */
-  const EMO = {
-    t: { name: 'Tristezza', sym: '~' },
-    r: { name: 'Rabbia', sym: '!' },
-    p: { name: 'Paura', sym: '?' }
-  };
+  const HAND = 5;
+  const OCCHIATE = 3; // carte giocabili per turno
+  const LUC_MAX = 10; // la tua Lucidita'
+  const RAGE_MAX = 6;
+  const FEAR_MAX = 6;
+  const EXPLODE_DMG = 3;
+  const MAX_LEVEL = 1;
 
-  // Segni sull'occhio: restano per tutta la seduta
-  const MARKS = {
-    nos: { name: 'Nostalgia', sym: 'o', desc: 'Ricordi che affiorano. Alcune carte li trasformano in lacrime.' },
-    fer: { name: 'Ferito', sym: 'x', desc: 'Ferite aperte: fanno piangere tanto, ma bruciano. A fine battito ogni due segni Ferito fanno salire la Rabbia.' },
-    inq: { name: 'Inquieto', sym: '*', desc: 'Ombre che lo agitano. Con tre segni l\'occhio e\' fragile, e alcune carte li consumano in lacrime.' }
+  // Tacche di Tristezza per farlo piangere: crescono a ogni seduta
+  function targetFor(n) { return 9 + 2 * (n - 1) + Math.floor(Math.max(0, n - 5) ** 1.5); }
+
+  const EMO = {
+    t: { name: 'Tristezza', sym: '~', k: 't' },
+    r: { name: 'Rabbia', sym: '!', k: 'r' },
+    p: { name: 'Paura', sym: '?', k: 'v' }
   };
-  const MARK_KEYS = ['nos', 'fer', 'inq'];
-  const MARK_MAX = 9;
 
   // Famiglie di carte (colore e simbolo sulla carta)
   const FAM = {
-    ricordi: { name: 'Ricordi', sym: 'o', k: 'c', desc: 'Lasciano Nostalgia e la trasformano in lacrime, senza rischi.' },
-    ferite: { name: 'Ferite', sym: 'x', k: 'r', desc: 'Tanta tristezza e segni Ferito, ma fanno arrabbiare.' },
-    conforti: { name: 'Conforti', sym: '^', k: 'a', desc: 'Calmano la Rabbia e trasformano i segni.' },
-    ombre: { name: 'Ombre', sym: '*', k: 'v', desc: 'Spaventano e lasciano l\'occhio Inquieto: un occhio impaurito e\' fragile.' },
-    x: { name: 'Speciali', sym: '@', k: 'x', desc: 'Lavorano con tutti i segni.' }
+    ricordi: { name: 'Ricordi', one: 'Ricordo', sym: 'o', k: 'c', desc: 'Fanno piangere, senza rischi.' },
+    ferite: { name: 'Ferite', one: 'Ferita', sym: 'x', k: 'r', desc: 'Fanno piangere tanto, ma fanno arrabbiare.' },
+    conforti: { name: 'Conforti', one: 'Conforto', sym: '^', k: 'a', desc: 'Calmano la Rabbia e ti fanno respirare.' },
+    ombre: { name: 'Ombre', one: 'Ombra', sym: '*', k: 'v', desc: 'Spaventano: con la Paura piena l\'occhio non ti attacca.' }
   };
   const FAM_KEYS = ['ricordi', 'ferite', 'conforti', 'ombre'];
 
-  const BATTITI = 4;
-  const HAND = 5;
-  const OCCHIATE = 3; // carte giocabili per battito
-  const DISCARDS = 2; // scarti per seduta
-  const RAGE_MAX = 10;
-  const FEAR_MAX = 10;
-  const MAX_LEVEL = 8;
-  const LENS_SLOTS = 3;
-  const LENS_SLOTS_MAX = 5;
-  const SLOT_PRICE = { 3: 12, 4: 20 };
-
-  // Tristezza da raggiungere: curva dolce, poi cresce senza fine
-  const TARGETS = [13, 17, 21, 25, 30, 35, 41, 47];
-  function targetFor(n) {
-    if (n <= TARGETS.length) return TARGETS[n - 1];
-    const k = n - TARGETS.length;
-    return Math.round(TARGETS[TARGETS.length - 1] * Math.pow(1.09, k) + 3 * k);
-  }
-  // Ciclo di 4 sedute: distratto (facile), attento, fisso (arriva irritato), occhio speciale
-  const TIERS = ['distratto', 'attento', 'fisso', 'boss'];
-  const TIER_K = { distratto: 0.85, attento: 0.95, fisso: 1.05, boss: 1.15 };
-  const TIER_RAGE = { distratto: 0, attento: 1, fisso: 3, boss: 3 };
-
-  // Seduta da cui ogni regola entra in gioco (una novita' alla volta)
-  const FEATURES = { shop: 2, intent: 3, noia: 4, lenses: 4, special: 5, skip: 5, curse: 6, boss: 8 };
-  const SKIP_REWARDS = ['lacrime', 'card', 'lens', 'discard'];
-
-  // Occhi da sfidare: ognuno ha una regola sua. Si sbloccano in ordine battendo
-  // il primo occhio speciale (seduta 8) con l'occhio precedente.
-  const EYES = {
-    occhio: { name: 'L\'Occhio', iris: null, desc: 'Il primo. Le regole che conosci.' },
-    bambino: { name: 'Occhio Bambino', iris: 'cyan', desc: 'Soglie piu\' basse del 20%, ma dopo ogni battito si consola e la Tristezza scende un po\'.' },
-    stanco: { name: 'Occhio Stanco', iris: 'hazel', desc: 'Si annoia gia\' dalla prima seduta e la noia toglie il doppio. Se piange quando restano ancora 3 battiti o piu\': +3 lacrime.' },
-    geloso: { name: 'Occhio Geloso', iris: 'emerald', desc: 'Non sopporta la famiglia di carte che hai giocato di piu\' nel battito prima: in questo battito le sue carte fanno piangere meno.' },
-    antico: { name: 'Occhio Antico', iris: 'violet', desc: 'Ricorda tutto: una carta gia\' giocata in questa seduta, rigiocata, fa piangere meno.' },
-    specchio: { name: 'Occhio Specchio', iris: 'cyan', desc: 'Riflette i tuoi segni: a fine battito il segno che ha di piu\' si dimezza.' }
+  // Combo: due famiglie nello stesso turno (ordine libero), oppure tre della stessa
+  const COMBOS = {
+    ferita: { name: 'Ferita aperta', fams: ['ricordi', 'ferite'], desc: 'La Tristezza sale di molto.', t: 2 },
+    nostalgia: { name: 'Nostalgia dolce', fams: ['ricordi', 'conforti'], desc: 'Fa piangere e calma la Rabbia.', t: 1, r: -1 },
+    incubo: { name: 'Incubo', fams: ['ferite', 'ombre'], desc: 'La Paura si riempie: l\'occhio si nasconde e salta l\'attacco.', fill: 'p' },
+    pietosa: { name: 'Bugia pietosa', fams: ['conforti', 'ombre'], desc: 'Recuperi Lucidita\'.', luc: 2 },
+    crollo: { name: 'Crollo', fams: null, desc: 'Tre carte della stessa famiglia: la Tristezza sale moltissimo.', t: 4 }
   };
-  const EYE_ORDER = Object.keys(EYES);
+  const COMBO_KEYS = ['ferita', 'nostalgia', 'incubo', 'pietosa'];
 
-  // Occhi speciali: dalla seduta 8, poi ogni 4 sedute
-  const BOSSES = {
-    rettile: { name: 'Occhio di Rettile', morph: 'reptile', iris: 'hazel', desc: 'A sangue freddo: la Paura non sale mai.' },
-    bionico: { name: 'Occhio Bionico', morph: 'bionic', iris: 'emerald', desc: 'Ha un limite: nessuna carta lo fa piangere piu\' di un sesto della soglia.' },
-    ciclope: { name: 'Occhio Ciclope', morph: 'human', iris: 'violet', desc: 'Fissa una famiglia per tutta la seduta: le sue carte fanno piangere la meta\'.' },
-    cieco: { name: 'Occhio Cieco', morph: 'human', iris: 'cyan', desc: 'Non vede chi lo consola: i Conforti non calmano la Rabbia.' },
-    bendato: { name: 'Occhio Bendato', morph: 'reptile', iris: 'hazel', desc: 'Non vedi le barre ne\' cosa fanno le carte finche\' non chiudi lo sguardo.' }
+  // Attacco dell'occhio a fine turno: dipende dalla Rabbia
+  const ATTACKS = {
+    nascosto: { name: 'Si nasconde', desc: 'Ha troppa paura: questo turno non ti attacca.' },
+    osserva: { name: 'Ti osserva', desc: 'Uno sguardo freddo.' },
+    fissa: { name: 'Ti fissa', desc: 'Uno sguardo che pesa.' },
+    fulmina: { name: 'Ti fulmina', desc: 'E\' furioso: fa male.' }
   };
 
-  // Intenzioni: a ogni battito l'occhio annuncia cosa fara'
-  const INTENTS = {
-    calma: { icon: '. . .', kind: 'neutral', w: 2, say: 'Respiro. Per ora ti lascio fare.', desc: 'Nessun effetto in questo battito.' },
-    socchiude: { icon: '-_-', kind: 'threat', w: 2, say: 'Socchiudo le palpebre. Ti concedo poco.', desc: 'In questo battito hai solo due occhiate.' },
-    odio: { icon: '>:(', kind: 'threat', w: 2, say: 'I tuoi {f}... non li sopporto.', desc: 'In questo battito le carte {f} fanno anche arrabbiare.' },
-    furto: { icon: '[x]', kind: 'threat', w: 1.5, say: 'Ti porto via un ricordo. Lo tengo io.', desc: 'Ti ha tolto una carta dalla mano: {card}.' },
-    muro: { icon: '|#|', kind: 'threat', w: 1.5, say: 'Oggi non mi lascio segnare.', desc: 'In questo battito le carte non lasciano segni.' },
-    lacrime: { icon: 'T_T', kind: 'chance', w: 1.5, say: 'Sto per piangere. Colpiscimi adesso, se hai coraggio.', desc: 'In questo battito ogni carta fa piangere di piu\'.' },
-    sfida: { icon: '!!', kind: 'chance', w: 1.5, say: 'Avanti, usa quello che sai di me.', desc: 'In questo battito le carte che consumano segni fanno piangere il doppio.' }
-  };
-
-  // Eventi casuali a inizio battito (dalla seduta 2, circa 1 battito su 9)
-  const EVENTS = {
-    lacrima: { icon: '~', w: 3, title: 'UNA LACRIMA CADE', say: 'Mi e\' scappata una lacrima. Tienila, se ti serve.', desc: '+3 lacrime.' },
-    ricordo: { icon: 'o', w: 3, title: 'UN RICORDO RIAFFIORA', say: 'Questa canzone... la conosco.', desc: '+2 Nostalgia.' },
-    eclisse: { icon: '@', w: 2, title: 'ECLISSE', say: 'Si fa buio. Non vedo piu\' niente.', desc: 'In questo battito l\'occhio e\' fragile.' },
-    sbatte: { icon: '-', w: 2, title: 'BATTITO IMPROVVISO', say: 'Ho sbattuto le palpebre. Il mondo si e\' rimescolato.', desc: 'Hai una mano nuova.' },
-    adrenalina: { icon: '!', w: 1, title: 'ADRENALINA', say: 'Il cuore accelera. Il tuo, o il mio?', desc: '+1 battito in questa seduta.' }
-  };
-
-  /* ---- Carte ----
-     t / r / p: quanto sposta ogni emozione (negativo = calma). add: segni lasciati.
-     fx(c): la regola della carta. c.m = segni attuali, c.e = effetto da modificare
-     (c.e.t/r/p, c.e.add = segni aggiunti, c.e.set = segni sostituiti; c.e.uses = segni consumati).
-     rule: la regola a simboli, stampata sulla carta.
-     from: seduta da cui compare all'Ottico (99 = solo dal mazzo iniziale o dai doni). */
+  // Le carte: ogni carta fa una cosa sola. Effetti in tacche (t/r/p/luc), mai numeri sulla carta.
+  // art: fotogrammi del disegno animato, 3 righe da 11 caratteri
   const CARDS = {
-    // RICORDI: Nostalgia
-    sbiadito: { fam: 'ricordi', name: 'Ricordo sbiadito', t: 2, add: { nos: 1 }, price: 2, from: 99,
-      desc: 'Fa piangere un po\' e lascia Nostalgia.' },
-    foto: { fam: 'ricordi', name: 'Vecchia foto', t: 1, add: { nos: 3 }, price: 4, from: 1,
-      desc: 'Lascia tanta Nostalgia.' },
-    infanzia: { fam: 'ricordi', name: 'Ricordo d\'infanzia', t: 2, price: 5, from: 1, rule: '+~ per o',
-      desc: 'Piange di piu\' per ogni Nostalgia. Non la consuma.',
-      fx(c) { c.e.t += c.m.nos; } },
-    album: { fam: 'ricordi', name: 'Album di famiglia', price: 5, from: 2, rule: 'o -> ~~',
-      desc: 'Consuma tutta la Nostalgia: ogni segno diventa un fiume di lacrime.',
-      fx(c) { c.consume('nos', 2); } },
-    diario: { fam: 'ricordi', name: 'Diario segreto', t: 1, price: 4, from: 3, rule: 'o x2',
-      desc: 'Raddoppia la Nostalgia.',
-      fx(c) { c.give('nos', c.m.nos); } },
-    // FERITE: Ferito (e rabbia)
-    frecciata: { fam: 'ferite', name: 'Frecciata', t: 3, r: 2, add: { fer: 1 }, price: 2, from: 99,
-      desc: 'Punge e irrita. Lascia un segno Ferito.' },
-    insulto: { fam: 'ferite', name: 'Insulto', t: 4, r: 3, add: { fer: 2 }, price: 4, from: 1,
-      desc: 'Fa male davvero, e fa arrabbiare davvero. Lascia due segni Ferito.' },
-    sale: { fam: 'ferite', name: 'Sale sulla ferita', t: 1, r: 1, price: 5, from: 1, rule: '+~~ per x',
-      desc: 'Piange molto di piu\' per ogni segno Ferito. Non li consuma.',
-      fx(c) { c.e.t += 2 * c.m.fer; } },
-    verita: { fam: 'ferite', name: 'Verita\' scomoda', price: 5, from: 2, rule: 'x -> ~~~ ?',
-      desc: 'Consuma tutti i segni Ferito: ognuno fa piangere molto, e spaventa un po\'.',
-      fx(c) { const n = c.m.fer; c.consume('fer', 3); c.e.p += n; } },
-    tradimento: { fam: 'ferite', name: 'Tradimento', t: 6, r: 5, add: { fer: 3 }, price: 6, from: 4,
-      desc: 'Il colpo piu\' duro. Se la Rabbia e\' gia\' alta, rischi l\'esplosione.' },
-    // CONFORTI: calmano e trasformano i segni
-    pacca: { fam: 'conforti', name: 'Pacca sulla spalla', t: 1, r: -2, price: 2, from: 99,
-      desc: 'Calma un po\' la Rabbia.' },
-    carezza: { fam: 'conforti', name: 'Carezza', r: -2, price: 4, from: 1, rule: 'x -> o',
-      desc: 'Calma la Rabbia. Ogni segno Ferito diventa Nostalgia.',
-      fx(c) { const n = c.m.fer; c.e.set.fer = 0; c.give('nos', n); } },
-    ninna: { fam: 'conforti', name: 'Ninna nanna', r: -2, p: -2, add: { nos: 2 }, price: 4, from: 1,
-      desc: 'Calma tutto e lascia Nostalgia.' },
-    abbraccio: { fam: 'conforti', name: 'Abbraccio', t: 1, price: 5, from: 2, rule: '! -> ~',
-      desc: 'Scioglie tutta la Rabbia: ogni rabbia sciolta diventa tristezza.',
-      fx(c) { c.e.t += c.G.emo.r; c.e.r -= c.G.emo.r; } },
-    te: { fam: 'conforti', name: 'Te\' caldo', r: -1, price: 3, from: 1, draw: 2, rule: '+2 carte',
-      desc: 'Calma un po\'. Peschi due carte.' },
-    // OMBRE: Inquieto (e paura)
-    ombra: { fam: 'ombre', name: 'Ombra sul muro', t: 1, p: 2, add: { inq: 1 }, price: 2, from: 99,
-      desc: 'Qualcosa si muove. L\'occhio si spaventa e resta Inquieto.' },
-    incubo: { fam: 'ombre', name: 'Incubo', t: 1, p: 3, add: { inq: 2 }, price: 4, from: 1,
-      desc: 'Spaventa molto. Lascia due segni Inquieto.' },
-    bugia: { fam: 'ombre', name: 'Bugia', price: 5, from: 2, rule: '! -> ?',
-      desc: 'Tutta la Rabbia diventa Paura.',
-      fx(c) { c.e.r -= c.G.emo.r; c.e.p += c.G.emo.r; } },
-    sussurro: { fam: 'ombre', name: 'Sussurro', p: 1, add: { inq: 1 }, price: 4, from: 1, extra: 1, rule: '+1 occhiata',
-      desc: 'Un\'occhiata in piu\' in questo battito. Lascia l\'occhio Inquieto.' },
-    panico: { fam: 'ombre', name: 'Panico', price: 5, from: 3, rule: '* -> ~~',
-      desc: 'Consuma tutti i segni Inquieto: ognuno fa piangere, e la Paura scende.',
-      fx(c) { const n = c.m.inq; c.consume('inq', 2); c.e.p -= n; } },
-    // SPECIALI (dalla seduta 5)
-    specchio: { fam: 'x', name: 'Specchio', price: 6, from: 5, special: true, rule: 'segno x2',
-      desc: 'Raddoppia il segno che l\'occhio ha di piu\'.',
-      fx(c) {
-        const k = MARK_KEYS.slice().sort((a, b) => c.m[b] - c.m[a])[0];
-        if (c.m[k] > 0) c.give(k, c.m[k]);
-      } },
-    lacrima: { fam: 'x', name: 'Lacrima', t: 1, price: 4, from: 5, special: true, rule: '+1 segno',
-      desc: 'Aggiunge un segno di ogni tipo che l\'occhio ha gia\'.',
-      fx(c) { for (const k of MARK_KEYS) if (c.m[k] > 0) c.give(k, 1); } },
-    battito: { fam: 'x', name: 'Battito', price: 3, from: 5, special: true, free: true, reshuffle: true, rule: 'nuova mano',
-      desc: 'Scarti la mano e ne peschi una nuova. Non usa occhiate.' },
-    // MALEDETTE: forti, con un difetto
-    rancore: { fam: 'ferite', curse: true, name: 'Rancore', t: 8, r: 4, add: { fer: 2 }, price: 2, from: 99,
-      desc: 'Fa piangere tantissimo. Ma l\'occhio se la lega al dito: nel battito dopo hai solo due occhiate.' },
-    ossessione: { fam: 'ombre', curse: true, name: 'Ossessione', t: 4, r: 2, p: 3, add: { inq: 3 }, price: 2, from: 99,
-      desc: 'Lascia tre segni Inquieto. Ma fa anche arrabbiare.' }
+    // RICORDI
+    foto: { fam: 'ricordi', name: 'Vecchia foto', t: 1, price: 2, starter: true,
+      desc: 'Fa piangere un po\'.',
+      art: [[' .-------. ', ' | (^_^) | ', " '-------' "], [' .-------. ', ' | (._.) | ', " '-------' "]] },
+    infanzia: { fam: 'ricordi', name: 'Ricordo d\'infanzia', t: 2, p: 1, price: 4, starter: true,
+      desc: 'Fa piangere e mette un po\' di paura.',
+      art: [['    ( )    ', '     |     ', '     o/    '], ['  ( )      ', '    \\      ', '     o/    ']] },
+    album: { fam: 'ricordi', name: 'Album di famiglia', t: 3, r: 1, price: 5,
+      desc: 'Fa piangere tanto, ma lo irrita un po\'.',
+      art: [[' ___ ___   ', '|o  |  o|  ', '|___|___|  '], [' ___  /|   ', '|o  | /o|  ', '|___|/__|  ']] },
+    diario: { fam: 'ricordi', name: 'Diario segreto', t: 1, draw: 1, price: 4,
+      desc: 'Fa piangere un po\' e peschi una carta.',
+      art: [[' .------.  ', ' | ~~   |  ', " '------'/ "], [' .------.  ', ' | ~~~~ |  ', " '------'\\ "]] },
+    // FERITE
+    frecciata: { fam: 'ferite', name: 'Frecciata', t: 1, r: 1, price: 2, starter: true,
+      desc: 'Fa piangere un po\' e lo fa arrabbiare.',
+      art: [['           ', ' >---->    ', '           '], ['           ', '    >---->|', '           ']] },
+    insulto: { fam: 'ferite', name: 'Insulto', t: 2, r: 2, price: 3,
+      desc: 'Fa piangere, ma lo fa arrabbiare molto.',
+      art: [['   .---.   ', '  ( >:O )  ', "   '---'   "], ['   .---. ! ', '  ( >:O )!!', "   '---' ! "]] },
+    verita: { fam: 'ferite', name: 'Verita\' scomoda', t: 3, r: 2, price: 5,
+      desc: 'Fa piangere tanto, ma lo fa arrabbiare molto.',
+      art: [['  .-----.  ', '  |     |  ', "  '-----'  "], ['  .--/--.  ', '  | /\\  |  ', "  '/--\\-'  "]] },
+    // CONFORTI
+    pacca: { fam: 'conforti', name: 'Pacca sulla spalla', r: -1, price: 2, starter: true,
+      desc: 'Lo calma un po\'.',
+      art: [['   __      ', '  (  )___  ', '   (o.o)   '], ['      __   ', '  ___(  )  ', '   (o.o)   ']] },
+    carezza: { fam: 'conforti', name: 'Carezza', r: -2, price: 3,
+      desc: 'Lo calma molto.',
+      art: [['  ~)       ', '  ( u.u )  ', '           '], ['      (~   ', '  ( u.u )  ', '           ']] },
+    ninna: { fam: 'conforti', name: 'Ninna nanna', t: 1, r: -1, price: 4,
+      desc: 'Lo calma e lo fa piangere un po\'.',
+      art: [['  d  b     ', '     d   b ', '  (-_-) z  '], ['     d  b  ', '  b    d   ', '  (-_-) zZ ']] },
+    respiro: { fam: 'conforti', name: 'Respiro profondo', luc: 1, price: 4,
+      desc: 'Recuperi un po\' di Lucidita\'.',
+      art: [['    .-.    ', '   (   )   ', "    '-'    "], ['   .---.   ', '  (     )  ', "   '---'   "]] },
+    // OMBRE
+    ombra: { fam: 'ombre', name: 'Ombra sul muro', p: 1, price: 2, starter: true,
+      desc: 'Lo spaventa un po\'.',
+      art: [['  |   o    ', '  |  /|\\   ', '  |  / \\   '], ['  |  o     ', '  | /|\\    ', '  | / \\    ']] },
+    sussurro: { fam: 'ombre', name: 'Sussurro', p: 2, price: 3,
+      desc: 'Lo spaventa molto.',
+      art: [['   ) )     ', '  (:-*     ', '   ) )     '], ['   ) ) )   ', '  (:-*     ', '   ) ) )   ']] },
+    bugia: { fam: 'ombre', name: 'Bugia', price: 5, special: 'bugia', rule: '! -> ?',
+      desc: 'Tutta la sua Rabbia diventa Paura.',
+      art: [['   .--.    ', '  ( o o)-  ', "   '--'    "], ['   .--.    ', '  ( o o)---', "   '--'    "]] },
+    distrazione: { fam: 'ombre', name: 'Distrazione', p: 1, price: 4, special: 'gaze', rule: '(o) ->',
+      desc: 'Lo spaventa un po\' e sposta il suo sguardo su un\'altra carta.',
+      art: [['  .  -o-   ', '   .       ', '           '], ['           ', '     . -o- ', '  .        ']] }
   };
 
-  // Lenti: bonus permanenti. Le maledette hanno un difetto e non si tolgono.
-  const LENSES = {
-    lenteC: { name: 'Lente dei ricordi', desc: 'Quando l\'occhio riceve Nostalgia, ne riceve un segno in piu\'.' },
-    lenteA: { name: 'Lente del conforto', desc: 'I Conforti calmano un po\' di piu\' la Rabbia.' },
-    lenteV: { name: 'Lente delle ombre', desc: 'Quando l\'occhio riceve segni Inquieto, ne riceve uno in piu\'.' },
-    monocolo: { name: 'Monocolo', desc: 'La prima carta di ogni battito fa piangere il doppio.' },
-    spessa: { name: 'Lente spessa', desc: 'Le carte che consumano segni fanno piangere ancora di piu\'.' },
-    prisma: { name: 'Prisma', desc: 'Se l\'occhio ha tutti e tre i segni, ogni carta fa piangere di piu\'.' },
-    sole: { name: 'Occhiali da sole', desc: 'La Rabbia ci mette di piu\' a esplodere, e la noia non ti tocca.' },
-    bifocale: { name: 'Bifocale', desc: '+1 battito in ogni seduta.' },
-    graffiata: { name: 'Lente graffiata', desc: 'Ogni seduta l\'occhio arriva con un segno di ogni tipo.' },
-    terzo: { name: 'Terzo occhio', desc: 'Un\'occhiata in piu\' in ogni battito.' },
-    contatto: { name: 'Lente a contatto', desc: 'Un\'occhiata in piu\' nel primo battito di ogni seduta.' },
-    caleidoscopio: { name: 'Caleidoscopio', desc: 'Ogni famiglia diversa giocata nello stesso battito fa piangere un po\' di piu\' a fine battito.' },
-    appannata: { name: 'Lente appannata', desc: 'Quando l\'occhio e\' fragile piange molto di piu\'.' },
-    ciglia: { name: 'Ciglia finte', desc: 'Una carta in piu\' in mano.' },
-    lacrimale: { name: 'Lente lacrimale', desc: 'Ogni seduta vinta ti da\' 7 lacrime in piu\'.' },
-    incisa: { name: 'Lente incisa', desc: 'Le carte che lasciano segni ne lasciano uno in piu\'.' },
-    // MALEDETTE
-    vetro: { curse: true, name: 'Occhio di vetro', desc: 'Ogni carta fa piangere di piu\'. Ma ogni carta fa anche arrabbiare.' },
-    insanguinata: { curse: true, name: 'Lente insanguinata', desc: 'Ogni carta fa piangere di piu\'. Ma dopo ogni battito la Tristezza scende.' },
-    crepata: { curse: true, name: 'Lente crepata', desc: 'Un\'occhiata in piu\' in ogni battito. Ma ogni carta spaventa un po\'.' },
-    nero: { curse: true, name: 'Monocolo nero', desc: 'La prima carta del battito fa piangere il triplo. Ma la terza non fa piangere.' },
-    pesante: { curse: true, name: 'Lente pesante', desc: '+2 battiti in ogni seduta. Ma un\'occhiata in meno in ogni battito.' }
-  };
-  // Lenti che si sbloccano con gli obiettivi
-  const LENS_LOCK = { contatto: 'catena5', caleidoscopio: 'oneshot', appannata: 'boss1', ciglia: 'nodiscard', lacrimale: 'ricco', incisa: 'colpo200' };
+  const STARTER = ['foto', 'foto', 'foto', 'frecciata', 'frecciata', 'pacca', 'pacca', 'ombra', 'ombra', 'infanzia'];
 
-  // Doni iniziali: si sbloccano battendo il record e se ne sceglie uno a partita
-  const GIFTS = [
-    { id: 'foto', need: 3, name: 'Vecchia foto nel mazzo', desc: 'Parti con una Vecchia foto.' },
-    { id: 'album', need: 5, name: 'Album nel mazzo', desc: 'Parti con un Album di famiglia.' },
-    { id: 'lente', need: 7, name: 'Lente in tasca', desc: 'Parti con una lente a caso.' },
-    { id: 'lacrime', need: 9, name: 'Lacrime da parte', desc: 'Parti con 15 lacrime per il primo Ottico.' },
-    { id: 'patto', need: 10, name: 'Patto oscuro', desc: 'Parti con una lente maledetta a caso.' },
-    { id: 'coppia', need: 12, name: 'Carezza e verita\'', desc: 'Parti con una Carezza e una Verita\' scomoda.' },
-    { id: 'lucido', need: 14, name: 'Occhio lucido', desc: '+2 scarti in ogni seduta.' },
-    { id: 'specchio', need: 16, name: 'Specchio in tasca', desc: 'Parti con uno Specchio.' },
-    { id: 'posto', need: 18, name: 'Tasca in piu\'', desc: 'Parti con 4 posti per le lenti.' },
-    { id: 'cuore', need: 20, name: 'Cuore saldo', desc: '+1 battito nelle prime 4 sedute.' }
-  ];
-
-  const STARTER = ['sbiadito', 'sbiadito', 'sbiadito', 'frecciata', 'frecciata', 'pacca', 'pacca', 'ombra', 'ombra', 'infanzia'];
+  // Cose che la versione precedente aveva e questa no (vuote, cosi' l'interfaccia non si rompe)
+  const LENSES = {};
+  const LENS_LOCK = {};
+  const EYES = { occhio: { name: 'L\'Occhio', iris: null, desc: 'Ti legge dentro.' } };
+  const EYE_ORDER = Object.keys(EYES);
+  const FEATURES = { shop: 2 };
 
   /* ========================================================================
      REGOLE
@@ -256,61 +146,20 @@
     fx(kind, ...args) { if (R.fxHandler) R.fxHandler(kind, ...args); },
     setUid(n) { uid = n; },
 
-    has(G, f) { return (f === 'noia' && G.eye === 'stanco') || G.seduta >= FEATURES[f]; },
-    lv(G, k) { return (G.level || 1) >= k; },
-    lens(G, id) { return G.lenses.includes(id); },
-    tier(n) {
-      const pos = (n - 1) % 4;
-      return pos === 3 ? (n >= FEATURES.boss ? 'boss' : 'fisso') : TIERS[pos];
-    },
-    isBoss(G, n) { return R.tier(n) === 'boss'; },
-    levelK(G, tr) {
-      let k = R.lv(G, 2) ? 1.1 : 1;
-      if (G.eye === 'bambino') k *= 0.8;
-      if (tr === 'boss' && R.lv(G, 7)) k *= 1.2;
-      if (R.lv(G, 8)) k *= 0.75;
-      return k;
-    },
-    targetOf(G, n) {
-      const tr = R.tier(n);
-      return Math.max(6, Math.round(targetFor(n) * TIER_K[tr] * R.levelK(G, tr)));
-    },
+    has(G, f) { return FEATURES[f] != null && G.seduta >= FEATURES[f]; },
+    targetOf(G, n) { return targetFor(n); },
     progress(G) { return G.target ? clamp(G.emo.t / G.target, 0, 1) : 0; },
-    handSize(G) { return HAND + (R.lens(G, 'ciglia') ? 1 : 0); },
-    rageMax(G) { return RAGE_MAX + (R.lens(G, 'sole') ? 4 : 0); },
+    rageMax() { return RAGE_MAX; },
     fearMax() { return FEAR_MAX; },
-    // Fragile: Paura oltre meta', tre segni Inquieto, o l'eclisse. Mai a sangue freddo.
-    fragile(G) {
-      if (G.boss === 'rettile') return G.marks.inq >= 3 || (G.event && G.event.id === 'eclisse');
-      return G.emo.p * 2 >= R.fearMax(G) || G.marks.inq >= 3 || !!(G.event && G.event.id === 'eclisse');
-    },
-    // Si chiude a riccio: Rabbia oltre meta'
-    closed(G) { return G.emo.r * 2 >= R.rageMax(G); },
-    hidden(G) { return G.boss === 'bendato'; },
-    lensPool(G) { return Object.keys(LENSES).filter((id) => !LENSES[id].curse && (!LENS_LOCK[id] || (G.unlocked || []).includes(id))); },
-    cardPool(G, next) {
-      return Object.keys(CARDS).filter((id) => {
-        const d = CARDS[id];
-        return !d.curse && d.from <= next && (!d.special || next >= FEATURES.special);
-      });
-    },
-    blinksFor(G, n) {
-      return (R.lv(G, 8) ? 3 : BATTITI) + (R.lens(G, 'bifocale') ? 1 : 0) + (R.lens(G, 'pesante') ? 2 : 0) + (G.giftHeart && n <= 4 ? 1 : 0);
-    },
-    occhiateFor(G) {
-      let n = OCCHIATE + (R.lens(G, 'terzo') ? 1 : 0) + (R.lens(G, 'crepata') ? 1 : 0) - (R.lens(G, 'pesante') ? 1 : 0);
-      if (G.battiti === G.maxBattiti && R.lens(G, 'contatto')) n += 1;
-      if (G.intent && G.intent.id === 'socchiude') n = Math.min(n, 2);
-      return Math.max(1, n);
-    },
+    lucMax() { return LUC_MAX; },
+    cardPool() { return Object.keys(CARDS); },
 
-    newRun(level = 1, unlocked = [], eye = 'occhio') {
+    newRun() {
       const G = {
         seduta: 0, target: 0, deck: STARTER.map(mk), drawPile: [], hand: [], discard: [], played: [],
-        emo: { t: 0, r: 0, p: 0 }, marks: { nos: 0, fer: 0, inq: 0 },
-        lacrime: 0, lenses: [], boss: null, mode: 'play', shop: null, removedThisShop: false,
-        stats: { cards: 0, total: 0, bestHit: 0, explosions: 0, closes: 0 },
-        level: clamp(level, 1, MAX_LEVEL), unlocked: unlocked.slice(), eye: EYES[eye] ? eye : 'occhio', lensSlots: LENS_SLOTS
+        emo: { t: 0, r: 0, p: 0 }, luc: LUC_MAX, lacrime: 0, mode: 'play', shop: null, removedThisShop: false,
+        stats: { cards: 0, combos: 0, explosions: 0, hides: 0, turns: 0, damage: 0 },
+        level: 1, eye: 'occhio', lenses: []
       };
       R.startSeduta(G, 1);
       return G;
@@ -319,80 +168,31 @@
     startSeduta(G, n) {
       G.seduta = n;
       G.target = R.targetOf(G, n);
-      G.boss = R.isBoss(G, n) ? pick(Object.keys(BOSSES)) : null;
-      G.bossFam = G.boss === 'ciclope' ? pick(FAM_KEYS) : null;
-      G.emo = { t: 0, r: TIER_RAGE[R.tier(n)] + (R.lv(G, 6) && n >= 6 ? 1 : 0), p: 0 };
-      const one = R.lens(G, 'graffiata') ? 1 : 0;
-      G.marks = { nos: one, fer: one, inq: one };
-      G.maxBattiti = R.blinksFor(G, n);
-      G.battiti = G.maxBattiti;
-      G.sedHits = [];
-      G.memory = [];
-      G.famsUsed = [];
-      G.usedDiscard = false;
-      G.offended = false;
-      G.lastFams = null;
-      G.jealousOf = null;
-      G.event = null;
-      G.oneShot = false;
+      G.emo = { t: 0, r: 0, p: 0 };
+      G.turno = 0;
       G.drawPile = shuffle(G.deck.slice());
       G.hand = [];
       G.discard = [];
       G.played = [];
-      G.playedGains = [];
       G.mode = 'play';
-      G.discards = (R.lv(G, 3) ? 1 : DISCARDS) + (G.giftDiscard || 0) + (G.bonusDiscardNext || 0);
-      G.bonusDiscardNext = 0;
-      G.skipRewards = null;
-      G.skipOffered = false;
-      if (n >= FEATURES.skip && R.tier(n) === 'distratto') R.rollSkipRewards(G);
-      R.drawTo(G, R.handSize(G));
-      R.rollIntent(G);
-      G.occhiate = R.occhiateFor(G);
-      G.beatT = 0;
+      R.startTurn(G);
     },
 
-    // Intenzione dell'occhio per questo battito
-    rollIntent(G) {
-      G.intent = null;
-      if (G.offended) { G.offended = false; G.intent = { id: 'socchiude' }; return; }
-      if (!R.has(G, 'intent')) return;
-      const pool = Object.keys(INTENTS).filter((id) => id !== 'furto' || G.hand.length > 3);
-      const threat = clamp(0.35 + G.seduta * 0.07, 0.35, 1.2) * (R.lv(G, 6) ? 1.5 : 1);
-      const wOf = (id) => INTENTS[id].w * (INTENTS[id].kind === 'threat' ? threat : 1);
-      const total = pool.reduce((a, id) => a + wOf(id), 0);
-      let r = rnd() * total;
-      let id = pool[pool.length - 1];
-      for (const k of pool) { if (r < wOf(k)) { id = k; break; } r -= wOf(k); }
-      G.intent = { id };
-      if (id === 'odio') G.intent.fam = pick(FAM_KEYS);
-      if (id === 'furto') {
-        const i = Math.floor(rnd() * G.hand.length);
-        const card = G.hand.splice(i, 1)[0];
-        G.discard.push(card);
-        G.intent.stolen = card;
-      }
+    startTurn(G) {
+      G.turno++;
+      G.hidden = false;
+      G.played = [];
+      G.combosDone = [];
+      G.lastCombos = [];
+      R.drawTo(G, HAND);
+      G.occhiate = OCCHIATE;
+      R.rollGaze(G);
     },
 
-    rollEvent(G) {
-      G.event = null;
-      if (G.seduta < 2 || rnd() > 0.11) return;
-      const ids = Object.keys(EVENTS);
-      const total = ids.reduce((a, id) => a + EVENTS[id].w, 0);
-      let r = rnd() * total;
-      let id = ids[0];
-      for (const k of ids) { if (r < EVENTS[k].w) { id = k; break; } r -= EVENTS[k].w; }
-      G.event = { id };
-      if (id === 'lacrima') G.lacrime += 3;
-      else if (id === 'ricordo') G.marks.nos = Math.min(MARK_MAX, G.marks.nos + 2);
-      else if (id === 'adrenalina') { G.battiti += 1; G.maxBattiti += 1; }
-      else if (id === 'sbatte') {
-        const n = G.hand.length;
-        G.discard.push(...G.hand);
-        G.hand = [];
-        R.drawTo(G, n);
-      }
-      R.fx('event', G.event);
+    // L'occhio fissa una carta a caso della mano
+    rollGaze(G, notUid) {
+      const pool = G.hand.filter((c) => c.uid !== notUid);
+      G.gaze = pool.length ? pick(pool).uid : null;
     },
 
     drawTo(G, n) {
@@ -406,215 +206,133 @@
       }
     },
 
-    // Scarto: fino a 3 carte dalla mano tornano negli scarti e se ne pescano altrettante
-    discardCards(G, uids) {
-      if (G.mode !== 'play' || G.discards <= 0 || !uids.length) return false;
-      const take = G.hand.filter((c) => uids.includes(c.uid)).slice(0, 3);
-      if (!take.length) return false;
-      G.hand = G.hand.filter((c) => !take.includes(c));
-      for (let k = 0; k < take.length; k++) {
-        if (!G.drawPile.length) { G.drawPile = shuffle(G.discard.slice()); G.discard = []; }
-        if (G.drawPile.length) G.hand.push(G.drawPile.pop());
-      }
-      G.discard.push(...take);
-      G.discards--;
-      G.usedDiscard = true;
-      return true;
+    canPlay(G, idx) {
+      const c = G.hand[idx];
+      return !!c && G.mode === 'play' && G.occhiate > 0 && c.uid !== G.gaze;
     },
 
-    /* ---- Cosa farebbe una carta adesso (senza toccare lo stato) ---- */
-    effectOf(G, card) {
+    // Quali combo farebbe scattare questa carta, se giocata adesso
+    combosOf(G, card) {
+      const fam = def(card).fam;
+      const count = {};
+      for (const c of G.played) count[def(c).fam] = (count[def(c).fam] || 0) + 1;
+      count[fam] = (count[fam] || 0) + 1;
+      const out = [];
+      for (const k of COMBO_KEYS) {
+        const f = COMBOS[k].fams;
+        if (G.combosDone.includes(k) || !f.includes(fam)) continue;
+        if (count[f[0]] && count[f[1]]) out.push(k);
+      }
+      if (count[fam] >= 3 && !G.combosDone.includes('crollo')) out.push('crollo');
+      return out;
+    },
+
+    // Cosa succederebbe giocando questa carta (non cambia niente)
+    resolve(G, card) {
       const d = def(card);
-      const e = { t: d.t || 0, r: d.r || 0, p: d.p || 0, add: Object.assign({}, d.add || {}), set: {}, uses: 0, notes: [] };
-      if (d.reshuffle) return e;
-      const c = {
-        G, e, m: G.marks,
-        give(k, n) { if (n > 0) e.add[k] = (e.add[k] || 0) + n; },
-        // consuma tutti i segni k: ognuno fa piangere "per" tristezza
-        consume(k, per) {
-          const n = G.marks[k];
-          e.set[k] = 0;
-          e.uses += n;
-          e.t += n * per + (R.lens(G, 'spessa') ? n : 0);
-        }
-      };
-      if (d.fx) d.fx(c);
-      // segni lasciati: lenti e intenzioni
-      if (R.lens(G, 'incisa') && d.add) for (const k of Object.keys(d.add)) e.add[k] += 1;
-      if (e.add.nos > 0 && R.lens(G, 'lenteC')) e.add.nos += 1;
-      if (e.add.inq > 0 && R.lens(G, 'lenteV')) e.add.inq += 1;
-      if (G.intent && G.intent.id === 'muro' && Object.keys(e.add).some((k) => e.add[k] > 0)) {
-        e.add = {};
-        e.notes.push('note.wall');
+      const e = { t: G.emo.t, r: G.emo.r, p: G.emo.p, luc: G.luc };
+      e.t += d.t || 0;
+      e.r += d.r || 0;
+      e.p += d.p || 0;
+      e.luc += d.luc || 0;
+      if (d.special === 'bugia') { e.p += e.r; e.r = 0; }
+      const combos = R.combosOf(G, card);
+      for (const k of combos) {
+        const cb = COMBOS[k];
+        e.t += cb.t || 0;
+        e.r += cb.r || 0;
+        e.luc += cb.luc || 0;
+        if (cb.fill === 'p') e.p = Math.max(e.p, FEAR_MAX);
       }
-      // rabbia: conforti, odio, lenti
-      if (d.fam === 'conforti' && e.r < 0 && R.lens(G, 'lenteA')) e.r -= 1;
-      if (d.fam === 'conforti' && e.r < 0 && G.boss === 'cieco') { e.r = 0; e.notes.push('note.blind'); }
-      if (G.intent && G.intent.id === 'odio' && d.fam === G.intent.fam) { e.r += 2; e.notes.push('note.hate'); }
-      if (R.lens(G, 'vetro')) e.r += 1;
-      if (R.lens(G, 'crepata')) e.p += 1;
-      if (G.boss === 'rettile' && e.p > 0) { e.p = 0; e.notes.push('note.reptile'); }
-      // tristezza
-      if (e.t > 0) {
-        if (G.intent && G.intent.id === 'sfida' && e.uses > 0) { e.t *= 2; e.notes.push('note.dare'); }
-        if (G.played.length === 0 && R.lens(G, 'monocolo')) { e.t *= 2; e.notes.push('note.mono'); }
-        if (G.played.length === 0 && R.lens(G, 'nero')) { e.t *= 3; e.notes.push('note.blackFirst'); }
-        if (R.lens(G, 'prisma') && MARK_KEYS.every((k) => G.marks[k] > 0)) { e.t += 2; e.notes.push('note.prism'); }
-        if (R.lens(G, 'vetro')) e.t += 2;
-        if (R.lens(G, 'insanguinata')) e.t += 2;
-        if (G.intent && G.intent.id === 'lacrime') { e.t += 2; e.notes.push('note.tears'); }
-        if (G.eye === 'geloso' && G.jealousOf && d.fam === G.jealousOf) { e.t = Math.max(0, e.t - 2); e.notes.push('note.jealous'); }
-        if (G.eye === 'antico' && G.memory.includes(card.id)) { e.t = Math.max(1, e.t - 1); e.notes.push('note.ancient'); }
-        if (G.boss === 'ciclope' && d.fam === G.bossFam) { e.t = Math.floor(e.t / 2); e.notes.push('note.cyclops'); }
-        // l'umore dell'occhio cambia quanto piange
-        if (R.fragile(G)) { e.t += R.lens(G, 'appannata') ? 3 : 1; e.notes.push('note.fragile'); }
-        if (R.closed(G)) { e.t = Math.max(0, e.t - 2); e.notes.push('note.closed'); }
-        if (G.boss === 'bionico') { const cap = Math.max(2, Math.ceil(G.target / 6)); if (e.t > cap) { e.t = cap; e.notes.push('note.bionic'); } }
-        if (R.lens(G, 'nero') && G.played.length === 2) { e.t = 0; e.notes.push('note.blackThird'); }
-      }
+      e.r = Math.max(0, e.r);
+      e.p = Math.max(0, e.p);
+      e.luc = clamp(e.luc, 0, LUC_MAX);
+      e.combos = combos;
+      e.win = e.t >= G.target;
+      e.explode = !e.win && e.r >= RAGE_MAX;
+      e.hide = !e.win && e.p >= FEAR_MAX;
       return e;
     },
 
-    canPlay(G, i) {
-      const c = G.hand[i];
-      if (!c || G.mode !== 'play') return false;
-      return def(c).free || G.occhiate > 0;
-    },
-
-    // Gioca la carta i della mano: l'effetto e' immediato
-    playCard(G, i) {
-      if (!R.canPlay(G, i)) return null;
-      const card = G.hand.splice(i, 1)[0];
+    playCard(G, idx) {
+      if (!R.canPlay(G, idx)) return null;
+      const card = G.hand[idx];
       const d = def(card);
-      G.stats.cards++;
-      if (d.reshuffle) {
-        const n = G.hand.length;
-        G.discard.push(...G.hand, card);
-        G.hand = [];
-        R.drawTo(G, n);
-        R.fx('battito');
-        return { kind: 'battito', card };
-      }
-      const e = R.effectOf(G, card);
-      const before = Object.assign({}, G.marks);
-      const emoBefore = Object.assign({}, G.emo);
-      G.occhiate--;
-      G.emo.t = Math.max(0, G.emo.t + e.t);
-      G.emo.r = Math.max(0, G.emo.r + e.r);
-      G.emo.p = Math.max(0, G.emo.p + e.p);
-      for (const k of MARK_KEYS) {
-        if (e.set[k] != null) G.marks[k] = e.set[k];
-        G.marks[k] = clamp(G.marks[k] + (e.add[k] || 0), 0, MARK_MAX);
-      }
+      const e = R.resolve(G, card);
+      G.hand.splice(idx, 1);
       G.played.push(card);
-      (G.playedGains = G.playedGains || []).push(e.t);
-      G.memory.push(card.id);
-      if (d.fam !== 'x' && !G.famsUsed.includes(d.fam)) G.famsUsed.push(d.fam);
-      if (d.extra) G.occhiate += d.extra;
+      G.occhiate--;
+      G.stats.cards++;
+      const before = { t: G.emo.t, r: G.emo.r, p: G.emo.p, luc: G.luc };
+      G.emo.t = Math.min(e.t, G.target);
+      G.emo.r = Math.min(e.r, RAGE_MAX);
+      G.emo.p = Math.min(e.p, FEAR_MAX);
+      G.luc = e.luc;
+      G.combosDone.push(...e.combos);
+      G.lastCombos = e.combos;
+      G.stats.combos += e.combos.length;
       if (d.draw) R.drawTo(G, G.hand.length + d.draw);
-      if (card.id === 'rancore') G.offended = true;
-      G.beatT += e.t;
-      G.stats.total += e.t;
-      G.stats.bestHit = Math.max(G.stats.bestHit, e.t);
-      const res = { kind: 'play', card, eff: e, before, emoBefore };
-      R.fx('play', res);
-      if (G.emo.t >= G.target) { R.win(G); res.won = true; return res; }
-      if (G.emo.r >= R.rageMax(G)) { R.explode(G); res.exploded = true; return res; }
-      if (G.emo.p >= R.fearMax(G)) { R.closeLid(G); res.closed = true; return res; }
-      return res;
+      if (d.special === 'gaze') R.rollGaze(G, G.gaze);
+      R.fx('play', card, { before, after: e, combos: e.combos });
+      if (e.win) { R.win(G); return e; }
+      if (e.explode) R.explode(G);
+      if (e.hide) R.hide(G);
+      if (G.mode === 'play' && G.luc <= 0) R.lose(G);
+      return e;
     },
 
-    // Rabbia piena: l'occhio esplode, butta via la tua mano, smette un po' di piangere e perde i segni Ferito
+    // Rabbia piena: esplode, ti colpisce forte e si sfoga
     explode(G) {
+      G.luc = Math.max(0, G.luc - EXPLODE_DMG);
+      G.emo.r = 0;
       G.stats.explosions++;
-      G.emo.r = Math.floor(R.rageMax(G) / 2);
-      G.emo.t = Math.max(0, G.emo.t - Math.ceil(G.target * 0.15));
-      G.marks.fer = 0;
-      G.discard.push(...G.hand);
-      G.hand = [];
-      G.occhiate = 0;
-      R.fx('explode');
+      G.stats.damage += EXPLODE_DMG;
+      R.fx('explode', EXPLODE_DMG);
     },
-    // Paura piena: chiude la palpebra, perdi un battito e i segni Inquieto
-    closeLid(G) {
-      G.stats.closes++;
+    // Paura piena: si nasconde, questo turno non attacca
+    hide(G) {
+      G.hidden = true;
       G.emo.p = 0;
-      G.marks.inq = 0;
-      G.occhiate = 0;
-      G.battiti = Math.max(1, G.battiti - 1);
-      R.fx('closeLid');
+      G.stats.hides++;
+      R.fx('hide');
     },
 
-    // Chiudi lo sguardo: fine del battito
-    endBattito(G) {
+    // L'attacco che arrivera' a fine turno
+    attackOf(G) {
+      if (G.hidden) return { id: 'nascosto', dmg: 0 };
+      const dmg = 1 + Math.floor(G.emo.r / 2);
+      return { id: dmg <= 1 ? 'osserva' : dmg === 2 ? 'fissa' : 'fulmina', dmg };
+    },
+
+    endTurn(G) {
       if (G.mode !== 'play') return;
-      const fams = {};
-      for (const c of G.played) { const f = def(c).fam; if (f !== 'x') fams[f] = (fams[f] || 0) + 1; }
-      if (!G.played.length) R.fx('empty');
-      // Caleidoscopio: ogni famiglia diversa del battito fa piangere a fine battito
-      if (R.lens(G, 'caleidoscopio')) {
-        const n = Object.keys(fams).length;
-        if (n >= 2) { G.emo.t += n * 2; G.beatT += n * 2; G.stats.total += n * 2; }
-      }
-      G.sedHits.push(G.beatT);
-      if (G.emo.t >= G.target) { R.win(G); return; }
-      // la noia: se ha pianto poco in questo battito, si riprende
-      if (R.has(G, 'noia') && !R.lens(G, 'sole') && G.played.length) {
-        const lim = R.lv(G, 5) ? 0.15 : 0.12;
-        if (G.beatT < G.target * lim) {
-          let loss = Math.ceil(G.target * (R.lv(G, 5) ? 0.11 : 0.08));
-          if (G.eye === 'stanco') loss *= 2;
-          G.emo.t = Math.max(0, G.emo.t - loss);
-          R.fx('noia', loss);
-        }
-      }
-      if (G.eye === 'bambino' && G.emo.t > 0) {
-        const heal = Math.ceil(G.target * 0.05);
-        G.emo.t = Math.max(0, G.emo.t - heal);
-        R.fx('heal', heal);
-      }
-      if (R.lens(G, 'insanguinata')) G.emo.t = Math.max(0, G.emo.t - Math.ceil(G.target * 0.08));
-      if (G.eye === 'specchio') {
-        const k = MARK_KEYS.slice().sort((a, b) => G.marks[b] - G.marks[a])[0];
-        if (G.marks[k] > 1) G.marks[k] = Math.floor(G.marks[k] / 2);
-      }
-      // l'occhio si calma un poco, ma le ferite bruciano
-      const burn = Math.floor(G.marks.fer / 2);
-      G.emo.r = Math.max(0, G.emo.r - 1 + burn);
-      G.emo.p = Math.max(0, G.emo.p - 2);
-      if (burn) R.fx('burn', burn);
-      G.discard.push(...G.played);
-      G.lastFams = fams;
+      const a = R.attackOf(G);
+      G.luc = Math.max(0, G.luc - a.dmg);
+      G.stats.damage += a.dmg;
+      G.stats.turns++;
+      R.fx('attack', a);
+      G.discard.push(...G.played, ...G.hand);
+      G.hand = [];
       G.played = [];
-      G.playedGains = [];
-      G.battiti--;
-      if (G.battiti <= 0) { G.mode = 'lost'; R.fx('lost'); return; }
-      if (G.emo.r >= R.rageMax(G)) R.explode(G);
-      // Occhio Geloso: non sopporta la famiglia giocata di piu'
-      const most = Object.keys(fams).sort((a, b) => fams[b] - fams[a])[0];
-      G.jealousOf = G.eye === 'geloso' && most ? most : null;
-      G.beatT = 0;
-      R.drawTo(G, R.handSize(G));
-      R.rollIntent(G);
-      R.rollEvent(G);
-      G.occhiate = R.occhiateFor(G);
-      R.fx('newBeat');
+      if (G.luc <= 0) { R.lose(G); return; }
+      R.startTurn(G);
+      R.fx('newTurn');
+    },
+
+    lose(G) {
+      G.mode = 'lost';
+      R.fx('lost');
     },
 
     win(G) {
       G.mode = 'won';
       G.discard.push(...G.played, ...G.hand);
       G.played = [];
-      G.playedGains = [];
       G.hand = [];
-      G.oneShot = G.battiti === G.maxBattiti;
-      let reward = 5 + 2 * Math.max(0, G.battiti - 1) + Math.floor(G.seduta / 3);
-      if (R.lens(G, 'lacrimale')) reward += 7;
-      if (G.oneShot) reward += 5;
-      if (G.eye === 'stanco' && G.battiti >= 3) reward += 3;
-      G.reward = reward;
-      G.lacrime += reward;
-      if (G.oneShot) R.fx('oneshot');
+      G.reward = 4 + Math.floor(G.seduta / 2) + (G.turno <= 2 ? 2 : 0);
+      G.lacrime += G.reward;
+      G.healed = 0;
+      G.luc += G.healed;
       R.fx('crollo');
     },
 
@@ -622,88 +340,11 @@
       if (G.seduta + 1 >= FEATURES.shop) { G.mode = 'shop'; R.openShop(G); } else R.startSeduta(G, G.seduta + 1);
     },
 
-    /* ---- Sedute saltabili ---- */
-    canSkip(G) {
-      return G.mode === 'play' && G.seduta >= FEATURES.skip && R.tier(G.seduta) === 'distratto'
-        && !G.played.length && G.battiti === G.maxBattiti && G.emo.t === 0 && !!G.skipRewards;
-    },
-    rollSkipRewards(G) {
-      const a = R.rollSkipReward(G, null);
-      const b = R.rollSkipReward(G, a);
-      G.skipRewards = [a, b];
-    },
-    rollSkipReward(G, other) {
-      let kind = pick(SKIP_REWARDS);
-      const freeSlots = (G.lensSlots || LENS_SLOTS) - G.lenses.length - (other && other.kind === 'lens' ? 1 : 0);
-      if (kind === 'lens' && (freeSlots <= 0 || G.seduta < FEATURES.lenses)) kind = 'lacrime';
-      const r = { kind };
-      if (kind === 'lacrime') r.n = 12 + 2 * G.seduta;
-      if (kind === 'card') r.card = mk(pick(R.cardPool(G, G.seduta + 1).filter((id) => CARDS[id].price >= 4)));
-      if (kind === 'lens') r.lens = pick(R.lensPool(G).filter((id) => !G.lenses.includes(id) && !(other && other.lens === id)));
-      if (kind === 'lens' && !r.lens) { r.kind = 'lacrime'; r.n = 12 + 2 * G.seduta; }
-      return r;
-    },
-    skipSeduta(G, count = 1) {
-      if (!R.canSkip(G)) return false;
-      const n = Math.max(1, Math.min(2, count));
-      let discards = 0;
-      for (const r of G.skipRewards.slice(0, n)) {
-        if (r.kind === 'lacrime') G.lacrime += r.n;
-        else if (r.kind === 'card') G.deck.push(r.card);
-        else if (r.kind === 'lens') G.lenses.push(r.lens);
-        else if (r.kind === 'discard') discards += 3;
-      }
-      G.stats.skipped = (G.stats.skipped || 0) + n;
-      G.discard.push(...G.hand, ...G.played);
-      G.bonusDiscardNext = discards;
-      G.seduta += n - 1;
-      G.hand = [];
-      G.played = [];
-      G.mode = 'shop';
-      R.openShop(G);
-      return true;
-    },
-
-    /* ---- Doni ---- */
-    addCard(G, id) { G.deck.push(mk(id)); },
-    applyGift(G, id) {
-      G.gift = id;
-      if (id === 'foto') R.addCard(G, 'foto');
-      else if (id === 'album') R.addCard(G, 'album');
-      else if (id === 'lente') { const l = pick(R.lensPool(G)); if (l) G.lenses.push(l); }
-      else if (id === 'lacrime') G.lacrime += 15;
-      else if (id === 'patto') G.lenses.push(pick(Object.keys(LENSES).filter((k) => LENSES[k].curse)));
-      else if (id === 'coppia') { R.addCard(G, 'carezza'); R.addCard(G, 'verita'); }
-      else if (id === 'lucido') { G.giftDiscard = 2; G.discards += 2; }
-      else if (id === 'specchio') R.addCard(G, 'specchio');
-      else if (id === 'posto') G.lensSlots = 4;
-      else if (id === 'cuore') { G.giftHeart = true; G.battiti += 1; G.maxBattiti += 1; }
-      // le carte nuove entrano subito nel mazzo da pescare
-      for (const c of G.deck) if (!G.hand.includes(c) && !G.drawPile.includes(c) && !G.discard.includes(c)) G.drawPile.push(c);
-      shuffle(G.drawPile);
-    },
-
     /* ---- L'Ottico ---- */
     makeShop(G) {
-      const next = G.seduta + 1;
-      const items = [];
-      const pool = R.cardPool(G, next);
-      for (const id of shuffle(pool.slice()).slice(0, 4)) items.push({ type: 'card', card: mk(id), price: CARDS[id].price });
-      if (next >= FEATURES.lenses && G.lenses.length < (G.lensSlots || LENS_SLOTS)) {
-        const free = shuffle(R.lensPool(G).filter((id) => !G.lenses.includes(id))).slice(0, 2);
-        for (const id of free) items.push({ type: 'lens', lens: id, price: 6 });
-      }
-      // oggetto maledetto: dalla seduta 6, circa una volta su due
-      if (next >= FEATURES.curse && rnd() < (G.curseRate != null ? G.curseRate : 0.5)) {
-        const freeSlot = G.lenses.length < (G.lensSlots || LENS_SLOTS);
-        const cl = shuffle(Object.keys(LENSES).filter((id) => LENSES[id].curse && !G.lenses.includes(id)));
-        if (freeSlot && cl.length && rnd() < 0.5) items.push({ type: 'lens', lens: cl[0], price: 4, curse: true });
-        else {
-          const id = pick(['rancore', 'ossessione']);
-          items.push({ type: 'card', card: mk(id), price: CARDS[id].price, curse: true });
-        }
-      }
-      if (R.lv(G, 4)) for (const it of items) it.price += 1;
+      const pool = Object.keys(CARDS).filter((id) => !(CARDS[id].starter && CARDS[id].price <= 2));
+      const items = shuffle(pool.slice()).slice(0, 4).map((id) => ({ type: 'card', card: mk(id), price: CARDS[id].price }));
+      items.push({ type: 'rest', price: 5 });
       G.shop = items;
     },
     openShop(G) {
@@ -723,27 +364,15 @@
     buy(G, idx) {
       const it = G.shop && G.shop[idx];
       if (!it || it.sold || G.lacrime < it.price) return false;
-      if (it.type === 'lens' && G.lenses.length >= (G.lensSlots || LENS_SLOTS)) return false;
+      if (it.type === 'rest' && G.luc >= LUC_MAX) return false;
       G.lacrime -= it.price;
       it.sold = true;
       if (it.type === 'card') G.deck.push(it.card);
-      else G.lenses.push(it.lens);
-      R.logShop(G, it.type === 'lens' ? 'lente:' + it.lens : 'carta:' + it.card.id);
+      else G.luc = Math.min(LUC_MAX, G.luc + 3);
+      R.logShop(G, it.type === 'rest' ? 'riposo' : 'carta:' + it.card.id);
       return true;
     },
-    slotPrice(G) {
-      const n = G.lensSlots || LENS_SLOTS;
-      return n >= LENS_SLOTS_MAX ? null : SLOT_PRICE[n] + (R.lv(G, 4) ? 1 : 0);
-    },
-    buySlot(G) {
-      const p = R.slotPrice(G);
-      if (p == null || G.lacrime < p) return false;
-      G.lacrime -= p;
-      G.lensSlots = (G.lensSlots || LENS_SLOTS) + 1;
-      R.logShop(G, 'posto');
-      return true;
-    },
-    removeCost(card) { return def(card).curse ? 4 : 2; },
+    removeCost() { return 3; },
     removeCard(G, cardUid) {
       const c = G.deck.find((k) => k.uid === cardUid);
       if (!c || G.removedThisShop || G.deck.length <= 6) return false;
@@ -759,36 +388,38 @@
     leaveShop(G) {
       G.shop = null;
       R.startSeduta(G, G.seduta + 1);
-    }
+    },
+
+    // Compatibilita' con parti dell'interfaccia della versione precedente
+    hidden() { return false; },
+    tier() { return 'distratto'; },
+    slotPrice() { return null; },
+    buySlot() { return false; },
+    canSkip() { return false; },
+    skipSeduta() { return false; },
+    applyGift() {},
+    discardCards() { return false; },
+    rollIntent() {}
   };
 
   /* ========================================================================
-     GIOCATORE AUTOMATICO (per bilanciare: node -e "require('./sguardo-regole.js').simulate()")
+     GIOCATORE AUTOMATICO (per bilanciare: node -e "console.log(require('./sguardo-regole.js').simulate())")
      ======================================================================== */
   function botValue(G, card) {
-    const d = def(card);
-    if (d.reshuffle) return G.played.length === 0 ? 0.5 : -5;
-    const e = R.effectOf(G, card);
-    if (G.emo.t + e.t >= G.target) return 1000 + e.t;
-    let s = e.t;
-    const r = G.emo.r + e.r;
-    const p = G.emo.p + e.p;
-    if (r >= R.rageMax(G)) s -= 12;
-    else if (r * 2 >= R.rageMax(G)) s -= 2;
-    if (p >= R.fearMax()) s -= 8;
-    else if (p * 2 >= R.fearMax() && G.emo.p * 2 < R.fearMax()) s += 1.5;
-    if (e.r < 0) s += Math.min(-e.r, G.emo.r) * 0.5;
-    const late = G.battiti <= 1 ? 0.2 : 0.8;
-    for (const k of MARK_KEYS) {
-      const after = (e.set[k] != null ? e.set[k] : G.marks[k]) + (e.add[k] || 0);
-      s += (after - G.marks[k]) * late * (k === 'fer' ? 0.9 : 0.7);
-    }
-    if (d.extra || d.draw) s += 1.5;
+    const e = R.resolve(G, card);
+    if (e.win) return 1000;
+    let s = (e.t - G.emo.t) * 1.2;
+    s += (e.luc - G.luc) * 1.5;
+    if (e.explode) s -= 5;
+    else s -= Math.max(0, Math.floor(e.r / 2) - Math.floor(G.emo.r / 2)) * 1.4;
+    if (G.emo.r > e.r) s += 0.3 * (G.emo.r - e.r);
+    if (e.hide) s += 1 + Math.floor(G.emo.r / 2);
+    else s += (e.p - G.emo.p) * 0.3;
     return s;
   }
   function botTurn(G) {
     let guard = 0;
-    while (G.mode === 'play' && G.occhiate > 0 && G.hand.length && guard++ < 20) {
+    while (G.mode === 'play' && G.occhiate > 0 && guard++ < 20) {
       let best = -1;
       let bs = -Infinity;
       for (let i = 0; i < G.hand.length; i++) {
@@ -796,31 +427,27 @@
         const s = botValue(G, G.hand[i]);
         if (s > bs) { bs = s; best = i; }
       }
-      if (best < 0 || bs < -3) break;
+      if (best < 0 || bs < -1) break;
       R.playCard(G, best);
     }
-    if (G.mode === 'play') R.endBattito(G);
+    if (G.mode === 'play') R.endTurn(G);
   }
-  const BOT_WANT = ['album', 'verita', 'insulto', 'infanzia', 'sale', 'foto', 'carezza', 'abbraccio', 'ninna', 'panico', 'incubo', 'specchio', 'tradimento', 'diario', 'lacrima', 'bugia', 'te', 'sussurro'];
-  const BOT_LENS = ['spessa', 'terzo', 'monocolo', 'bifocale', 'appannata', 'graffiata', 'prisma', 'lenteC', 'lenteA', 'lenteV', 'sole', 'ciglia'];
+  const BOT_WANT = ['verita', 'album', 'carezza', 'insulto', 'ninna', 'respiro', 'diario', 'infanzia', 'bugia', 'sussurro', 'distrazione'];
   function botShop(G) {
-    const val = (it) => (it.type === 'lens' ? 30 - Math.max(0, BOT_LENS.indexOf(it.lens)) : 20 - BOT_WANT.indexOf(it.card.id));
-    const order = G.shop.map((_, i) => i).sort((a, b) => val(G.shop[b]) - val(G.shop[a]));
-    for (const i of order) {
-      const it = G.shop[i];
-      if (it.curse) continue;
-      if (it.type === 'lens' || BOT_WANT.indexOf(it.card.id) >= 0) R.buy(G, i);
-    }
-    const weak = G.deck.find((c) => c.id === 'sbiadito') || G.deck.find((c) => c.id === 'ombra');
+    if (G.luc <= 5) { const r = G.shop.findIndex((it) => it.type === 'rest'); if (r >= 0) R.buy(G, r); }
+    const order = G.shop.map((_, i) => i).filter((i) => G.shop[i].type === 'card')
+      .sort((a, b) => BOT_WANT.indexOf(G.shop[a].card.id) - BOT_WANT.indexOf(G.shop[b].card.id));
+    for (const i of order) if (BOT_WANT.indexOf(G.shop[i].card.id) >= 0 && BOT_WANT.indexOf(G.shop[i].card.id) < 6) R.buy(G, i);
+    const weak = G.deck.find((c) => c.id === 'ombra') || G.deck.find((c) => c.id === 'foto');
     if (weak) R.removeCard(G, weak.uid);
   }
-  function simulate(runs = 300, level = 1, eye = 'occhio', maxSed = 40) {
+  function simulate(runs = 300, maxSed = 40) {
     const reached = [];
-    const st = { explosions: 0, closes: 0 };
+    const st = { explosions: 0, hides: 0, combos: 0, turns: 0 };
     const saved = R.fxHandler;
     R.fxHandler = null;
     for (let k = 0; k < runs; k++) {
-      const G = R.newRun(level, Object.keys(LENS_LOCK), eye);
+      const G = R.newRun();
       let guard = 0;
       while (G.mode !== 'lost' && G.seduta < maxSed && guard++ < 5000) {
         if (G.mode === 'play') botTurn(G);
@@ -828,17 +455,21 @@
       }
       reached.push(G.seduta);
       st.explosions += G.stats.explosions;
-      st.closes += G.stats.closes;
+      st.hides += G.stats.hides;
+      st.combos += G.stats.combos;
+      st.turns += G.stats.turns;
     }
     R.fxHandler = saved;
     reached.sort((a, b) => a - b);
     const q = (f) => reached[Math.floor(f * (reached.length - 1))];
-    return { min: reached[0], q25: q(0.25), median: q(0.5), q75: q(0.75), max: reached[reached.length - 1], explosionsPerRun: +(st.explosions / runs).toFixed(2), closesPerRun: +(st.closes / runs).toFixed(2) };
+    const per = (x) => +(x / runs).toFixed(2);
+    return { min: reached[0], q25: q(0.25), median: q(0.5), q75: q(0.75), max: reached[reached.length - 1],
+      explosionsPerRun: per(st.explosions), hidesPerRun: per(st.hides), combosPerRun: per(st.combos), turnsPerRun: per(st.turns) };
   }
 
   const API = {
-    R, CARDS, FAM, FAM_KEYS, EMO, MARKS, MARK_KEYS, MARK_MAX, LENSES, LENS_LOCK, EYES, EYE_ORDER, BOSSES, INTENTS, EVENTS, GIFTS,
-    FEATURES, TIERS, BATTITI, HAND, OCCHIATE, DISCARDS, MAX_LEVEL, LENS_SLOTS, LENS_SLOTS_MAX, STARTER,
+    R, CARDS, FAM, FAM_KEYS, EMO, COMBOS, COMBO_KEYS, ATTACKS, LENSES, LENS_LOCK, EYES, EYE_ORDER, FEATURES,
+    HAND, OCCHIATE, LUC_MAX, RAGE_MAX, FEAR_MAX, EXPLODE_DMG, MAX_LEVEL, STARTER,
     targetFor, mk, def, pick, shuffle, clamp, simulate, setRandom(f) { rnd = f; }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

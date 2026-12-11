@@ -302,7 +302,7 @@
       const palBuf = engine.pal;
 
       const worldHalfW = (cols * engine.cellAspect) / rows;
-      const fitScale = Math.min(1.0, worldHalfW / 1.24);
+      const fitScale = Math.min(1.0, worldHalfW / 1.24) * (this.fitMul || 1);
 
       const b = this.getBlinkAmount();
       const gx = this.gx;

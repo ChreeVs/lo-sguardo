@@ -106,7 +106,7 @@
         const cols = engine.cols;
         const rows = engine.rows;
         const worldHalfW = (cols * engine.cellAspect) / rows;
-        const fit = Math.min(1.0, worldHalfW / 1.24);
+        const fit = Math.min(1.0, worldHalfW / 1.24) * (this.fitMul || 1);
         return {
           col: (u) => Math.round((u * fit / (2 * worldHalfW) + 0.5) * cols - 0.5),
           row: (y) => Math.round((0.5 - (y * fit) / 2) * rows - 0.5)
@@ -252,7 +252,7 @@
         const cols = engine.cols;
         const rows = engine.rows;
         const worldHalfW = (cols * engine.cellAspect) / rows;
-        const fitScale = Math.min(1.0, worldHalfW / 1.24);
+        const fitScale = Math.min(1.0, worldHalfW / 1.24) * (this.fitMul || 1);
         const eyeHalfW = 0.96;
         const blink = this.getBlinkAmount();
         const twitch = br.twitch * Math.sin((this.browTime || 0) * 31);

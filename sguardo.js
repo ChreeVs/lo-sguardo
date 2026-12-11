@@ -253,7 +253,11 @@
   let holdModal = false; // lascia vedere l'occhio crollare prima della finestra
 
   const engine = hasEye ? new A.AsciiEngine() : null;
+  // Due occhi: lo stesso occhio disegnato due volte, il sinistro a specchio (stesso sguardo, stessi battiti)
+  const engineL = hasEye ? new A.AsciiEngine() : null;
+  const EYE_GAP = 0.05;
   const eye = hasEye ? new ExpressiveEye() : null;
+  if (eye) eye.fitMul = 0.93;
   const synth = A.EyeSynth ? new A.EyeSynth() : null;
   const eyeConfig = { eyeMorph: 'human', eyeMood: 'alert', gazeMode: 'cursor', pupilSize: 0.4 };
   const pointer = { nx: 0, ny: 0, active: false, lastMove: -10 };
@@ -780,57 +784,34 @@
     if (line) out.push(line);
     return out;
   }
-  // Fotogramma del disegno: ogni carta ha il suo ritmo
-  let artTick = 0;
-  // 10 righe di punti diventano 5 righe di mezzi blocchi
-  const HB = { '##': '█', '#.': '▀', '.#': '▄', '..': ' ' };
-  const pixCache = new Map();
-  function pixRows(fr) {
-    const key = fr.join('|');
-    if (!pixCache.has(key)) {
-      const out = [];
-      for (let y = 0; y < 10; y += 2) {
-        let row = '';
-        for (let x = 0; x < 15; x++) row += HB[fr[y][x] + fr[y + 1][x]];
-        out.push(row);
-      }
-      pixCache.set(key, out);
-    }
-    return pixCache.get(key);
+  /* Carta in stile "ASCII a colori": intestazione della famiglia, disegno animato fatto di
+     caratteri colorati (carte-arte.js), nome e simboli sotto */
+  const FAM_RGB = { c: [95, 212, 239], r: [255, 92, 108], a: [242, 184, 75], v: [180, 140, 255] };
+  const ART_COLS = 44;
+  const ART_ROWS = 30;
+  const ART_STEP = 0.14;
+  const ArteC = window.CarteArte;
+  function artTime(card) {
+    const t = performance.now() / 1000 + ((card && card.uid) || 0) * 0.9;
+    return Math.round(t / ART_STEP) * ART_STEP;
   }
-  function artFrame(card) {
-    const fr = def(card).pix || [Array(10).fill('.'.repeat(15))];
-    return pixRows(fr[(artTick + (card.uid || 0)) % fr.length]);
+  function picHtml(card) {
+    const d = def(card);
+    if (!ArteC) return '';
+    return ArteC.html(card.id, artTime(card), ART_COLS, ART_ROWS, FAM_RGB[FAM[d.fam].k] || [220, 220, 220]);
   }
-  /* Carta a tarocco, disegnata a blocchi (21 x 12):
-     cornice d'oro, finestra ad arco col disegno nel colore della famiglia, nome e simboli sotto */
-  const CW = 19;
-  function center(s, w) { const l = Math.max(0, Math.floor((w - s.length) / 2)); return ' '.repeat(l) + s + ' '.repeat(Math.max(0, w - s.length - l)); }
   function cardArtHtml(card) {
     const d = def(card);
     const k = FAM[d.fam].k;
-    const fr = (x) => `<span class="fr">${x}</span>`;
-    const L = '▌';
-    const Rr = '▐';
-    const head = `${d.fam === 'x' ? '@' : FAM[d.fam].sym} ${FAM[d.fam].name.toUpperCase()} ${FAM[d.fam].sym}`;
-    const signs = cardSigns(d);
-    const rows = [
-      fr('▛' + '▀'.repeat(CW) + '▜'),
-      fr(L) + `<span class="hd k-${k}">${esc(center(head, CW))}</span>` + fr(Rr),
-      fr(L + ' ▗▄' + '▀'.repeat(13) + '▄▖ ' + Rr),
-      ...artFrame(card).map((r) => fr(L + ' ▐') + `<span class="art k-${k}">${r}</span>` + fr('▌ ' + Rr)),
-      fr(L + ' ▝' + '▀'.repeat(15) + '▘ ' + Rr),
-      fr(L) + `<span class="nm">${esc(center(d.name.toUpperCase().slice(0, CW), CW))}</span>` + fr(Rr),
-      fr(L) + `<span class="sg">${signsHtml(signs)}</span>` + fr(Rr),
-      fr('▙' + '▄'.repeat(CW) + '▟')
-    ];
-    return rows.join('\n');
+    const sym = FAM[d.fam].sym;
+    return `<span class="hd k-${k}">${esc(sym + ' ' + FAM[d.fam].one.toUpperCase() + ' ' + sym)}</span>` +
+      `<span class="pic">${picHtml(card)}</span>` +
+      `<span class="nm">${esc(d.name.toUpperCase())}</span>` +
+      `<span class="sg">${signsHtml(cardSigns(d))}</span>`;
   }
-  // Simboli colorati, centrati
+  // Simboli colorati
   function signsHtml(parts) {
-    const len = parts.reduce((a, p) => a + p.s.length, 0) + Math.max(0, parts.length - 1) * 2;
-    const l = Math.max(0, Math.floor((CW - len) / 2));
-    return ' '.repeat(l) + parts.map((p) => `<b class="${p.c}">${esc(p.s)}</b>`).join('  ') + ' '.repeat(Math.max(0, CW - len - l));
+    return parts.map((p) => `<b class="${p.c}">${esc(p.s)}</b>`).join('  ') || '&nbsp;';
   }
   function cardSigns(d) {
     const parts = [];
@@ -843,30 +824,24 @@
     return parts;
   }
   function cardArt(card) { const n = document.createElement('div'); n.innerHTML = cardArtHtml(card); return n.textContent; }
-  // Dorso della carta (quando la peschi si gira): l'occhio a blocchi
-  function backArt() {
-    const mid = [
-      '░'.repeat(19),
-      '░░░░░░░░░░░░░░░░░░░',
-      '░░░░▄▄▀▀▀▀▀▀▀▄▄░░░░',
-      '░░▄▀   ▄███▄   ▀▄░░',
-      '░░▀▄   ▀███▀   ▄▀░░',
-      '░░░░▀▀▄▄▄▄▄▄▄▀▀░░░░',
-      '░'.repeat(19),
-      '░'.repeat(19),
-      '░'.repeat(19),
-      '░'.repeat(19)
-    ];
-    return ['▛' + '▀'.repeat(CW) + '▜', ...mid.map((m) => '▌' + m + '▐'), '▙' + '▄'.repeat(CW) + '▟'].join('\n');
+  // Dorso della carta (quando la peschi si gira): un occhio che ti guarda
+  function backArtHtml() {
+    const pic = ArteC ? ArteC.html('dorso', Math.round(performance.now() / 1000 / ART_STEP) * ART_STEP, ART_COLS, ART_ROWS, [184, 145, 74]) : '';
+    return `<span class="hd">o o o</span><span class="pic">${pic}</span><span class="nm">LO SGUARDO</span><span class="sg">&nbsp;</span>`;
   }
-  // Anima i disegni di tutte le carte visibili
+  // Anima i disegni delle carte visibili (con molte carte aperte, a turno)
+  let artRound = 0;
   setInterval(() => {
-    artTick++;
-    document.querySelectorAll('.card[data-cid] > pre:not(.back)').forEach((pre) => {
-      const c = cardRegistry.get(+pre.parentNode.dataset.cid);
-      if (c && CARDS[c.id]) pre.innerHTML = cardArtHtml(c);
+    if (document.hidden) return;
+    const pics = Array.from(document.querySelectorAll('.card[data-cid] > pre.tarot:not(.back) > .pic'));
+    artRound++;
+    const many = pics.length > 8;
+    pics.forEach((pic, i) => {
+      if (many && (i + artRound) % 3) return;
+      const c = cardRegistry.get(+pic.parentNode.parentNode.dataset.cid);
+      if (c && CARDS[c.id]) pic.innerHTML = picHtml(c);
     });
-  }, 650);
+  }, ART_STEP * 1000);
 
   function cardDesc(card) { return def(card).desc; }
 
@@ -1138,13 +1113,13 @@
     }).join('');
     prevHand = new Set(G.hand.map((c) => c.uid));
     // la carta mostra il dorso, si gira a meta' animazione
-    const back = backArt();
+    const back = backArtHtml();
     el.hand.querySelectorAll('.card.drawn').forEach((n) => {
       const pre = n.querySelector('pre');
       if (!pre) return;
       const front = pre.innerHTML;
       const delay = parseFloat(n.style.getPropertyValue('--fd')) * 1000 || 0;
-      pre.textContent = back;
+      pre.innerHTML = back;
       pre.classList.add('back');
       setTimeout(() => { pre.innerHTML = front; pre.classList.remove('back'); }, delay + 210);
     });
@@ -2996,12 +2971,34 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     const aspect = clamp(W / H, 0.72, 3.4);
     // Dettaglio: piu' colonne = caratteri piu' piccoli = occhio piu' definito
     const target = DETAIL[eyeSet.detail] || DETAIL.alto;
-    const cols = clamp(Math.round((z * W) / (metrics.charW * target)), 70, 240);
+    // con due occhi lo zoom non taglia lo schermo: ingrandisce gli occhi dentro la loro meta'
+    const cols = clamp(Math.round(W / (metrics.charW * target)), 70, 240);
+    if (eye) eye.fitMul = clamp(0.62 * z, 0.6, 1);
     const rows = clamp(Math.round((cols * metrics.cellAspect) / aspect), 18, 150);
-    const fs = Math.max(3, Math.min(W / (cols * metrics.charW), H / (rows * metrics.lineH)) * z);
+    const fs = Math.max(3, Math.min(W / (cols * metrics.charW), H / (rows * metrics.lineH)));
     el.eyeOut.style.fontSize = fs.toFixed(2) + 'px';
-    engine.resize(cols, rows, metrics.cellAspect);
+    const gap = Math.max(2, Math.round(cols * EYE_GAP));
+    const half = Math.max(30, Math.floor((cols - gap) / 2));
+    engine.resize(half, rows, metrics.cellAspect);
+    engineL.resize(half, rows, metrics.cellAspect);
+    eyeGapStr = ' '.repeat(gap);
     renderTut();
+  }
+
+  let eyeGapStr = '   ';
+  const MIRROR_CH = { 47: 92, 92: 47, 40: 41, 41: 40, 91: 93, 93: 91, 123: 125, 125: 123, 60: 62, 62: 60 };
+  // Ribalta da sinistra a destra il disegno di un motore (luci, colori, caratteri fissi)
+  function mirrorEngine(en) {
+    const { cols, rows, lum, pal, ovr } = en;
+    for (let y = 0; y < rows; y++) {
+      const o = y * cols;
+      for (let a = o, b = o + cols - 1; a < b; a++, b--) {
+        let t = lum[a]; lum[a] = lum[b]; lum[b] = t;
+        t = pal[a]; pal[a] = pal[b]; pal[b] = t;
+        t = ovr[a]; ovr[a] = MIRROR_CH[ovr[b]] || ovr[b]; ovr[b] = MIRROR_CH[t] || t;
+      }
+      if (cols % 2) { const m = o + (cols - 1) / 2; ovr[m] = MIRROR_CH[ovr[m]] || ovr[m]; }
+    }
   }
 
   window.addEventListener('pointermove', (e) => {
@@ -3211,9 +3208,21 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
       if (ex === 'piange' && Math.random() < dt * 0.5) eye.triggerTear();
       engine.clearOverrides();
       eye.render(engine, simTime, pointer, eyeConfig);
+      // occhio sinistro: stesso stato, sguardo rovesciato, poi il disegno si specchia
+      const gx = eye.gx;
+      const pgx = eye.prevGx;
+      const pnx = pointer.nx;
+      eye.gx = -gx; eye.prevGx = -pgx; pointer.nx = -pnx;
+      engineL.clearOverrides();
+      eye.render(engineL, simTime, pointer, eyeConfig);
+      eye.gx = gx; eye.prevGx = pgx; pointer.nx = pnx;
+      mirrorEngine(engineL);
       const colored = eyeSet.theme === 'iride';
-      const out = engine.render({ charset: eyeSet.charset, contrast: 1.05, edges: eyeSet.edges, dither: eyeSet.dither, ditherStrength: 9, invert: false, colored });
-      if (colored) el.eyeOut.innerHTML = out.html; else el.eyeOut.textContent = out.plain;
+      const ropt = { charset: eyeSet.charset, contrast: 1.05, edges: eyeSet.edges, dither: eyeSet.dither, ditherStrength: 9, invert: false, colored };
+      const outL = engineL.render(ropt);
+      const out = engine.render(ropt);
+      const both = (a, b) => { const la = a.split('\n'); const lb = b.split('\n'); return la.map((l, i) => l + eyeGapStr + (lb[i] || '')).join('\n'); };
+      if (colored) el.eyeOut.innerHTML = both(outL.html, out.html); else el.eyeOut.textContent = both(outL.plain, out.plain);
       if (synth && synth.enabled) synth.updateFromEye(eye.getAudioState(eyeConfig));
       eye.damage = !G || cinema ? 0 : G.mode === 'won' ? 1 : G.mode === 'play' || G.mode === 'lost' ? R.progress(G) : 0;
       eye.crackSeed = G ? G.seduta * 7 + 3 : 1;

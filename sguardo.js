@@ -267,7 +267,7 @@
   // Impostazioni dell'occhio (salvate nel browser)
   const EYE_DEFAULTS = {
     zoom: 1.5, detail: 'alto', charset: 'engraving', theme: 'iride', iris: 'cyan', edges: true, dither: false,
-    morph: 'human', pose: 'auto', gaze: 'mouse', glint: 'tenue', cards: 'auto', crt: false, calm: false
+    morph: 'human', pose: 'auto', gaze: 'mouse', glint: 'tenue', cards: 'auto', crt: false, calm: false, scenes: true
   };
   const eyeSet = Object.assign({}, EYE_DEFAULTS, store.get('eye', {}));
   let cinema = false; // modalita' cinema: solo l'occhio, a tutto schermo
@@ -1077,7 +1077,7 @@
     if (!G || G.mode !== 'play') { el.row.innerHTML = ''; el.rowInfo.textContent = ''; return; }
     el.row.innerHTML = G.played.map((c) => `<div class="slot k-${cardColor(c)} staged" data-cid="${c.uid}"><pre>${esc(playedArt(c))}</pre></div>`).join('');
     el.rowInfo.innerHTML = G.played.length
-      ? t('v3.row', null, 'giocate in questo turno: le coppie di famiglie fanno combo')
+      ? t('v3.row2', null, 'giocate in questo turno')
       : t('v3.row0', null, 'Gioca fino a tre carte. La carta con l\'occhio sopra e\' bloccata. Poi l\'occhio ti attacca.');
   }
 
@@ -1189,9 +1189,44 @@
     threadTimer = setTimeout(drawBondThreads, 750);
   }
 
+  // Lo sguardo: due fasci di luce partono dalle pupille e arrivano sulla carta che l'occhio fissa
+  let lastGazeUid = null;
+  function drawGazeBeam() {
+    let svg = document.querySelector('svg.gaze-beam');
+    if (!svg) {
+      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'gaze-beam');
+      document.body.appendChild(svg);
+    }
+    const n = G && G.mode === 'play' && !G.hidden ? el.hand.querySelector('.card.eyed pre') : null;
+    if (!n) { svg.innerHTML = ''; lastGazeUid = null; return; }
+    svg.setAttribute('viewBox', `0 0 ${window.innerWidth} ${window.innerHeight}`);
+    const r = n.getBoundingClientRect();
+    const tx = r.left + r.width / 2;
+    const ty = r.top + r.height * 0.42;
+    const fresh = lastGazeUid !== G.gaze;
+    lastGazeUid = G.gaze;
+    const eo = el.eyeOut.getBoundingClientRect();
+    const ecx = eo.width ? eo.left + eo.width / 2 : freeRect.cx;
+    const ecy = eo.height ? eo.top + eo.height / 2 : freeRect.cy;
+    const beams = [-1, 1].map((s) => {
+      const ex = ecx + s * eyeSep;
+      const ey = ecy;
+      // un cono sottile: stretto sulla pupilla, largo quanto la carta in basso
+      const w = r.width * 0.42;
+      return `<path class="cone" d="M${(ex - 3).toFixed(1)} ${ey.toFixed(1)} L${(tx - w).toFixed(1)} ${ty.toFixed(1)} L${(tx + w).toFixed(1)} ${ty.toFixed(1)} L${(ex + 3).toFixed(1)} ${ey.toFixed(1)} Z"/>
+        <line class="ray" x1="${ex.toFixed(1)}" y1="${ey.toFixed(1)}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}"/>`;
+    }).join('');
+    svg.innerHTML = `<defs><linearGradient id="gz-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5c6c" stop-opacity="0.02"/><stop offset="1" stop-color="#ff5c6c" stop-opacity="0.22"/></linearGradient></defs>
+      <g class="${fresh ? 'fresh' : ''}">${beams}
+      <ellipse class="ring" cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" rx="${(r.width * 0.46).toFixed(1)}" ry="${(r.width * 0.22).toFixed(1)}"/>
+      <ellipse class="ring r2" cx="${tx.toFixed(1)}" cy="${ty.toFixed(1)}" rx="${(r.width * 0.46).toFixed(1)}" ry="${(r.width * 0.22).toFixed(1)}"/></g>`;
+  }
+
   // Fili dorati tra le carte legate che hai in mano (es. Insulto e Carezza)
   let threadTimer = 0;
   function drawBondThreads() {
+    drawGazeBeam();
     let svg = document.querySelector('svg.bond-threads');
     if (!svg) {
       svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -1617,6 +1652,7 @@
       b.innerHTML = `<h2>${t('set.title')}</h2><div class="set-grid">
         ${head('set.h.screen')}
         <span>${t('set.screen')}</span><div>${tog('crt', t('set.crt'))} ${tog('calm', t('set.calm'))}</div>
+        <span>${t('set.scenes', null, 'scene')}</span><div>${tog('scenes', t('set.scenesOn', null, 'scena della carta che fa piangere l\'occhio'))}</div>
         <span>${t('set.detail')}</span><div>${opt('detail', EYE_OPTS.detail)}</div>
         ${head('set.h.eye')}
         <span>${t('set.size')}</span><div><button class="ab" type="button" data-set="zoom" data-val="-0.1">-</button> <b>${eyeSet.zoom.toFixed(1)}x</b> <button class="ab" type="button" data-set="zoom" data-val="0.1">+</button></div>
@@ -1752,10 +1788,10 @@
       { text: 'Questo occhio ti giudica. Devi <b>farlo piangere</b>: riempi la sua <b>Tristezza</b>. Lui intanto ti attacca: se la tua <b>Lucidit&agrave;</b> finisce, impazzisci.', target: '#progress', button: true, say: 'first' },
       { text: 'L\'occhio sta <b>fissando una carta</b> della tua mano: ha l\'occhietto <b>(o)</b> sopra. Quella, in questo turno, non la puoi giocare.', target: '#hand', button: true },
       { text: 'Gioca la <b>Vecchia foto</b>: un Ricordo, fa piangere un po\'.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'foto').map((c) => c.uid) },
-      { text: 'Ora la <b>Frecciata</b>, che si e\' illuminata: un Ricordo e una Ferita nello stesso turno fanno la combo <b>Ferita aperta</b>. L\'ordine non conta.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'frecciata').map((c) => c.uid) },
-      { text: 'La <b>Rabbia</b> e\' salita: piu\' e\' arrabbiato, piu\' fa male il suo attacco (lo leggi sotto le barre). Gioca la <b>Pacca sulla spalla</b> per calmarlo.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'pacca').map((c) => c.uid) },
+      { text: 'Ora la <b>Frecciata</b>: una Ferita, fa piangere ma lo fa anche arrabbiare.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'frecciata').map((c) => c.uid) },
+      { text: 'La <b>Rabbia</b> e\' salita: piu\' e\' arrabbiato, piu\' fa male il suo attacco. Le tacche <b class="k-r">rosse</b> che lampeggiano sulla tua Lucidit&agrave; sono quelle che perderai. Gioca la <b>Pacca sulla spalla</b> per calmarlo.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'pacca').map((c) => c.uid) },
       { text: 'Occhiate finite. Premi <b>Chiudi lo sguardo</b>: l\'occhio ti attacca e peschi carte nuove.', target: '#btn-end', wait: 'beat' },
-      { text: 'Tutto qui. Le combo sono elencate sotto le barre, la <b>guida</b> a sinistra le spiega tutte. Buona fortuna.', target: '#s-rules', button: true }
+      { text: 'Tutto qui. Le carte unite da un <b class="k-a">filo dorato</b> si aiutano se le giochi nello stesso turno; la <b>guida</b> a sinistra spiega legami, aure e segni. Buona fortuna.', target: '#hand', button: true }
     ],
     start() { this.active = true; this.step = 0; },
     cur() { return this.steps[this.step]; },
@@ -1881,6 +1917,7 @@
     if (eye) eye.noBlink = true;
     document.body.classList.add('defeat');
     layoutEye(true);
+    aimCamera('R');
     // Alla fine dello sguardo un solo battito lento, poi la schermata di fine
     setTimeout(() => { if (defeat && eye) { eye.noBlink = false; eye.triggerBlink(false, false, 0.9); } }, 4100);
   }
@@ -1891,6 +1928,7 @@
     reaction = null;
     document.body.classList.add('fatal');
     layoutEye(true);
+    aimCamera('R');
     sfx.hit(1);
     glitch(1);
     setTimeout(() => { if (eye) { eye.addBurst(1); eye.triggerBlink(false, true); } sfx.hit(1); }, 380);
@@ -1903,6 +1941,7 @@
     fatal = 0;
     document.body.classList.remove('fatal');
     layoutEye(true);
+    aimCamera(null);
   }
 
   function endDefeat() {
@@ -1911,6 +1950,20 @@
     if (eye) eye.noBlink = false;
     document.body.classList.remove('defeat');
     layoutEye(true);
+    aimCamera(null);
+  }
+
+  // Con due occhi la "telecamera" non puo' zoomare sul centro (li' c'e' il vuoto tra gli occhi):
+  // punta su un occhio e lo porta al centro dello schermo mentre si avvicina
+  function aimCamera(side) {
+    const o = el.eyeOut;
+    if (!side) { o.style.transformOrigin = ''; o.style.removeProperty('--cam-x'); o.style.removeProperty('--cam-y'); return; }
+    const r = o.getBoundingClientRect();
+    const ex = freeRect.cx + (side === 'R' ? eyeSep : -eyeSep);
+    const ey = freeRect.cy;
+    o.style.transformOrigin = `${(ex - r.left).toFixed(1)}px ${(ey - r.top).toFixed(1)}px`;
+    o.style.setProperty('--cam-x', `${(window.innerWidth / 2 - ex).toFixed(1)}px`);
+    o.style.setProperty('--cam-y', `${(window.innerHeight / 2 - ey).toFixed(1)}px`);
   }
 
   // Zoom improvviso sull'occhio: l'espressione di dolore si vede da vicino
@@ -2336,10 +2389,93 @@
     update();
   }
 
+  /* ---- Cinematica della carta vincente ----
+     Quando una carta fa piangere l'occhio, il suo disegno riempie lo schermo e si anima,
+     con una frase tutta sua; poi si scioglie in lacrime. Si salta con un clic o un tasto,
+     e si puo' spegnere nelle impostazioni ("scene delle carte"). */
+  const SCENE_LINES = {
+    foto: 'Quella foto. Allora sorrideva.',
+    infanzia: 'L\'altalena cigola ancora, da qualche parte.',
+    album: 'Pagina dopo pagina, tutti quelli che non ci sono piu\'.',
+    diario: 'Ogni segreto scritto. Ogni lacrima asciugata sulla carta.',
+    lettera: 'Non l\'hai mai spedita. Lui l\'ha letta lo stesso.',
+    frecciata: 'Una parola sola, dritta nel punto giusto.',
+    insulto: 'L\'hai detto. Non si puo\' piu\' ritirare.',
+    verita: 'Lo specchio si incrina. La verita\' resta.',
+    urlo: 'L\'urlo rimbomba finche\' qualcosa si rompe.',
+    pacca: 'Una mano sulla spalla. A volte basta questo.',
+    carezza: 'Nessuno lo toccava cosi\' da anni.',
+    ninna: 'La ninna nanna di quando era piccolo.',
+    respiro: 'Inspira. Espira. Lascia andare.',
+    promessa: 'Una promessa da bambini. Lui ci ha creduto.',
+    silenzio: 'Nel silenzio, finalmente, lo senti piangere.',
+    ombra: 'L\'ombra sul muro ha la sua faccia.',
+    sussurro: 'Un sussurro che non smette di ripetersi.',
+    bugia: 'La maschera cade. Sotto, solo paura.',
+    distrazione: 'Ha guardato altrove. Solo un attimo, abbastanza.',
+    specchio: 'Si e\' visto. Davvero, per la prima volta.',
+    eco: 'L\'eco torna indietro, sempre piu\' forte.'
+  };
+  const SCENE_MS = 4600;
+  let scene = null;
+  function sceneOn() { return eyeSet.scenes !== false && !DIRECTOR && !tut.active; }
+  function playCardScene(card) {
+    if (!card || !ArteC || !sceneOn()) return 0;
+    const d = def(card);
+    const id = card.id;
+    const col = cardColor(card);
+    const rgb = FAM_RGB[col] || [220, 220, 220];
+    const fam = d.fam;
+    const v = document.createElement('div');
+    v.className = `card-scene k-${col} fam-${fam}`;
+    v.innerHTML = `<div class="cs-in"><pre class="cs-art"></pre><div class="cs-name">${esc(d.name.toUpperCase())}</div>
+      <div class="cs-line"></div></div><div class="cs-skip">${esc(t('v3.skip', null, 'clic o spazio per saltare'))}</div>`;
+    document.body.appendChild(v);
+    const art = v.querySelector('.cs-art');
+    const lineEl = v.querySelector('.cs-line');
+    const line = t('scene.' + id, null, SCENE_LINES[id] || '');
+    const t0 = performance.now();
+    let step = 0;
+    const tick = () => {
+      if (!scene || scene.node !== v) return;
+      const el2 = (performance.now() - t0) / 1000;
+      const k = Math.floor(el2 / 0.09);
+      if (k !== step) {
+        step = k;
+        art.innerHTML = ArteC.html(id, Math.round(el2 / 0.09) * 0.09 + 0.3, 92, 62, rgb);
+        lineEl.textContent = line.slice(0, Math.max(0, Math.floor((el2 - 0.7) * 30)));
+      }
+      scene.raf = requestAnimationFrame(tick);
+    };
+    const end = () => {
+      if (!scene || scene.node !== v) return;
+      cancelAnimationFrame(scene.raf);
+      clearTimeout(scene.timer);
+      removeEventListener('keydown', onKey, true);
+      v.classList.add('out');
+      scene = null;
+      setTimeout(() => v.remove(), 700);
+      if (eye) { eye.triggerTear(); eye.triggerTear(); }
+      tearRain(8, 120);
+    };
+    const onKey = (e) => { if ([' ', 'Enter', 'Escape'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); end(); } };
+    v.addEventListener('click', end);
+    addEventListener('keydown', onKey, true);
+    scene = { node: v, raf: 0, timer: setTimeout(end, SCENE_MS), end };
+    tick();
+    if (fam === 'ferite') { shake(); setTimeout(shake, 900); }
+    return SCENE_MS;
+  }
+  function sceneBusy() { return !!scene; }
+
   function holdFor(ms) {
     holdModal = true;
     busy = true;
-    setTimeout(() => { holdModal = false; busy = false; update(); }, ms);
+    const release = () => {
+      if (scene) return setTimeout(release, 150);
+      holdModal = false; busy = false; update();
+    };
+    setTimeout(release, ms);
   }
 
   // Scarto: si segnano fino a 3 carte in mano, poi si conferma
@@ -2370,6 +2506,7 @@
     if (allowed && !allowed.includes(G.hand[i].uid)) return;
     const node = el.hand.querySelector(`[data-hand="${i}"]`);
     const before = G.emo.t;
+    const played = G.hand[i];
     const res = R.playCard(G, i);
     hoverIdx = -1;
     hideTip();
@@ -2378,7 +2515,11 @@
       sfx.place(Math.min(5, 1 + dt));
       if (node && dt > 0) trailTo(node, '~'.repeat(Math.min(dt, 8)));
       // l'occhio ha pianto: breve pausa per vederlo prima della finestra
-      if (G.mode === 'won') holdFor(1900);
+      if (G.mode === 'won') {
+        // la carta che l'ha fatto piangere ha la sua scena
+        const ms = playCardScene(played);
+        holdFor(ms ? 1200 : 1900);
+      }
       else if (G.mode === 'lost') holdFor(5000);
       else if (G.mode === 'play' && G.occhiate === 0 && !tut.active) {
         // occhiate finite: l'occhio attacca da solo
@@ -2519,7 +2660,7 @@
       const k = t.dataset.set;
       const v = t.dataset.val;
       if (k === 'zoom') eyeSet.zoom = Math.round(clamp(eyeSet.zoom + +v, 1, 2.2) * 10) / 10;
-      else if (k === 'edges' || k === 'dither' || k === 'crt' || k === 'calm') eyeSet[k] = !eyeSet[k];
+      else if (k === 'edges' || k === 'dither' || k === 'crt' || k === 'calm' || k === 'scenes') eyeSet[k] = eyeSet[k] === false ? true : !eyeSet[k];
       else if (k === 'reset') Object.assign(eyeSet, EYE_DEFAULTS);
       else eyeSet[k] = v;
       return saveEye();

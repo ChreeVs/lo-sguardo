@@ -1286,3 +1286,67 @@ body.cinema .bond-threads, body.defeat .bond-threads, body.fatal .bond-threads, 
 @keyframes lidtop { 0%, 78% { transform: translateY(0); } 100% { transform: translateY(-100%); } }
 @keyframes lidbot { 0%, 78% { transform: translateY(0); } 100% { transform: translateY(100%); } }
 .fit .shop-item .note { max-width: 21ch; font-size: 12px; line-height: 1.35; }
+
+/* Cinematiche con due occhi: la camera punta su un occhio e lo porta al centro */
+@keyframes stare {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(var(--cam-x, 0px), var(--cam-y, 0px)) scale(2.35); }
+}
+@keyframes fatalcam {
+  0%   { transform: translate(0, 0) scale(1); }
+  9%   { transform: translate(var(--cam-x, 0px), var(--cam-y, 0px)) scale(1.85); }
+  11%  { transform: translate(calc(var(--cam-x, 0px) - 8px), calc(var(--cam-y, 0px) + 4px)) scale(1.8); }
+  13%  { transform: translate(calc(var(--cam-x, 0px) + 7px), calc(var(--cam-y, 0px) - 5px)) scale(1.82); }
+  15%  { transform: translate(calc(var(--cam-x, 0px) - 5px), calc(var(--cam-y, 0px) - 3px)) scale(1.78); }
+  30%  { transform: translate(var(--cam-x, 0px), var(--cam-y, 0px)) scale(1.75); }
+  100% { transform: translate(calc(var(--cam-x, 0px) * 0.6), calc(var(--cam-y, 0px) * 0.6)) scale(1.3); }
+}
+
+/* ---- Scena della carta vincente ---- */
+.card-scene { position: fixed; inset: 0; z-index: 85; display: grid; place-items: center; cursor: pointer;
+  background: radial-gradient(ellipse at 50% 45%, rgba(8, 9, 14, 0.9), rgba(3, 3, 6, 0.97) 70%);
+  animation: csFade 0.5s ease both; color: var(--fg, #e8ecf5); }
+.card-scene.out { animation: csOut 0.7s ease forwards; }
+.card-scene .cs-in { display: flex; flex-direction: column; align-items: center; gap: 10px; animation: csGrow 0.9s cubic-bezier(.2,.8,.2,1) both; }
+.card-scene .cs-art { margin: 0; font-family: 'DejaVu Sans Mono', 'Cascadia Mono', 'Consolas', var(--mono); font-weight: 700;
+  font-size: min(1vw, 1.15vh); line-height: 1.06; white-space: pre; filter: drop-shadow(0 0 18px rgba(0, 0, 0, 0.9)); }
+.card-scene .cs-art i { font-style: normal; }
+.card-scene .cs-name { font-size: 18px; letter-spacing: 0.35em; font-weight: 700; color: #fff; text-shadow: 0 0 14px currentColor; }
+.card-scene .cs-line { min-height: 1.4em; font-size: 15px; letter-spacing: 0.06em; color: currentColor; text-shadow: 0 0 10px currentColor; }
+.card-scene .cs-skip { position: absolute; bottom: 14px; right: 18px; font-size: 11px; color: var(--dim); letter-spacing: 0.12em; opacity: 0.7; }
+.card-scene.out .cs-in .cs-art { animation: csMelt 0.7s ease-in forwards; }
+@keyframes csFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes csOut { to { opacity: 0; } }
+@keyframes csGrow { 0% { transform: translateY(26vh) scale(0.25) rotate(-6deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
+@keyframes csMelt { to { transform: translateY(6vh) scaleY(1.25); filter: blur(4px); opacity: 0; } }
+/* ogni famiglia ha il suo modo di muoversi */
+.card-scene.fam-ricordi .cs-art { animation: csSepia 4.6s ease both; }
+@keyframes csSepia { 0% { filter: sepia(0.7) brightness(0.7); transform: scale(0.96); } 100% { filter: sepia(0) brightness(1.1); transform: scale(1.04); } }
+.card-scene.fam-ferite .cs-in { animation: csGrow 0.6s cubic-bezier(.2,.8,.2,1) both, csJolt 0.3s steps(2) 0.7s 3; }
+@keyframes csJolt { 0% { transform: translate(-6px, 2px); } 50% { transform: translate(5px, -3px); } 100% { transform: none; } }
+.card-scene.fam-ferite::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgba(255, 60, 80, 0.18); animation: csFlash 0.9s ease-out 0.6s 2 both; }
+@keyframes csFlash { 0% { opacity: 1; } 100% { opacity: 0; } }
+.card-scene.fam-conforti .cs-art { animation: csWarm 2.2s ease-in-out infinite alternate; }
+@keyframes csWarm { from { filter: brightness(0.9) drop-shadow(0 0 0 rgba(242, 184, 75, 0)); } to { filter: brightness(1.2) drop-shadow(0 0 26px rgba(242, 184, 75, 0.45)); } }
+.card-scene.fam-ombre .cs-art { animation: csFlicker 3s steps(1) infinite; }
+@keyframes csFlicker { 0%, 100% { opacity: 1; } 31% { opacity: 0.35; } 33% { opacity: 1; } 61% { opacity: 0.6; transform: translateX(3px); } 62% { opacity: 1; transform: none; } 84% { opacity: 0.2; } 86% { opacity: 1; } }
+body.calm-fx .card-scene .cs-art, body.calm-fx .card-scene .cs-in, body.calm-fx .card-scene::after { animation: csFade 0.5s ease both !important; }
+
+/* Il disegno animato si ridisegna molte volte al secondo: se il clic finisse su un suo carattere,
+   quel carattere sparirebbe prima del rilascio e il clic andrebbe perso. Il clic lo prende la carta. */
+.card pre.tarot > *, .card pre.tarot .pic *, .card.land .txt * { pointer-events: none; }
+
+/* Fascio dello sguardo verso la carta fissata */
+.gaze-beam { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 2; overflow: visible; }
+.gaze-beam .cone { fill: url(#gz-g); animation: gzPulse 2.4s ease-in-out infinite; }
+.gaze-beam .ray { stroke: #ff5c6c; stroke-width: 1; stroke-dasharray: 2 7; opacity: 0.55; animation: gzFlow 0.9s linear infinite; }
+.gaze-beam .ring { fill: none; stroke: #ff5c6c; stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; animation: gzRing 1.8s ease-out infinite; }
+.gaze-beam .ring.r2 { animation-delay: 0.9s; }
+.gaze-beam g.fresh { animation: gzIn 0.7s ease-out both; }
+@keyframes gzPulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes gzFlow { to { stroke-dashoffset: -18; } }
+@keyframes gzRing { 0% { opacity: 0.9; transform: scale(0.4); } 100% { opacity: 0; transform: scale(1.25); } }
+@keyframes gzIn { 0% { opacity: 0; clip-path: inset(0 0 100% 0); } 100% { opacity: 1; clip-path: inset(0 0 0 0); } }
+body.cinema .gaze-beam, body.defeat .gaze-beam, body.fatal .gaze-beam, body.title-screen .gaze-beam, body.setup-screen .gaze-beam { display: none; }
+.s-hand .card.eyed pre.tarot { animation: eyedThrob 1.8s ease-in-out infinite; }
+@keyframes eyedThrob { 0%, 100% { box-shadow: 0 0 10px -4px #ff5c6c; } 50% { box-shadow: 0 0 26px -2px #ff5c6c; } }

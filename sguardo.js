@@ -40,7 +40,7 @@
      ======================================================================== */
   const S = window.SguardoRegole;
   const { R, CARDS, FAM, FAM_KEYS, COMBOS, COMBO_KEYS, MARKS, ATTACKS, LENSES, LENS_LOCK, EYES, EYE_ORDER, FEATURES,
-    LUC_MAX, RAGE_MAX, FEAR_MAX, EXPLODE_DMG, MAX_LEVEL, mk, def } = S;
+    LUC_MAX, RAGE_MAX, FEAR_MAX, EXPLODE_DMG, MAX_LEVEL, mk, def, isNum } = S;
   // Parti della versione precedente che questa non ha piu' (restano vuote)
   const BOSSES = {};
   const INTENTS = {};
@@ -1005,20 +1005,31 @@
   }
   // Quanto manca al colpo: la Rabbia e' il conto alla rovescia
   function rageCountdown(pv) {
-    if (G.hidden || (pv && pv.hide)) return `<span class="emo-v k-v">${t('v5.hidden', null, 'nascosto')}</span>`;
-    if (pv && pv.explode) return '<span class="emo-v"></span>';
+    const at = nextAttack(pv);
+    if (at.id === 'nascosto') return `<span class="emo-v k-v warn">${t('v5.willHide', null, 'si nascondera\'')}</span>`;
+    const lucNow = pv ? pv.luc : G.luc;
+    if (at.boom) {
+      const fatal = lucNow - at.dmg <= 0;
+      return `<span class="emo-v k-r warn">${fatal ? t('v5.fatal', null, 'colpo fatale!') : t('v5.boomNow3', { n: at.dmg }, 'colpo a fine turno -' + at.dmg)}</span>`;
+    }
     const r = pv ? Math.min(pv.r, RAGE_MAX) : G.emo.r;
     const n = R.turnsToBoom(Object.assign({}, G, { emo: Object.assign({}, G.emo, { r }) }));
-    if (n <= 1) return `<span class="emo-v k-r warn">${t('v5.boomNow2', null, 'colpo ora!')}</span>`;
     return `<span class="emo-v k-r">${t('v5.boomIn2', { n }, `colpo tra ${n}`)}</span>`;
+  }
+  // La Paura: piena si nasconde (una volta per seduta)
+  function fearNote() {
+    return G.hideUsed ? `<span class="emo-v k-v dimv">${t('v5.hideUsed', null, 'nascondiglio usato')}</span>` : '';
   }
   // L'attacco di fine turno (tenendo conto della carta sotto il mouse)
   function nextAttack(pv) {
     if (!G) return { id: 'osserva', dmg: 0 };
     if (!pv) return R.attackOf(G);
-    if (G.hidden || pv.hide) return { id: 'nascosto', dmg: 0 };
-    const r = pv.explode ? 0 : Math.min(pv.r, RAGE_MAX);
-    return R.attackOf(Object.assign({}, G, { hidden: false, hand: G.hand.filter((_, i) => i !== hoverIdx), emo: Object.assign({}, G.emo, { r }) }));
+    const card = G.hand[hoverIdx];
+    return R.attackOf(Object.assign({}, G, {
+      hand: G.hand.filter((_, i) => i !== hoverIdx), played: card ? G.played.concat([card]) : G.played,
+      combosDone: G.combosDone.concat(pv.combos || []), mark: pv.mark,
+      emo: { t: Math.min(pv.t, G.target), r: Math.min(pv.r, RAGE_MAX), p: Math.min(pv.p, FEAR_MAX) }
+    }));
   }
 
   // Lucidita' bassa: lampeggio rosso e un battito di cuore
@@ -1074,13 +1085,12 @@
     const note = (k) => {
       // solo gli avvisi: cosa succede se la barra si riempie con la carta che stai guardando
       if (k === 't') return pv && pv.win ? `<b class="k-t warn">${t('v3.t.win', null, 'piange!')}</b>` : '';
-      if (k === 'r') return pv && pv.explode ? `<b class="k-r warn">${t('v3.r.boom', null, 'esplode!')} -${heartsTxt(R.boomDmg(G))}</b>` : '';
-      return pv && pv.hide ? `<b class="k-v warn">${t('v3.p.boom', null, 'si nasconde!')}</b>` : '';
+      return '';
     };
     el.bar.innerHTML = `
       <div class="emo emo-t" tabindex="0" data-tip="${esc(t('v3.t.tip', null, 'Piena: l\'occhio piange e vinci la seduta.'))}"><span class="emo-n k-t">${esc(EMO_NAME.t())}</span><pre>${barHtml(G.emo.t, G.target, g('t'), 'k-t')}</pre><span class="emo-v k-t">${G.emo.t}<i>/${G.target}</i>${pv && g('t') > 0 ? ` <b class="ghost">+${g('t')}</b>` : ''}</span><span class="emo-s">${note('t')}</span></div>
       <div class="emo emo-r" tabindex="0" data-tip="${esc(t('v5.r.tip', null, 'La Rabbia sale da sola a ogni turno: quando e\' piena l\'occhio ti colpisce forte. Le Ferite la fanno salire, i Conforti la calmano.'))}"><span class="emo-n k-r">${esc(EMO_NAME.r())}</span><pre>${barHtml(G.emo.r, RAGE_MAX, g('r'), 'k-r')}</pre>${rageCountdown(pv)}<span class="emo-s">${note('r')}</span></div>
-      <div class="emo emo-p" tabindex="0" data-tip="${esc(t('v4.p.tip', null, 'Piena: l\'occhio si nasconde e salta l\'attacco, ma il turno dopo ti copre una carta.'))}"><span class="emo-n k-v">${esc(EMO_NAME.p())}</span><pre>${barHtml(G.emo.p, FEAR_MAX, g('p'), 'k-v')}</pre><span class="emo-s">${note('p')}</span></div>`;
+      <div class="emo emo-p" tabindex="0" data-tip="${esc(t('v5.p.tip', null, 'Piena quando chiudi lo sguardo: l\'occhio si nasconde, non ti colpisce e la Rabbia torna a zero, ma il turno dopo ti copre una carta. Una volta per seduta.'))}"><span class="emo-n k-v">${esc(EMO_NAME.p())}</span><pre>${barHtml(G.emo.p, FEAR_MAX, g('p'), 'k-v')}</pre>${fearNote()}<span class="emo-s">${note('p')}</span></div>`;
     el.rules.innerHTML = '';
   }
   const EMO_NAME = { t: () => t('emo.t', null, 'Tristezza'), r: () => t('emo.r', null, 'Rabbia'), p: () => t('emo.p', null, 'Paura') };
@@ -1109,7 +1119,7 @@
     const lines = [];
     // il turno in corso, in alto
     const nowPts = G.emo.t - ((G.turnStart && G.turnStart.t) || 0);
-    lines.push(`<div class="lg-row now"><span class="lg-n">${t('v5.log.turn', { n: G.turno }, 'turno ' + G.turno)}</span> ${G.played.length ? logCards(G.played.map((c) => c.id)) : `<i>${t('v5.log.none', null, 'tocca a te')}</i>`}${nowPts ? ` <b class="k-t">+${nowPts}</b>` : ''}</div>`);
+    lines.push(`<div class="lg-row now"><span class="lg-n">${t('v5.log.turn', { n: G.turno }, 'turno ' + G.turno)}</span> ${G.played.length ? G.played.map((c) => `<button type="button" class="lg-take" data-unplay="${c.uid}" data-tip="${esc(t('v5.log.take', null, 'Riprendi in mano (Backspace)'))}">${logCards([c.id])}<i>&times;</i></button>`).join(' ') : `<i>${t('v5.log.none', null, 'tocca a te')}</i>`}${nowPts ? ` <b class="k-t">+${nowPts}</b>` : ''}</div>`);
     const past = (G.log || []).slice(-6).reverse();
     let lastS = G.seduta;
     for (const e of past) {
@@ -1635,6 +1645,22 @@
         <p>${t('v3.won2', { n: G.seduta, r: G.reward, k: G.turno, h: G.healed }, `L'occhio ha pianto alla seduta <b>${G.seduta}</b>, al turno ${G.turno}. Prendi <b class="k-c">~${G.reward}</b> lacrime${G.healed ? ` e recuperi <b class="k-a">${heartsTxt(G.healed)}</b> di Lucidit&agrave;` : ''}.`)}</p>
         <div class="btn-row">${btn('continue', G.seduta + 1 >= FEATURES.shop ? t('won.shop') : t('common.next'), true)}</div>`;
     } else if (kind === 'shop') {
+      // accanto all'offerta: quante ne hai e con chi fa legame
+      const shopInfo = (card) => {
+        const d = def(card);
+        const same = G.deck.filter((c) => c.id === card.id).length;
+        const parts = [];
+        if (d.num) parts.push(t('v5.shop.fam', { n: G.deck.filter((c) => isNum(c) && def(c).fam === d.fam).length, f: FAM[d.fam].name }, `${FAM[d.fam].name} nel mazzo: ${G.deck.filter((c) => isNum(c) && def(c).fam === d.fam).length}`));
+        else parts.push(same ? t('v5.shop.have', { n: same }, `ne hai ${same}`) : t('v5.shop.new', null, 'nuova'));
+        for (const k of COMBO_KEYS) {
+          const cb = COMBOS[k];
+          if (!cb.cards.includes(card.id)) continue;
+          const other = cb.cards.find((x) => x !== card.id);
+          const has = G.deck.some((c) => c.id === other);
+          parts.push(`${t('v5.shop.bond', null, 'legame con')} ${esc(CARDS[other].name)}${has ? ` <b>(${t('v5.shop.got', null, 'ce l\'hai')})</b>` : ''}`);
+        }
+        return `<div class="shop-info">${parts.join(' · ')}</div>`;
+      };
       // carte da gioco in una riga, i servizi (Riposo, Rimescola, Dimentica) in un'altra: tutto in una schermata
       const shopItem = (it, i) => {
         const full = it.type === 'rest' && G.luc >= LUC_MAX;
@@ -1642,7 +1668,7 @@
         const body = it.type === 'card'
           ? cardHtml(it.card, { cls: 'static', note: def(it.card).desc })
           : landCardHtml('riposo', t('v3.rest', null, 'Riposo'), t('v3.restDesc', null, 'Recuperi tre tacche di Lucidit&agrave;.'));
-        return `<div class="shop-item ${it.sold ? 'sold' : ''}">${body}
+        return `<div class="shop-item ${it.sold ? 'sold' : ''}">${body}${it.type === 'card' ? shopInfo(it.card) : ''}
           <button class="ab" type="button" data-buy="${i}" ${can ? '' : 'disabled'}>${it.sold ? t('shop.sold') : `~${it.price}`}</button></div>`;
       };
       const items = G.shop.map((it, i) => (it.type === 'card' ? shopItem(it, i) : '')).join('');
@@ -1827,13 +1853,13 @@
         <h3>&gt; ${t('v4.g.goal.h', null, 'Lo scopo')}</h3>
         <p>${t('v4.g.goal', null, 'Fai <b class="k-t">piangere</b> l\'occhio: riempi la sua Tristezza con i punti delle tue carte. Lui intanto ti attacca: se la tua <b class="k-a">Lucidit&agrave;</b> finisce, la partita finisce.')}</p>
         <h3>&gt; ${t('v4.g.turn.h', null, 'Il turno')}</h3>
-        <p>${t('v4.g.turn', null, 'Hai 5 numeri in mano. Ne giochi fino a <b>3</b> (le tre occhiate in alto). I numeri dello stesso colore fanno <b>gruppo</b>: il gruppo vale la somma dei numeri per quante carte ci sono. Esempio: 4 + 5 blu = 9 x 2 = <b>18</b>. L\'ordine non conta.<br>L\'occhio <b>fissa</b> una carta (ha <b>(o)</b> sopra): in questo turno non la puoi giocare. Poi premi <b>chiudi lo sguardo</b> (spazio): la Rabbia dell\'occhio sale e peschi di nuovo.')}</p>
+        <p>${t('v4.g.turn', null, 'Hai 5 numeri in mano. Ne scegli fino a <b>3</b> (le tre occhiate in alto): finch&eacute; non chiudi lo sguardo puoi riprenderli (clic sulla carta nella cronologia, o Backspace). I numeri che non giochi restano in mano per il turno dopo, tranne quello fissato dall\'occhio. I numeri dello stesso colore fanno <b>gruppo</b>: il gruppo vale la somma dei numeri per quante carte ci sono. Esempio: 4 + 5 blu = 9 x 2 = <b>18</b>. L\'ordine non conta.<br>L\'occhio <b>fissa</b> una carta (ha <b>(o)</b> sopra): in questo turno non la puoi giocare. Poi premi <b>chiudi lo sguardo</b> (spazio): si risolve tutto insieme, in quest\'ordine: Paura piena, colpo, pianto, Rabbia che sale.')}</p>
         <h3>&gt; ${t('v4.g.col.h', null, 'I quattro colori')}</h3>
         <p>${t('v4.g.col', null, '<b class="k-c">Ricordi</b>: punti pieni.<br><b class="k-r">Ferite</b>: x1,5, ma lo fanno arrabbiare.<br><b class="k-a">Conforti</b> (dalla seduta 2): met&agrave; punti, ma lo calmano.<br><b class="k-v">Ombre</b> (dalla seduta 3): lo spaventano.')}</p>
         <h3>&gt; ${t('v4.g.bars.h', null, 'Le barre piene')}</h3>
-        <p>${t('v4.g.bars', null, '<b class="k-t">Tristezza</b> piena: piange, vinci la seduta.<br><b class="k-r">Rabbia</b>: sale da sola a ogni turno ed &egrave; il conto alla rovescia del colpo. Piena, l\'occhio ti colpisce forte. Accanto alla barra vedi quanti turni mancano. Ogni 5 turni sale pi&ugrave; in fretta.<br><b class="k-v">Paura</b> piena: si nasconde, non ti colpisce e la Rabbia torna a zero, ma il turno dopo ti copre una carta. Una volta per seduta.')}</p>
+        <p>${t('v4.g.bars', null, '<b class="k-t">Tristezza</b> piena: piange, vinci la seduta.<br><b class="k-r">Rabbia</b>: sale da sola a ogni turno ed &egrave; il conto alla rovescia del colpo. Piena, l\'occhio ti colpisce forte. Accanto alla barra vedi quanti turni mancano. Sale di 1 nei turni 1-5, di 2 nei turni 6-10, di 3 nei turni 11-15. Al massimo un colpo per turno.<br><b class="k-v">Paura</b> piena: si nasconde, non ti colpisce e la Rabbia torna a zero, ma il turno dopo ti copre una carta. Una volta per seduta.')}</p>
         <h3>&gt; ${t('v4.g.emo.h', null, 'Le carte emozione')}</h3>
-        <p>${t('v4.g.emo', null, 'Dalla seconda seduta le compri dall\'Ottico. Sono jolly: ogni turno ne giochi <b>una</b> in pi&ugrave; dei numeri (la stellina accanto alle occhiate) e cambia i numeri del turno. Conta anche come una carta in pi&ugrave; nel gruppo del suo colore. Non ti tolgono posto in mano.')}</p>
+        <p>${t('v4.g.emo', null, 'Dalla seconda seduta le compri dall\'Ottico. Sono jolly: ogni turno ne giochi <b>una</b> in pi&ugrave; dei numeri (la stellina accanto alle occhiate) e cambia i numeri del turno. Il &laquo;gruppo +N&raquo; scritto sulla carta &egrave; gi&agrave; il totale. Non ti tolgono posto in mano (al massimo 3); a fine turno si scartano, tranne aure e Lettera.')}</p>
         <p class="muted">${t('v4.save', null, 'La partita si salva da sola tra una seduta e l\'altra.')}<br>${t('v4.keys', null, 'Tasti: 1-8 gioca una carta, spazio chiude lo sguardo, m suono.')}</p>
       </div><div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     }
@@ -2237,7 +2263,7 @@
   }
   function savedRun() {
     const r = store.get('run', null);
-    return r && r.v === 3 && Array.isArray(r.deck) && r.deck.every((c) => c.id && CARDS[c.id]) && r.emo && typeof r.luc === 'number' && r.seduta >= 1 && r.mode !== 'lost' ? r : null;
+    return r && r.v === 4 && Array.isArray(r.deck) && r.deck.every((c) => c.id && CARDS[c.id]) && r.emo && typeof r.luc === 'number' && r.seduta >= 1 && r.mode !== 'lost' ? r : null;
   }
   function continueRun() {
     const r = savedRun();
@@ -2319,7 +2345,7 @@
   const SHOP_FEATURES = ['shop', 'lenses', 'special', 'curse'];
   function maybeNews() {
     // un colore nuovo si presenta sempre: e' una regola che entra in gioco
-    if (G && !DIRECTOR && G.mode === 'play' && G.news && NEWS[G.news]) { modal = { kind: 'news', feature: G.news }; return; }
+    if (G && !DIRECTOR && (G.mode === 'play' || G.mode === 'shop') && G.news && NEWS[G.news]) { modal = { kind: 'news', feature: G.news }; return; }
     if (!G || DIRECTOR || store.get('noHelp', false)) return;
     const seen = store.get('seen', []);
     const inShop = G.mode === 'shop';
@@ -2612,29 +2638,27 @@
       const dt = Math.min(res.t, G.target) - before;
       sfx.place(Math.min(5, 1 + dt));
       if (node && dt > 0) trailTo(node, '~'.repeat(Math.min(dt, 8)));
-      // l'occhio ha pianto: breve pausa per vederlo prima della finestra
-      if (G.mode === 'won') {
-        // la carta che l'ha fatto piangere ha la sua scena
-        const ms = playCardScene(played);
-        holdFor(ms ? 1200 : 1900);
-      }
-      else if (G.mode === 'lost') holdFor(5000);
-      else if (G.mode === 'play' && !G.hand.some((_, k) => R.canPlay(G, k)) && !tut.active) {
-        // occhiate finite: l'occhio attacca da solo
-        busy = true;
-        const run = G;
-        setTimeout(() => { busy = false; if (G === run) closeBeat(); }, 1100);
-      }
+      void played;
     }
     update();
     if (res) tut.on('card');
+  }
+  // Riprendi in mano una carta scelta in questo turno (prima di chiudere lo sguardo)
+  function unplay(uid) {
+    if (!G || busy || modal || G.mode !== 'play' || tut.active) return;
+    if (R.unplay(G, uid)) { sfx.hover(2); hoverIdx = -1; hideTip(); update(); }
   }
 
   function closeBeat() {
     if (!G || G.mode !== 'play' || modal || busy) return;
     if (tut.active && tut.cur().wait !== 'beat') return;
+    const last = G.played[G.played.length - 1];
     R.endTurn(G);
-    if (G.mode !== 'play') holdFor(G.mode === 'lost' ? 5000 : 1900);
+    if (G.mode === 'won') {
+      // la carta che l'ha fatto piangere ha la sua scena
+      const ms = last ? playCardScene(last) : 0;
+      holdFor(ms ? 1200 : 1900);
+    } else if (G.mode !== 'play') holdFor(G.mode === 'lost' ? 5000 : 1900);
     update();
     tut.on('beat');
   }
@@ -3294,6 +3318,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     if (modal) return;
     if (k === ' ') { e.preventDefault(); closeBeat(); }
     else if (/^[1-9]$/.test(k)) play(+k - 1);
+    else if ((k === 'backspace' || k === 'z') && G && G.played.length) { e.preventDefault(); unplay(G.played[G.played.length - 1].uid); }
+  });
+  el.row.addEventListener('click', (e) => {
+    const n = e.target.closest('[data-unplay]');
+    if (n) unplay(+n.dataset.unplay);
   });
   window.addEventListener('resize', () => renderTut());
 

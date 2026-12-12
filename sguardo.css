@@ -1564,3 +1564,11 @@ body.calm-fx .s-end .end-z i, body.calm-fx .s-end.ready { animation: none !impor
 .news-gift .card pre.tarot { width: 130px; }
 .news-gift .card pre.tarot .pic { font-size: 4px; line-height: 4.3px; min-height: 128px; }
 .s-bottom > .s-row-wrap { position: static; grid-column: 1; grid-row: 1; justify-self: start; align-self: end; margin: 0 0 4px; max-width: 100%; z-index: auto; }
+.lg-take { font: inherit; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 3px; color: inherit; padding: 0 0.4ch; cursor: pointer; }
+.lg-take i { font-style: normal; color: var(--dim); margin-left: 0.4ch; }
+.lg-take:hover { border-color: #ff6b6b; }
+.lg-take:hover i { color: #ff6b6b; }
+.lg-row.now { white-space: normal; }
+.s-hand-col .s-bar .emo-v.dimv { color: var(--dim); font-weight: 400; font-size: 11px; }
+.shop-info { font-size: 11px; color: var(--dim); margin-top: 2px; }
+.shop-info b { color: #ffd27a; font-weight: 400; }

@@ -892,6 +892,12 @@
 
   // Barra a tacche: piena, anteprima (=) o quello che la carta toglierebbe (barrato)
   function barHtml(val, max, ghost, cls, w = 30) {
+    // barre in punti (la Tristezza): 24 tacche, ognuna vale una parte della soglia
+    if (max > 24) {
+      const k = 24 / max;
+      const v = Math.floor(val * k);
+      return barHtml(v, 24, Math.floor(clamp(val + ghost, 0, max) * k) - v, cls, w);
+    }
     const cw = Math.max(1, Math.floor((w + 1) / max) - 1);
     const next = clamp(val + ghost, 0, max);
     // a blocchi: pieno, in arrivo (lampeggia), che se ne va, vuoto
@@ -956,6 +962,8 @@
     const low = G.luc <= 3;
     let looks = '';
     for (let i = 0; i < (S.OCCHIATE || 3); i++) looks += i < G.occhiate ? '<b>(&#9673;)</b>' : '<i>(&#8255;)</i>';
+    // il posto per l'emozione del turno
+    looks += `<span class="bb-emo ${G.emoLeft > 0 ? 'on' : ''}" data-tip="${esc(t('v4.emoSlot', null, 'Ogni turno puoi giocare fino a 3 numeri e 1 emozione (2 se sono legate dal filo dorato).'))}">+ ${G.emoLeft > 0 ? '&#10022;' : '&#10023;'}</span>`;
     box.className = 'beats-big' + (low ? ' last' : '');
     document.body.classList.toggle('low-luc', low);
     box.innerHTML = `<span class="bb-label">${t('looks.left', null, 'occhiate')}</span><span class="bb-looks">${looks}</span>`;
@@ -1053,9 +1061,9 @@
       return pv && pv.hide ? `<b class="k-v warn">${t('v3.p.boom', null, 'si nasconde!')}</b>` : '';
     };
     el.bar.innerHTML = `
-      <div class="emo emo-t" tabindex="0" data-tip="${esc(t('v3.t.tip', null, 'Piena: l\'occhio piange e vinci la seduta.'))}"><span class="emo-n k-t">${esc(EMO_NAME.t())}</span><pre>${barHtml(G.emo.t, G.target, g('t'), 'k-t')}</pre><span class="emo-s">${note('t')}</span></div>
+      <div class="emo emo-t" tabindex="0" data-tip="${esc(t('v3.t.tip', null, 'Piena: l\'occhio piange e vinci la seduta.'))}"><span class="emo-n k-t">${esc(EMO_NAME.t())}</span><pre>${barHtml(G.emo.t, G.target, g('t'), 'k-t')}</pre><span class="emo-v k-t">${G.emo.t}<i>/${G.target}</i>${pv && g('t') > 0 ? ` <b class="ghost">+${g('t')}</b>` : ''}</span><span class="emo-s">${note('t')}</span></div>
       <div class="emo emo-r" tabindex="0" data-tip="${esc(t('v3.r.tip', null, 'Piena: l\'occhio esplode e ti colpisce forte.'))}"><span class="emo-n k-r">${esc(EMO_NAME.r())}</span><pre>${barHtml(G.emo.r, RAGE_MAX, g('r'), 'k-r')}</pre><span class="emo-s">${note('r')}</span></div>
-      <div class="emo emo-p" tabindex="0" data-tip="${esc(t('v3.p.tip2', null, 'Piena: l\'occhio si nasconde e salta l\'attacco (una volta per seduta).'))}"><span class="emo-n k-v">${esc(EMO_NAME.p())}</span><pre>${barHtml(G.emo.p, FEAR_MAX, g('p'), 'k-v')}</pre><span class="emo-s">${note('p')}</span></div>`;
+      <div class="emo emo-p" tabindex="0" data-tip="${esc(t('v4.p.tip', null, 'Piena: l\'occhio si nasconde e salta l\'attacco, ma il turno dopo ti copre una carta.'))}"><span class="emo-n k-v">${esc(EMO_NAME.p())}</span><pre>${barHtml(G.emo.p, FEAR_MAX, g('p'), 'k-v')}</pre><span class="emo-s">${note('p')}</span></div>`;
     el.rules.innerHTML = '';
   }
   const EMO_NAME = { t: () => t('emo.t', null, 'Tristezza'), r: () => t('emo.r', null, 'Rabbia'), p: () => t('emo.p', null, 'Paura') };
@@ -1085,11 +1093,13 @@
     const d = (k) => e[k] - (k === 'luc' ? G.luc : G.emo[k]);
     // a parole e frecce, senza numeri: Tristezza ^^ / Rabbia v
     const arrows = (n) => (n > 0 ? '&#9650;'.repeat(n) : '&#9660;'.repeat(-n));
-    for (const k of ['t', 'r', 'p']) if (d(k)) parts.push(`<b class="${k === 't' ? 'k-t' : k === 'r' ? 'k-r' : 'k-v'}">${esc(EMO_NAME[k]())} ${arrows(d(k))}</b>`);
+    if (e.pts) parts.push(`<b class="k-t">${esc(EMO_NAME.t())} +${e.pts}</b>`);
+    for (const k of ['r', 'p']) if (d(k)) parts.push(`<b class="${k === 'r' ? 'k-r' : 'k-v'}">${esc(EMO_NAME[k]())} ${arrows(d(k))}</b>`);
     if (d('luc')) parts.push(`<b class="k-a">${d('luc') > 0 ? '+' : '-'}${esc(heartsTxt(Math.abs(d('luc'))))}</b>`);
     return parts;
   }
   function cardTipHtml(c, inHand) {
+    if (inHand && G && c.uid === G.covered) return `<div class="tip-name">?</div><div class="tip-fx">${esc(t('v4.covered', null, 'L\'occhio te l\'ha coperta: puoi giocarla alla cieca.'))}</div>`;
     const d = def(c);
     let html = `<div class="tip-name k-${cardColor(c)}">${esc(d.name)}</div>`;
     html += `<div class="tip-fx">${esc(d.desc)}</div>`;
@@ -1169,7 +1179,8 @@
       const cls = [ok ? '' : 'dim', tutCards && tutCards.includes(c.uid) ? 'tut-target' : ''];
       let preview = `${i + 1}`;
       if (eyed) { cls.push('eyed'); preview = `<b class="eye-on">(o)</b> ${esc(t('v3.eyed', null, 'ti guarda'))}`; }
-      else if (G.occhiate > 0) {
+      else if (c.uid === G.covered) { cls.push('covered'); preview = `${i + 1}: ?`; }
+      else if (R.canPlay(G, i)) {
         const e = R.resolve(G, c);
         if (e.combos.length) { cls.push('combo'); preview = `${i + 1}: <b class="k-a">${esc(COMBOS[e.combos[0]].name)}</b>`; }
         else if (R.partnersOf(G, c).length) { cls.push('bond'); preview = `${i + 1}: <span class="k-a">${esc(t('v3.bond', null, 'legame'))}</span>`; }
@@ -1189,7 +1200,9 @@
     prevHand = new Set(G.hand.map((c) => c.uid));
     // la carta mostra il dorso, si gira a meta' animazione
     const back = backArtHtml();
-    el.hand.querySelectorAll('.card.drawn').forEach((n) => {
+    // la carta coperta dalla Paura resta girata
+    el.hand.querySelectorAll('.card.covered > pre').forEach((pre) => { pre.innerHTML = back; pre.classList.add('back'); });
+    el.hand.querySelectorAll('.card.drawn:not(.covered)').forEach((n) => {
       const pre = n.querySelector('pre');
       if (!pre) return;
       const front = pre.innerHTML;
@@ -1497,6 +1510,7 @@
     el.modal.classList.toggle('hidden', !kind);
     el.modal.classList.toggle('see', kind === 'settings' && cinema);
     el.modal.classList.toggle('page', kind === 'settings' && !cinema);
+    el.modal.classList.toggle('wide', kind === 'guide');
     el.modal.classList.toggle('start', kind === 'title');
     el.modal.classList.toggle('setup', kind === 'setup');
     if (!kind) return;
@@ -1745,12 +1759,14 @@
         <div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'catalog') {
       const cards = FAM_KEYS.map((f) => {
-        const ids = Object.keys(CARDS).filter((id) => CARDS[id].fam === f);
-        return `<h3>&gt; ${esc(FAM[f].sym)} ${esc(FAM[f].name)} <span class="muted">:: ${esc(FAM[f].desc)}</span></h3>` + ids.map((id) => {
+        const k = FAM[f].k;
+        const nums = [2, 5, 9].map((n) => cardHtml(mk(k + n), { cls: 'static' })).join('');
+        const emos = Object.keys(CARDS).filter((id) => CARDS[id].fam === f && CARDS[id].emo).map((id) => {
           const d = CARDS[id];
-          const when = d.starter ? t('cat.starter', null, 'nel mazzo iniziale') : t('v3.fromShop', null, 'dall\'Ottico');
-          return `<div class="cat-item">${cardHtml(mk(id), { cls: 'static' })}<div class="cat-text"><b>${esc(d.name)}</b> <span class="muted">(${when})</span><br>${esc(d.desc)}</div></div>`;
+          return `<div class="cat-item">${cardHtml(mk(id), { cls: 'static' })}<div class="cat-text"><b>${esc(d.name)}</b> <span class="muted">(${t('v4.emoCard', null, 'emozione')})</span><br>${esc(d.desc)}</div></div>`;
         }).join('');
+        return `<h3>&gt; ${esc(FAM[f].sym)} ${esc(FAM[f].name)} <span class="muted">:: ${esc(FAM[f].desc)}</span></h3>
+          <div class="cat-item cat-nums"><div class="cat-row">${nums}</div><div class="cat-text"><b>${t('v4.numsFrom', { f: esc(FAM[f].name) }, esc(FAM[f].name) + ' da 2 a 9')}</b><br>${esc(FAM[f].desc)}</div></div>${emos}`;
       }).join('');
       const combos = COMBO_KEYS.map((k) => {
         const c = COMBOS[k];
@@ -1758,24 +1774,23 @@
         return `<div class="cat-lens">${f} = <b class="k-a">${esc(c.name)}</b> :: ${esc(c.desc)}</div>`;
       }).join('') + Object.keys(MARKS).map((k) => `<div class="cat-lens"><b class="k-r">${esc(t('v3.markw', null, 'Segno'))} ${esc(MARKS[k].name)}</b> :: ${esc(MARKS[k].desc)}</div>`).join('');
       b.innerHTML = `<h2>${t('cat.title')}</h2><div class="catalog">
-        <p>${t('v3.infl', null, 'Le carte si influenzano: un\'<b>aura</b> agisce finch&eacute; la carta resta in mano, un <b>legame</b> scatta giocando due carte precise nello stesso turno, un <b>segno</b> resta sugli occhi fino a fine seduta.')}</p>
-        <h3>&gt; ${t('v3.h.bonds', null, 'Legami e segni')}</h3>${combos}
+        <p>${t('v4.catIntro', null, 'Le carte numero fanno i punti. Le carte emozione sono i jolly: cambiano i numeri giocati nello stesso turno. Due emozioni precise insieme fanno un <b>legame</b>.')}</p>
         ${cards}
+        <h3>&gt; ${t('v3.h.bonds', null, 'Legami e segni')}</h3>${combos}
       </div><div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'guide') {
       b.innerHTML = `<h2>${t('guide.title')}</h2><div class="guide">
-        <h3>&gt; ${t('v3.g.goal.h', null, 'Lo scopo')}</h3>
-        <p>${t('v3.g.goal', null, 'Fai <b class="k-t">piangere</b> l\'occhio: riempi la sua Tristezza. Lui intanto ti attacca: se la tua <b class="k-a">Lucidit&agrave;</b> arriva a zero, impazzisci e la partita finisce. La Lucidit&agrave; resta da una seduta all\'altra.')}</p>
-        <h3>&gt; ${t('v3.g.turn.h', null, 'Il turno')}</h3>
-        <p>${t('v3.g.turn', null, 'Peschi 5 carte e ne giochi fino a <b>3</b>. L\'occhio <b>fissa una carta</b> della tua mano (ha l\'occhietto <b>(o)</b> sopra): quella in questo turno non la puoi giocare. Quando hai finito, o premi <b>chiudi lo sguardo</b> (spazio), l\'occhio <b>ti attacca</b>: piu\' e\' arrabbiato, piu\' Lucidit&agrave; perdi.')}</p>
-        <h3>&gt; ${t('v3.g.bars.h', null, 'Le barre piene')}</h3>
-        <p>${t('v3.g.bars2', null, '<b class="k-t">Tristezza</b> piena: piange, vinci la seduta.<br><b class="k-r">Rabbia</b> piena: esplode, perdi tre tacche di Lucidit&agrave; e la Rabbia torna vuota.<br><b class="k-v">Paura</b> piena: si nasconde, in questo turno non ti attacca (una volta per seduta).<br>Non tirarla per le lunghe: dal settimo turno l\'occhio perde la pazienza e ogni colpo fa piu\' male. Quando piange recuperi un po\' di Lucidit&agrave;.')}</p>
-        <h3>&gt; ${t('v3.g.combo.h2', null, 'Come le carte si influenzano')}</h3>
-        <p>${t('v3.g.combo2', null, 'Ogni carta influenza le altre in un modo, scritto sotto il suo nome.<br><b>Aura</b>: finch&eacute; la tieni in mano rafforza altre carte (le carte rafforzate brillano).<br><b>Legame</b>: due carte precise giocate nello stesso turno, in qualsiasi ordine, fanno qualcosa di speciale (le carte legate sono unite da un filo).<br><b>Segno</b>: resta sugli occhi fino a fine seduta e cambia le carte giocate dopo. Uno solo alla volta. Attento: lo sguardo dell\'occhio ti puo\' bloccare proprio la carta che ti serviva.')}</p>
-        <h3>&gt; ${t('guide.h.shop')}</h3><p>${NEWS.shop.text}</p>
-        <h3>&gt; ${t('guide.h.save')}</h3><p>${t('guide.save')}</p>
-        <h3>&gt; ${t('guide.h.endless')}</h3><p>${t('guide.endless')}</p>
-        <p class="muted">${t('v3.keys', null, 'Tasti: 1-5 gioca una carta, spazio chiude lo sguardo, m suono, c modalit&agrave; cinema.')}</p>
+        <h3>&gt; ${t('v4.g.goal.h', null, 'Lo scopo')}</h3>
+        <p>${t('v4.g.goal', null, 'Fai <b class="k-t">piangere</b> l\'occhio: riempi la sua Tristezza con i punti delle tue carte. Lui intanto ti attacca: se la tua <b class="k-a">Lucidit&agrave;</b> finisce, la partita finisce.')}</p>
+        <h3>&gt; ${t('v4.g.turn.h', null, 'Il turno')}</h3>
+        <p>${t('v4.g.turn', null, 'Hai 5 numeri in mano. Ne giochi fino a <b>3</b> (le tre occhiate in alto). I numeri dello stesso colore fanno <b>gruppo</b>: il gruppo vale la somma dei numeri per quante carte ci sono. Esempio: 4 + 5 blu = 9 x 2 = <b>18</b>. L\'ordine non conta.<br>L\'occhio <b>fissa</b> una carta (ha <b>(o)</b> sopra): in questo turno non la puoi giocare. Poi premi <b>chiudi lo sguardo</b> (spazio) e l\'occhio ti attacca.')}</p>
+        <h3>&gt; ${t('v4.g.col.h', null, 'I quattro colori')}</h3>
+        <p>${t('v4.g.col', null, '<b class="k-c">Ricordi</b>: punti pieni.<br><b class="k-r">Ferite</b>: x1,5, ma lo fanno arrabbiare.<br><b class="k-a">Conforti</b>: met&agrave; punti, ma lo calmano.<br><b class="k-v">Ombre</b>: lo spaventano.')}</p>
+        <h3>&gt; ${t('v4.g.bars.h', null, 'Le barre piene')}</h3>
+        <p>${t('v4.g.bars', null, '<b class="k-t">Tristezza</b> piena: piange, vinci la seduta.<br><b class="k-r">Rabbia</b> piena: esplode e ti colpisce forte.<br><b class="k-v">Paura</b> piena: si nasconde, non ti attacca, ma il turno dopo ti copre una carta.')}</p>
+        <h3>&gt; ${t('v4.g.emo.h', null, 'Le carte emozione')}</h3>
+        <p>${t('v4.g.emo', null, 'Dalla seconda seduta le compri dall\'Ottico. Sono jolly: ogni turno ne giochi <b>una</b> in pi&ugrave; dei numeri (la stellina accanto alle occhiate) e cambia i numeri del turno. Conta anche come una carta in pi&ugrave; nel gruppo del suo colore. Non ti tolgono posto in mano.')}</p>
+        <p class="muted">${t('v4.save', null, 'La partita si salva da sola tra una seduta e l\'altra.')}<br>${t('v4.keys', null, 'Tasti: 1-8 gioca una carta, spazio chiude lo sguardo, m suono.')}</p>
       </div><div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     }
     fitModal();
@@ -1803,13 +1818,15 @@
     active: false,
     step: 0,
     steps: [
-      { text: 'Questo occhio ti giudica. Devi <b>farlo piangere</b>: riempi la sua <b>Tristezza</b>. Lui intanto ti attacca: se la tua <b>Lucidit&agrave;</b> finisce, impazzisci.', target: '#progress', button: true, say: 'first' },
-      { text: 'L\'occhio sta <b>fissando una carta</b> della tua mano: ha l\'occhietto <b>(o)</b> sopra. Quella, in questo turno, non la puoi giocare.', target: '#hand', button: true },
-      { text: 'Gioca la <b>Vecchia foto</b>: un Ricordo, fa piangere un po\'.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'foto').map((c) => c.uid) },
-      { text: 'Ora la <b>Frecciata</b>: una Ferita, fa piangere ma lo fa anche arrabbiare.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'frecciata').map((c) => c.uid) },
-      { text: 'La <b>Rabbia</b> e\' salita: piu\' e\' arrabbiato, piu\' fa male il suo attacco. Le tacche <b class="k-r">rosse</b> che lampeggiano sulla tua Lucidit&agrave; sono quelle che perderai. Gioca la <b>Pacca sulla spalla</b> per calmarlo.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'pacca').map((c) => c.uid) },
-      { text: 'Occhiate finite. Premi <b>Chiudi lo sguardo</b>: l\'occhio ti attacca e peschi carte nuove.', target: '#btn-end', wait: 'beat' },
-      { text: 'Tutto qui. Le carte unite da un <b class="k-a">filo dorato</b> si aiutano se le giochi nello stesso turno; la <b>guida</b> a sinistra spiega legami, aure e segni. Buona fortuna.', target: '#hand', button: true }
+      { text: 'Questo occhio ti giudica. Devi <b>farlo piangere</b>: riempi la sua <b>Tristezza</b> con i punti delle carte. Lui intanto ti attacca: se la tua <b>Lucidit&agrave;</b> finisce, impazzisci.', target: '#progress', button: true, say: 'first' },
+      { text: 'Le carte numero fanno punti. Quelle dello <b>stesso colore</b> giocate nello stesso turno fanno un <b>gruppo</b>, in qualsiasi ordine: il gruppo vale la <b>somma</b> dei numeri <b>per quante carte</b> ha.', target: '#hand', button: true },
+      { text: 'L\'occhio <b>blocca il numero pi&ugrave; alto</b> della tua mano: ha l\'occhietto <b>(o)</b> sopra e in questo turno non lo puoi giocare.', target: '#hand', button: true },
+      { text: 'Gioca il <b>4 dei Ricordi</b> (azzurro).', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c4').map((c) => c.uid) },
+      { text: 'Ora il <b>5 dei Ricordi</b>: il gruppo diventa (4 + 5) &times; 2 = 18.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c5').map((c) => c.uid) },
+      { text: 'Questa &egrave; una <b>carta emozione</b>: la <b>Vecchia foto</b>. Non ha numero: fa valere doppio il Ricordo pi&ugrave; alto e allunga il gruppo. Ogni turno puoi giocare <b>3 numeri e 1 emozione</b>.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'foto').map((c) => c.uid) },
+      { text: 'Il terzo numero: un <b>Conforto</b> (giallo) vale met&agrave;, ma calma la Rabbia.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'a3').map((c) => c.uid) },
+      { text: 'Hai giocato tutto. Premi <b>Chiudi lo sguardo</b>: l\'occhio ti attacca e peschi carte nuove.', target: '#btn-end', wait: 'beat' },
+      { text: 'Ultime cose: le <b class="k-r">Ferite</b> (rosse) valgono di pi&ugrave; ma lo fanno arrabbiare, e con la Rabbia piena esplode e ti colpisce forte. Le <b class="k-v">Ombre</b> (viola) lo spaventano: con la Paura piena si nasconde e non ti attacca. Le emozioni nuove le compri tra una seduta e l\'altra. Buona fortuna.', target: '#hand', button: true }
     ],
     start() { this.active = true; this.step = 0; },
     cur() { return this.steps[this.step]; },
@@ -2173,7 +2190,7 @@
   }
   function savedRun() {
     const r = store.get('run', null);
-    return r && Array.isArray(r.deck) && r.deck.every((c) => c.id && CARDS[c.id]) && r.emo && typeof r.luc === 'number' && r.seduta >= 1 && r.mode !== 'lost' ? r : null;
+    return r && r.v === 2 && Array.isArray(r.deck) && r.deck.every((c) => c.id && CARDS[c.id]) && r.emo && typeof r.luc === 'number' && r.seduta >= 1 && r.mode !== 'lost' ? r : null;
   }
   function continueRun() {
     const r = savedRun();
@@ -2384,13 +2401,16 @@
     reaction = null;
     if (withTut) {
       // Prima mano preparata per la guida
-      const want = ['foto', 'frecciata', 'pacca', 'ombra', 'infanzia'];
-      const all = G.drawPile.concat(G.hand, G.discard);
+      const foto = mk('foto');
+      G.deck.push(foto);
+      const want = ['c4', 'c5', 'foto', 'r5', 'a3', 'v4'];
+      const all = G.drawPile.concat(G.hand, G.discard, [foto]);
       const hand = want.map((id) => all.find((k) => k.id === id));
       G.hand = hand;
       G.discard = [];
       G.drawPile = S.shuffle(all.filter((k) => !hand.includes(k)));
       G.gaze = hand[3].uid;
+      G.covered = null;
       tut.start();
     } else {
       tut.active = false;
@@ -2441,6 +2461,13 @@
   const SCENE_MS = 4600;
   let scene = null;
   function sceneOn() { return eyeSet.scenes !== false && !DIRECTOR && !tut.active; }
+  // le carte numero non hanno una frase loro: usano quella della famiglia
+  const FAM_LINE = {
+    ricordi: 'Bastava contare i giorni passati.',
+    ferite: 'Ogni numero era un taglio.',
+    conforti: 'Piano. Uno alla volta.',
+    ombre: 'Al buio i numeri crescono.'
+  };
   function playCardScene(card) {
     if (!card || !ArteC || !sceneOn()) return 0;
     const d = def(card);
@@ -2455,7 +2482,7 @@
     document.body.appendChild(v);
     const art = v.querySelector('.cs-art');
     const lineEl = v.querySelector('.cs-line');
-    const line = t('scene.' + id, null, SCENE_LINES[id] || '');
+    const line = t('scene.' + id, null, SCENE_LINES[id] || FAM_LINE[fam] || '');
     const t0 = performance.now();
     let step = 0;
     const tick = () => {
@@ -2543,7 +2570,7 @@
         holdFor(ms ? 1200 : 1900);
       }
       else if (G.mode === 'lost') holdFor(5000);
-      else if (G.mode === 'play' && G.occhiate === 0 && !tut.active) {
+      else if (G.mode === 'play' && !G.hand.some((_, k) => R.canPlay(G, k)) && !tut.active) {
         // occhiate finite: l'occhio attacca da solo
         busy = true;
         const run = G;

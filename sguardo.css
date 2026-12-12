@@ -1525,3 +1525,19 @@ body.calm-fx .s-end .end-z i, body.calm-fx .s-end.ready { animation: none !impor
 .card-tip.side { width: min(36ch, 26vw); max-width: none; text-align: left; }
 /* menu: una voce sotto l'altra */
 .s-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2em; }
+
+/* numeri e carte emozione */
+.s-hand-col .s-bar .emo-v { font-size: 12px; font-weight: 700; white-space: nowrap; min-width: 9ch; }
+.s-hand-col .s-bar .emo-v i { color: var(--dim); font-weight: 400; }
+.s-hand-col .s-bar .emo-v .ghost { color: #ffd27a; }
+.beats-big .bb-emo { color: #3a4252; font-size: 15px; margin-left: 0.6ch; cursor: help; }
+.beats-big .bb-emo.on { color: var(--k-a); text-shadow: 0 0 10px currentColor; }
+.s-hand .card.covered pre { filter: saturate(0.4) brightness(0.8); }
+.cat-item.cat-nums .cat-row { display: flex; gap: 6px; }
+.cat-item.cat-nums .card pre.tarot { width: 96px; }
+.cat-item.cat-nums .card pre.tarot .pic { font-size: 3px; line-height: 3.2px; min-height: 96px; }
+.s-modal.wide .s-modal-box { width: min(1180px, 94vw); max-width: min(1180px, 94vw); box-sizing: border-box; }
+.s-modal.wide .guide { column-count: 2; column-gap: 6ch; max-width: none; margin: 0 1ch; }
+.s-modal.wide .guide h3 { break-after: avoid; }
+.s-modal.wide .guide p { break-inside: avoid; }
+@media (max-width: 1000px) { .s-modal.wide .guide { column-count: 1; } }

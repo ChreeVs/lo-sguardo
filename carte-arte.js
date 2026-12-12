@@ -714,6 +714,58 @@
       return html;
     }).join('\n');
   }
+  /* ---------------- CARTE NUMERO: la cifra grande che respira, con un motivo della famiglia ---------------- */
+  const NUMRX = /^([crav])([2-9])$/;
+  let numCtx = null;
+  function numLayer() {
+    if (!numCtx) { const cv = document.createElement('canvas'); cv.width = W; cv.height = H; numCtx = cv.getContext('2d'); }
+    return numCtx;
+  }
+  function numDraw(id) {
+    const m = NUMRX.exec(id);
+    const fam = m[1];
+    const n = m[2];
+    return function (c, t) {
+      // motivo di fondo, tenue
+      c.save();
+      if (fam === 'c') { // Ricordi: cerchi come una vecchia foto che sbiadisce
+        for (let k = 0; k < 4; k++) { c.strokeStyle = `rgba(255,255,255,${0.10 - k * 0.02})`; c.lineWidth = 3; ell(c, 100, 120, 60 + k * 18 + 4 * Math.sin(t * 0.8 + k), 74 + k * 18); c.stroke(); }
+      } else if (fam === 'r') { // Ferite: tagli che pulsano
+        for (let k = 0; k < 5; k++) { const y = 40 + k * 40 + 6 * Math.sin(t + k); line(c, 10, y, 190, y - 30, 2, `rgba(255,255,255,${0.08 + 0.05 * Math.sin(t * 2 + k)})`); }
+      } else if (fam === 'a') { // Conforti: un alone caldo che respira
+        c.fillStyle = rg(c, 100, 120, 10, 110 + 8 * Math.sin(t * 0.9), 'rgba(255,255,255,0.22)', 'rgba(0,0,0,0)'); c.fillRect(0, 0, W, H);
+      } else { // Ombre: fumo che sale
+        for (let k = 0; k < 6; k++) { const x = 20 + k * 32; const y = 230 - ((t * 22 + k * 37) % 230); c.fillStyle = 'rgba(255,255,255,0.07)'; ell(c, x + 8 * Math.sin(t + k), y, 16, 26); c.fill(); }
+      }
+      c.restore();
+      // la cifra: disegnata a parte, cosi' il riflesso resta solo sulla cifra
+      const bob = 3 * Math.sin(t * 1.3);
+      const o = numLayer();
+      o.clearRect(0, 0, W, H);
+      o.save();
+      o.textAlign = 'center';
+      o.textBaseline = 'middle';
+      o.font = 'bold 196px Georgia, "Times New Roman", serif';
+      o.lineWidth = 10;
+      o.strokeStyle = '#2a2a2a';
+      o.strokeText(n, 100, 128 + bob);
+      const g = o.createLinearGradient(0, 30, 0, 220);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#cfcfcf'); g.addColorStop(1, '#7a7a7a');
+      o.fillStyle = g;
+      o.fillText(n, 100, 128 + bob);
+      o.globalCompositeOperation = 'source-atop';
+      const sx = ((t * 40) % 320) - 60;
+      o.fillStyle = 'rgba(255,255,255,0.55)';
+      o.beginPath(); o.moveTo(sx, 0); o.lineTo(sx + 26, 0); o.lineTo(sx - 34, H); o.lineTo(sx - 60, H); o.fill();
+      o.restore();
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.drawImage(o.canvas, 0, 0);
+      c.restore();
+    };
+  }
+  const drawOf = (id) => DRAW[id] || (NUMRX.test(id) ? numDraw(id) : DRAW.dorso);
+
   const cache = new Map();
   function html(id, t, cols, rows, rgb) {
     const key = `${id}|${t.toFixed(2)}|${cols}|${rows}|${rgb}`;
@@ -721,7 +773,7 @@
     if (cache.size > 200) cache.clear();
     const c = canvas();
     bg(c);
-    (DRAW[id] || DRAW.dorso)(c, t);
+    drawOf(id)(c, t);
     bg2(c);
     const data = c.getImageData(0, 0, W, H).data;
     const out = toHtml(grid(data, cols, rows), rgb);
@@ -729,7 +781,7 @@
     return out;
   }
   function bg2(c) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.setLineDash([]); }
-  function draw(id, c, t) { bg(c); (DRAW[id] || DRAW.dorso)(c, t); bg2(c); }
+  function draw(id, c, t) { bg(c); drawOf(id)(c, t); bg2(c); }
 
   window.CarteArte = { W, H, draw, html, ids: Object.keys(DRAW) };
 })();

@@ -44,11 +44,12 @@
   const MAX_LEVEL = 1;
   // Manopole del bilanciamento (provate con strumenti/bilanciamento.js)
   const TUNE = {
-    atkDiv: 3, // attacco = 1 + Rabbia / atkDiv
-    impatient: 7, // dal turno 7 di una seduta l'occhio perde la pazienza: +1 al colpo per ogni turno in piu'
-    base: 1, // colpo minimo a fine turno
-    winHeal: 2, // Lucidita' che recuperi quando l'occhio piange
-    t0: 50, // Tristezza da riempire alla prima seduta
+    rageTick: 1, // la Rabbia sale da sola di tanto a ogni fine turno: e' il conto alla rovescia del colpo
+    keepRage: true, // la Rabbia resta da una seduta all'altra
+    impatient: 5, // ogni 5 turni della seduta la Rabbia sale di 1 in piu' a turno (non si puo' tirarla per le lunghe)
+    boom: 4, // il colpo quando la Rabbia e' piena
+    winHeal: 1, // Lucidita' che recuperi quando l'occhio piange
+    t0: 75, // Tristezza da riempire alla prima seduta
     tGrow: 1.16, // +16% a ogni seduta
     tAdd: 6,
     redMul: 1.5, redMulHalf: 2, // Ferite: x1,5 (x2 se la Rabbia era oltre meta' a inizio turno)
@@ -87,7 +88,7 @@
   const MARKS = {
     crepa: { name: 'Crepa', desc: 'Per tutta la seduta le Ferite valgono +3.' },
     calma: { name: 'Calma', desc: 'Ogni carta che alza la Rabbia la alza di 1 in meno.' },
-    fiducia: { name: 'Fiducia', desc: 'Quando l\'occhio blocca una carta, recuperi un po\' di Lucidita\'.' }
+    fiducia: { name: 'Fiducia', desc: 'I colpi dell\'occhio fanno 2 in meno.' }
   };
 
   // Attacco dell'occhio a fine turno: dipende dalla Rabbia
@@ -95,7 +96,8 @@
     nascosto: { name: 'Si nasconde', desc: 'Ha troppa paura: questo turno non ti attacca.' },
     osserva: { name: 'Ti osserva', desc: 'Uno sguardo freddo.' },
     fissa: { name: 'Ti fissa', desc: 'Uno sguardo che pesa.' },
-    fulmina: { name: 'Ti fulmina', desc: 'E\' furioso: fa male.' }
+    fulmina: { name: 'Ti fulmina', desc: 'E\' furioso: fa male.' },
+    colpo: { name: 'Esplode', desc: 'La Rabbia e\' piena: ti colpisce forte.' }
   };
 
   // Le carte: ogni carta fa una cosa sola. Effetti in tacche (t/r/p/luc), mai numeri sulla carta.
@@ -188,7 +190,7 @@
     carezza: { hint: 'Calma e cura', desc: 'Lo calma molto e ti ridà un po\' di Lucidita\'. Il gruppo dei Conforti conta una carta in piu\'.', cnt: { conforti: 1 }, dr: -3, luc: 1, price: 4 },
     ninna: { hint: 'Conforti a punti pieni', desc: 'In questo turno i Conforti valgono a punti pieni e il loro gruppo conta una carta in piu\'. Toglie tutta la Paura.', cnt: { conforti: 1 }, full: 'conforti', pZero: true, price: 3 },
     respiro: { hint: 'Segno: Calma', desc: 'Ti ridà un po\' di Lucidita\'. Lascia il segno Calma: ogni carta che alza la Rabbia la alza di 1 in meno.', mark: 'calma', luc: 1, price: 4 },
-    promessa: { hint: 'Segno: Fiducia', desc: 'Lo calma un po\'. Lascia il segno Fiducia: a ogni turno, quando l\'occhio blocca una carta, recuperi un po\' di Lucidita\'.', mark: 'fiducia', dr: -1, price: 4 },
+    promessa: { hint: 'Segno: Fiducia', desc: 'Lo calma un po\'. Lascia il segno Fiducia: per tutta la seduta i colpi dell\'occhio fanno 2 in meno.', mark: 'fiducia', dr: -1, price: 4 },
     silenzio: { hint: 'Non occupa posto', desc: 'Si gioca in piu\', senza occupare posto: svuota Rabbia e Paura e ti fa respirare.', free: true, rZero: true, pZero: true, luc: 1, price: 4 },
     ombra: { hint: 'Aura: protegge le vicine', desc: 'Finche\' resta in mano, l\'occhio non puo\' bloccare le carte accanto a lei. Giocata, lo spaventa un po\'.', aura: { shield: true }, dp: 1, price: 3 },
     sussurro: { hint: 'Ombre: +1 carta nel gruppo', desc: 'Il gruppo delle Ombre conta una carta in piu\'. Lo spaventa molto.', cnt: { ombre: 1 }, dp: 2, price: 3 },
@@ -214,7 +216,13 @@
   }
 
   // Mazzo iniziale: solo numeri. Le emozioni arrivano dal negozio, dalla seconda seduta
-  const STARTER = ['c2', 'c3', 'c4', 'c5', 'r3', 'r5', 'v2', 'v4', 'a2', 'a3'];
+  // Si parte con due colori; gli altri arrivano in regalo nelle sedute dopo
+  const STARTER = ['c2', 'c3', 'c4', 'c5', 'r3', 'r4', 'r5', 'r6'];
+  const UNLOCKS = [
+    { fam: 'conforti', at: 2, gift: ['a2', 'a4'] },
+    { fam: 'ombre', at: 3, gift: ['v3', 'v4'] }
+  ];
+  const START_FAMS = ['ricordi', 'ferite'];
 
   // Cose che la versione precedente aveva e questa no (vuote, cosi' l'interfaccia non si rompe)
   const LENSES = {};
@@ -310,7 +318,7 @@
         seduta: 0, target: 0, deck: STARTER.map(mk), drawPile: [], hand: [], discard: [], played: [],
         emo: { t: 0, r: 0, p: 0 }, luc: LUC_MAX, lacrime: 0, mode: 'play', shop: null, removedThisShop: false,
         stats: { cards: 0, combos: 0, explosions: 0, hides: 0, turns: 0, damage: 0 },
-        level: 1, eye: 'occhio', lenses: [], v: 2
+        level: 1, eye: 'occhio', lenses: [], v: 3, log: [], fams: START_FAMS.slice(), news: null
       };
       R.startSeduta(G, 1);
       return G;
@@ -318,8 +326,13 @@
 
     startSeduta(G, n) {
       G.seduta = n;
+      // un colore nuovo: arriva in regalo nel mazzo
+      G.news = null;
+      for (const u of UNLOCKS) {
+        if (n >= u.at && !G.fams.includes(u.fam)) { G.fams.push(u.fam); G.deck.push(...u.gift.map(mk)); G.news = u.fam; }
+      }
       G.target = R.targetOf(G, n);
-      G.emo = { t: 0, r: 0, p: 0 };
+      G.emo = { t: 0, r: TUNE.keepRage ? Math.min((G.emo && G.emo.r) || 0, RAGE_MAX - 1) : 0, p: 0 };
       G.turno = 0;
       G.drawPile = shuffle(G.deck.slice());
       G.hand = [];
@@ -327,12 +340,14 @@
       G.played = [];
       G.mark = null;
       G.coverNext = false;
+      G.hideUsed = false;
       G.mode = 'play';
       R.startTurn(G);
     },
 
     startTurn(G) {
       G.turno++;
+      G.turnBoom = 0;
       G.hidden = false;
       G.played = [];
       G.combosDone = [];
@@ -351,7 +366,6 @@
       }
       // segno Fiducia: quando l'occhio blocca una carta, recuperi Lucidita'
       G.trust = 0;
-      if (G.mark === 'fiducia' && G.gaze && G.luc < LUC_MAX) { G.luc = Math.min(LUC_MAX, G.luc + 1); G.trust = 1; }
     },
 
     // Peschi finche' hai 5 numeri in mano (le emozioni si aggiungono, fino a 8 carte)
@@ -498,7 +512,7 @@
       e.groups = after;
       e.win = e.t >= G.target;
       e.explode = !e.win && e.r >= RAGE_MAX;
-      e.hide = !e.win && !e.explode && e.p >= FEAR_MAX && !G.hidden;
+      e.hide = !e.win && !e.explode && e.p >= FEAR_MAX && !G.hidden && !G.hideUsed;
       return e;
     },
 
@@ -542,40 +556,62 @@
 
     // Rabbia piena: esplode, ti colpisce forte e si sfoga
     explode(G) {
-      G.luc = Math.max(0, G.luc - EXPLODE_DMG);
+      const dmg = R.boomDmg(G);
+      G.turnBoom = (G.turnBoom || 0) + dmg;
+      G.luc = Math.max(0, G.luc - dmg);
       G.emo.r = 0;
       G.stats.explosions++;
-      G.stats.damage += EXPLODE_DMG;
-      R.fx('explode', EXPLODE_DMG);
+      G.stats.damage += dmg;
+      R.fx('explode', dmg);
+    },
+    // il colpo forte (la Pacca sulla spalla in mano lo attutisce)
+    boomDmg(G) {
+      const soft = (G.hand || []).reduce((m, c) => Math.max(m, def(c).aura && def(c).aura.attack ? -def(c).aura.attack : 0), 0);
+      return Math.max(1, TUNE.boom - soft - (G.mark === 'fiducia' ? 2 : 0));
+    },
+    // turni che mancano al colpo (contando questo)
+    tickOf(G, tu) { return TUNE.rageTick + Math.floor(((tu || G.turno || 1) - 1) / TUNE.impatient); },
+    turnsToBoom(G) {
+      let r = G.emo.r, n = 0, tu = G.turno || 1;
+      while (r < RAGE_MAX && n < 20) { r += R.tickOf(G, tu); tu++; n++; }
+      return Math.max(1, n);
     },
     // Paura piena: si nasconde, questo turno non attacca e nel turno dopo ti copre una carta
     hide(G) {
       G.hidden = true;
+      G.hideUsed = true; // una volta per seduta
       G.coverNext = true;
       G.emo.p = 0;
+      G.emo.r = 0; // si nasconde e la carica riparte da zero
       G.stats.hides++;
       R.fx('hide');
     },
 
-    // L'attacco che arrivera' a fine turno
+    // Cosa fa l'occhio a fine turno: la Rabbia sale; se si riempie, ti colpisce forte
     attackOf(G) {
       if (G.hidden) return { id: 'nascosto', dmg: 0 };
-      // la Pacca sulla spalla in mano attutisce il colpo (ma non sotto un colpo)
-      const soft = (G.hand || []).reduce((m, c) => Math.max(m, def(c).aura && def(c).aura.attack ? -def(c).aura.attack : 0), 0);
-      // dopo qualche turno perde la pazienza: ogni turno in piu' fa piu' male
-      const late = Math.max(0, (G.turno || 1) - TUNE.impatient + 1);
-      const raw = TUNE.base + Math.floor(G.emo.r / TUNE.atkDiv) + late;
-      const dmg = Math.max(Math.min(1, raw), raw - soft);
-      return { id: dmg <= 1 ? 'osserva' : dmg === 2 ? 'fissa' : 'fulmina', dmg, late };
+      const tick = R.tickOf(G);
+      if (G.emo.r + tick >= RAGE_MAX) return { id: 'colpo', dmg: R.boomDmg(G), boom: true };
+      return { id: 'osserva', dmg: 0, tick };
+    },
+
+    // cronologia: una riga per turno (carte giocate, punti fatti, cosa ha fatto l'occhio)
+    logTurn(G, ev, dmg) {
+      if (!G.log) G.log = [];
+      G.log.push({ s: G.seduta, n: G.turno, ids: G.played.map((c) => c.id), pts: G.emo.t - ((G.turnStart && G.turnStart.t) || 0), combos: (G.combosDone || []).slice(), ev: ev || null, dmg: dmg || 0, mid: G.turnBoom || 0 });
+      if (G.log.length > 40) G.log.splice(0, G.log.length - 40);
     },
 
     endTurn(G) {
       if (G.mode !== 'play') return;
       const a = R.attackOf(G);
+      R.logTurn(G, a.boom ? 'boom' : G.hidden ? 'hide' : null, a.dmg);
+      if (!G.hidden) G.emo.r = Math.min(RAGE_MAX, G.emo.r + R.tickOf(G));
+      if (a.boom) { G.emo.r = 0; G.stats.explosions++; }
       G.luc = Math.max(0, G.luc - a.dmg);
       G.stats.damage += a.dmg;
       G.stats.turns++;
-      R.fx('attack', a);
+      R.fx(a.boom ? 'explode' : 'attack', a.boom ? a.dmg : a);
       // la Lettera mai spedita resta in mano e cresce
       const kept = G.hand.filter((c) => def(c).keep);
       for (const c of kept) c.grow = (c.grow || 0) + 1;
@@ -593,6 +629,7 @@
     },
 
     win(G) {
+      R.logTurn(G, 'win');
       G.mode = 'won';
       G.discard.push(...G.played, ...G.hand);
       G.played = [];
@@ -610,11 +647,13 @@
 
     /* ---- Il negozio: due numeri (sempre piu' alti) e due emozioni ---- */
     makeShop(G) {
-      const emos = shuffle(Object.keys(JOLLY).slice()).slice(0, 2);
+      const fams = G.fams || FAM_KEYS;
+      const emos = shuffle(Object.keys(JOLLY).filter((id) => fams.includes(CARDS[id].fam))).slice(0, 2);
       const nums = [];
       const lo = Math.min(7, 3 + Math.floor(G.seduta / 3));
+      const keys = Object.keys(NUM_FAM).filter((k) => fams.includes(NUM_FAM[k]));
       while (nums.length < 2) {
-        const id = pick(Object.keys(NUM_FAM)) + Math.min(9, lo + Math.floor(rnd() * 4));
+        const id = pick(keys) + Math.min(9, lo + Math.floor(rnd() * 4));
         if (!nums.includes(id)) nums.push(id);
       }
       const items = nums.concat(emos).map((id) => ({ type: 'card', card: mk(id), price: CARDS[id].price }));
@@ -689,7 +728,7 @@
     const a = R.attackOf(G);
     const lucAfter = G.luc - a.dmg;
     if (lucAfter <= 0) return -1e5;
-    return prog * 100 - (G0.luc - lucAfter) * 9 * (LUC_MAX / (lucAfter + 2)) - G.emo.r * 1.5 + (G.hidden ? 4 : 0);
+    return prog * 100 - (G0.luc - lucAfter) * 9 * (LUC_MAX / (lucAfter + 2)) - G.emo.r * 3 + (G.hidden ? 4 : 0);
   }
   // tutte le sequenze di carte giocabili (al massimo 3 numeri + emozioni)
   function botTurn(G, naive) {
@@ -775,7 +814,7 @@
 
   const API = {
     R, CARDS, FAM, FAM_KEYS, EMO, COMBOS, COMBO_KEYS, MARKS, ATTACKS, LENSES, LENS_LOCK, EYES, EYE_ORDER, FEATURES,
-    HAND, HAND_CAP, OCCHIATE, EMO_SLOTS, LUC_MAX, RAGE_MAX, FEAR_MAX, EXPLODE_DMG, MAX_LEVEL, STARTER, TUNE,
+    HAND, HAND_CAP, OCCHIATE, EMO_SLOTS, LUC_MAX, RAGE_MAX, FEAR_MAX, EXPLODE_DMG, MAX_LEVEL, STARTER, TUNE, UNLOCKS, START_FAMS,
     targetFor, mk, def, isNum, isEmo, JOLLY, NUM_FAM, pick, shuffle, clamp, simulate, setRandom(f) { rnd = f; }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

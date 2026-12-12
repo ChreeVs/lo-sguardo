@@ -1,7 +1,7 @@
 /* LO SGUARDO — simulazioni di bilanciamento (numeri + carte emozione)
    node strumenti/bilanciamento.js [partite] [base|carte]
    Il giocatore automatico attento prova tutte le combinazioni di carte del turno e tiene la migliore;
-   quello ingenuo gioca i numeri piu' alti. Le manopole sono in TUNE dentro sguardo-regole.js. */
+   quello ingenuo gioca i numeri piu' alti. (Le partite lunghe sono lente: per prove veloci usa 30 partite.) Le manopole sono in TUNE dentro sguardo-regole.js. */
 'use strict';
 const S = require('../sguardo-regole.js');
 const N = +process.argv[2] || 200;

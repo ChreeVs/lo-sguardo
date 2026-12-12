@@ -1610,3 +1610,61 @@ body.calm-fx.seen-end .s-modal-box { animation: fadein-modal 0.8s ease both; }
 .s-end .end-txt { white-space: normal; max-width: 7ch; line-height: 1.12; text-align: left; }
 .s-end kbd { display: none; }
 .s-right { margin: 0 0 10px; }
+
+/* ======================================================================
+   Versione definitiva (dic 2026): la FILA da 5 posti sopra la mano,
+   in alto al centro lo Sguardo dell'occhio e la Rabbia
+   ====================================================================== */
+.s-top .beats-big.sg-box { gap: 5px; padding: 4px 4ch 12px; align-items: stretch; }
+.sg-line, .rg-line { display: flex; align-items: center; gap: 1.2ch; white-space: nowrap; cursor: help; }
+.sg-line .bb-label, .rg-line .bb-label { width: 8ch; text-align: right; font-weight: 700; }
+.sg-bar, .rg-bar { margin: 0; line-height: 1; letter-spacing: 0; background: none !important; }
+.sg-bar { font-size: 16px; color: var(--k-t); text-shadow: 0 0 8px rgba(111, 168, 255, 0.5); }
+.rg-bar { font-size: 14px; }
+.sg-bar i, .rg-bar i { color: #232a36; font-style: normal; }
+.sg-bar b.cut { color: #ffd27a; text-shadow: none; animation: blinkt 0.9s steps(2) infinite; }
+.rg-bar .ghost { color: #ffd27a; opacity: 0.75; animation: blinkt 0.9s steps(2) infinite; }
+.rg-bar s.gone { color: #6a7385; text-decoration: none; animation: blinkt 0.9s steps(2) infinite; }
+.sg-v { min-width: 10ch; font-weight: 700; font-size: 14px; }
+.sg-v .ghost { color: #ffd27a; }
+.rg-line .emo-v { min-width: 10ch; font-size: 12px; }
+.sg-line .warn, .rg-line .warn { animation: blinkt 0.5s steps(2) infinite; }
+body.calm-fx .sg-bar b.cut, body.calm-fx .rg-bar .ghost { animation: none; }
+
+.s-hand-col .s-progress { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.s-slots { display: flex; gap: 12px; justify-content: center; align-items: flex-end; }
+.s-slots:empty { display: none; }
+.s-slots .slot { position: relative; display: flex; flex-direction: column; align-items: center; }
+.s-slots .card { zoom: var(--sz, 0.6); margin: 0; }
+.s-slots .card .pv { font-size: 21px; min-height: 1.4em; color: var(--ink); white-space: nowrap; }
+.s-slots .card .pv b { color: #fff; }
+.s-slots .card.in-row { cursor: pointer; }
+.s-slots .card.in-row:hover pre { box-shadow: 0 0 0 2px rgba(255, 92, 108, 0.55); }
+.s-slots .card.locked { cursor: default; }
+.s-slots .card.locked pre { box-shadow: 0 0 0 2px rgba(242, 184, 75, 0.6); }
+.s-slots .card.turned.k-turn-r pre { box-shadow: 0 0 0 3px var(--k-r); }
+.s-slots .card.turned.k-turn-c pre { box-shadow: 0 0 0 3px var(--k-c); }
+.s-slots .slot-ph { cursor: default; position: relative; }
+.s-slots .slot-ph pre { visibility: hidden; }
+.s-slots .slot-ph::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; top: 1.4em; margin-top: 21px;
+  border: 2px dashed rgba(200, 205, 222, 0.22); border-radius: 10px; background: rgba(5, 6, 10, 0.55);
+}
+.s-slots .slot-ph .slot-n { position: absolute; left: 0; right: 0; bottom: 0; top: 1.4em; display: flex; align-items: center; justify-content: center; font-size: 64px; color: #2b3240; z-index: 1; margin-top: 21px; }
+.s-slots .slot-ph .pv .ghost { color: #ffd27a; animation: blinkt 0.9s steps(2) infinite; }
+.s-slots .slot.drop-on .card pre, .s-slots .slot.drop-on .slot-ph::after { box-shadow: 0 0 0 3px var(--k-a), 0 0 22px rgba(242, 184, 75, 0.5); border-color: var(--k-a); }
+.s-slots .slot.fire .card { animation: fire 0.4s ease-out; }
+.s-slots .slot.fire .card pre { box-shadow: 0 0 26px rgba(255, 255, 255, 0.55); }
+.s-slots.nope { animation: nope 0.35s ease-out; }
+@keyframes nope { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.s-hand-col .s-bar { display: block; margin-top: 2px; }
+.row-total { font-size: 13px; text-align: center; white-space: nowrap; }
+.row-total .rt { font-size: 16px; }
+.row-total .warn { animation: blinkt 0.5s steps(2) infinite; }
+.s-hand-col .s-hand { padding-top: 26px; }
+.s-hand .card.row-full { opacity: 0.75; }
+body.is-dragging .s-slots .slot-ph::after { border-color: rgba(242, 184, 75, 0.45); }
+.s-slots .slot-ph::after { background: rgba(5, 6, 10, 0.86); }
+.s-top .beats-big.sg-box { background: radial-gradient(ellipse at 50% 40%, rgba(5, 6, 10, 0.95) 0%, rgba(5, 6, 10, 0.85) 55%, rgba(5, 6, 10, 0) 80%); }
+.s-slots .card { zoom: var(--sz, 0.54); }
+@media (max-height: 820px) { .s-slots .card { zoom: 0.48; } .s-slots .card .pv { font-size: 23px; } }

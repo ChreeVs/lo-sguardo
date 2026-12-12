@@ -41,6 +41,8 @@
   const S = window.SguardoRegole;
   const { R, CARDS, FAM, FAM_KEYS, COMBOS, COMBO_KEYS, MARKS, ATTACKS, LENSES, LENS_LOCK, EYES, EYE_ORDER, FEATURES,
     LUC_MAX, RAGE_MAX, FEAR_MAX, EXPLODE_DMG, MAX_LEVEL, mk, def, isNum } = S;
+  const ROW_MAX = S.ROW_MAX || 5;
+  const KINDS = S.KINDS || {};
   // Parti della versione precedente che questa non ha piu' (restano vuote)
   const BOSSES = {};
   const INTENTS = {};
@@ -50,6 +52,14 @@
 
   // Novita': ogni regola si spiega una volta, quando entra in gioco
   const NEWS = {
+    jolly1: {
+      title: 'Arrivano i jolly',
+      text: 'Dall\'Ottico adesso trovi i <b class="k-a">jolly</b>: carte senza numero che <b>non rompono la catena</b>. Moltiplicano i punti, calmano la <b class="k-r">Rabbia</b> o ti ridanno Lucidit&agrave;. Questo &egrave; in regalo: la <b>Vecchia foto</b> fa valere doppio il numero subito dopo di lei.<br>Due jolly precisi nella stessa fila fanno un <b class="k-a">legame</b>: un effetto in pi&ugrave;.'
+    },
+    jolly2: {
+      title: 'Nuovi jolly',
+      text: 'Arrivano i jolly che cambiano la <b>catena</b> (Lettera, Specchio, Sussurro, Ricordo d\'infanzia) e quelli che ti danno <b>carte</b> (Diario, Ombra, Distrazione). In regalo la <b>Lettera mai spedita</b>: vale 5 e prende il colore del numero prima, cos&igrave; la catena continua.'
+    },
     conforti: {
       title: 'Arrivano i Conforti',
       text: 'Nel tuo mazzo entrano due <b class="k-a">Conforti</b> (gialli). Valgono met&agrave; punti, ma ognuno <b>calma la Rabbia</b> di una tacca: allontanano il colpo dell\'occhio.'
@@ -335,16 +345,15 @@
     if (!G) return 'neutro';
     if (G.mode === 'won' || G.mode === 'victory') return 'crollo';
     if (G.mode !== 'play') return 'neutro';
-    // l'espressione segue l'emozione che domina
+    // l'espressione segue lo Sguardo che gli resta e la Rabbia
     const sad = R.progress(G);
     const rage = G.emo.r / RAGE_MAX;
-    const fear = G.emo.p / FEAR_MAX;
-    if (G.hidden) return simTime % 2.6 < 0.4 ? 'paura' : 'nascosto';
     if (rage >= 0.8) return 'furia';
     if (sad >= 0.75) return 'piange';
     if (rage >= 0.5) return 'arrabbiato';
-    if (fear >= 0.5) return 'paura';
-    if (fear >= 0.3 || sad >= 0.45) return 'nervoso';
+    if (sad >= 0.45) return 'nervoso';
+    // la fila che stai preparando lo preoccupa
+    if (G.row && G.row.length && R.attackOf(G).pts >= R.left(G) * 0.5) return 'nervoso';
     if (sad < 0.15 && G.turno === 1) return 'allegro';
     return 'fissa';
   }
@@ -352,9 +361,8 @@
   let fearOn = false;
   function lethalNow() {
     if (!G || G.mode !== 'play' || cinema || busy) return false;
-    const c = hoverIdx >= 0 ? G.hand[hoverIdx] : null;
-    if (!c || !R.canPlay(G, hoverIdx)) return false;
-    return R.resolve(G, c).win;
+    const pv = previewEff();
+    return !!(pv && pv.win);
   }
 
   function currentExpr() {
@@ -840,8 +848,11 @@
   function cardArtHtml(card) {
     const d = def(card);
     const k = FAM[d.fam].k;
-    const sym = FAM[d.fam].sym;
-    return `<span class="hd k-${k}">${esc(sym + ' ' + FAM[d.fam].one.toUpperCase() + ' ' + sym)}</span>` +
+    // i jolly mostrano in cima il loro tipo (Moltiplica, Rabbia, Catena...)
+    const kd = d.kind && KINDS[d.kind];
+    const sym = kd ? kd.sym : FAM[d.fam].sym;
+    const head = kd ? kd.name : FAM[d.fam].one;
+    return `<span class="hd k-${k}">${esc(sym + ' ' + head.toUpperCase() + ' ' + sym)}</span>` +
       `<span class="pic">${picHtml(card)}</span>` +
       `<span class="nm">${esc(d.name.toUpperCase())}</span>` +
       (d.hint ? `<span class="inf">${esc(d.hint)}</span>` : '');
@@ -980,32 +991,47 @@
     if (box) box.innerHTML = '';
   }
 
-  // In alto: le occhiate rimaste (al centro) e la tua Lucidita' (a destra)
+  // In alto al centro: lo Sguardo dell'occhio (la sua vita) e la Rabbia; a destra la tua Lucidita'
+  const COL_K = { blu: 'c', rosso: 'r' };
+  function sguardoBarHtml(left, cut, max, w) {
+    const cells = w;
+    const full = Math.ceil((left / max) * cells - 1e-9);
+    const after = Math.ceil((Math.max(0, left - cut) / max) * cells - 1e-9);
+    let html = '';
+    for (let i = 0; i < cells; i++) {
+      if (i < after) html += '<b class="k-t">█</b>';
+      else if (i < full) html += '<b class="ghost cut">▓</b>';
+      else html += '<i>░</i>';
+    }
+    return html;
+  }
   function renderBeatsBig() {
     const box = $('beats-big');
     if (!box) return;
     if (!G || G.mode !== 'play') { box.innerHTML = ''; box.className = 'beats-big'; if ($('luc-bar')) $('luc-bar').innerHTML = ''; document.body.classList.remove('low-luc'); return; }
     const pv = previewEff();
     const low = G.luc <= 3;
-    let looks = '';
-    for (let i = 0; i < (S.OCCHIATE || 3); i++) looks += i < G.occhiate ? '<b>(&#9673;)</b>' : '<i>(&#8255;)</i>';
-    // il posto per l'emozione del turno
-    looks += `<span class="bb-emo ${G.emoLeft > 0 ? 'on' : ''}" data-tip="${esc(t('v4.emoSlot', null, 'Ogni turno puoi giocare fino a 3 numeri e 1 emozione (2 se sono legate dal filo dorato).'))}">+ ${G.emoLeft > 0 ? '&#10022;' : '&#10023;'}</span>`;
-    box.className = 'beats-big' + (low ? ' last' : '');
+    const left = R.left(G);
+    const cut = pv ? Math.min(pv.pts, left) : 0;
+    box.className = 'beats-big sg-box' + (low ? ' last' : '');
     document.body.classList.toggle('low-luc', low);
-    box.innerHTML = `<span class="bb-label">${t('looks.left', null, 'occhiate')}</span><span class="bb-looks">${looks}</span>`;
-    // la Lucidita' sta al centro, sotto le carte
+    const rNow = G.emo.r;
+    const rNext = pv ? pv.rage : rNow;
+    box.innerHTML = `<div class="sg-line" tabindex="0" data-tip="${esc(t('v7.sg.tip', null, 'Lo Sguardo dell\'occhio. I punti della fila lo fanno scendere: a zero piange e vinci la seduta.'))}">
+        <span class="bb-label k-t">${esc(EMO_NAME.t())}</span><pre class="sg-bar">${sguardoBarHtml(left, cut, G.target, 30)}</pre>
+        <span class="sg-v k-t">${left}${cut ? ` <b class="ghost">-${cut}</b>` : ''}</span></div>
+      <div class="rg-line" tabindex="0" data-tip="${esc(t('v7.r.tip', null, 'La Rabbia sale di 1 per ogni carta rossa e di 1 da sola a fine turno (piu\' in fretta se la seduta dura tanto). Piena: l\'occhio ti colpisce e si sfoga.'))}">
+        <span class="bb-label k-r">${esc(EMO_NAME.r())}</span><pre class="rg-bar">${barHtml(rNow, RAGE_MAX, rNext - rNow, 'k-r', 18)}</pre>${rageCountdown(pv)}</div>`;
+    // la Lucidita' in alto a destra
     const lb = $('luc-bar');
     if (lb) {
       lb.className = 'luc-bar' + (low ? ' last' : '');
-      // le tacche rosse che lampeggiano sono quelle che l'occhio ti togliera' a fine turno
-      const dmg = nextAttack(pv).dmg;
-      const tip = dmg ? t('v5.hitTip', null, 'La Rabbia si riempie a fine turno: le tacche rosse sono quelle che l\'occhio ti togliera\'.') : t('v3.safeTip', null, 'A fine turno l\'occhio non ti colpira\'.');
+      const dmg = pv ? pv.dmg : 0;
+      const tip = dmg ? t('v7.hitTip', null, 'Con questa fila la Rabbia si riempie: le tacche rosse sono quelle che l\'occhio ti togliera\'.') : t('v3.safeTip', null, 'A fine turno l\'occhio non ti colpira\'.');
       lb.innerHTML = `<span class="lb-label">${t('v3.luc', null, 'la tua lucidit&agrave;')}</span><pre class="lb-bar" tabindex="0" data-tip="${esc(tip)}">${lucBarHtml(G.luc, pv ? pv.luc - G.luc : 0, dmg)}</pre>`;
     }
   }
-  // Barra della Lucidita': gialla = ce l'hai, = = cambierebbe con la carta sotto il mouse,
-  // rossa lampeggiante = l'occhio te la togliera' a fine turno
+  // Barra della Lucidita': gialla = ce l'hai, = = cambierebbe con la fila, rossa lampeggiante = il colpo di fine turno
   function lucBarHtml(val, ghost, dmg) {
     const max = LUC_MAX;
     const cw = Math.max(1, Math.floor(31 / max) - 1);
@@ -1014,46 +1040,31 @@
     const hitFrom = Math.max(0, next - dmg);
     let html = '';
     for (let i = 0; i < max; i++) {
-      if (i < next && i >= hitFrom) html += `<b class="hit">${ch('\u2588')}</b>`;
-      else if (i < Math.min(val, next)) html += `<b class="k-a">${ch('\u2588')}</b>`;
-      else if (i < next) html += `<b class="ghost">${ch('\u2593')}</b>`;
-      else if (i < val) html += `<s class="gone">${ch('\u2592')}</s>`;
-      else html += `<i>${ch('\u2591')}</i>`;
+      if (i < next && i >= hitFrom) html += `<b class="hit">${ch('█')}</b>`;
+      else if (i < Math.min(val, next)) html += `<b class="k-a">${ch('█')}</b>`;
+      else if (i < next) html += `<b class="ghost">${ch('▓')}</b>`;
+      else if (i < val) html += `<s class="gone">${ch('▒')}</s>`;
+      else html += `<i>${ch('░')}</i>`;
     }
     return html;
   }
   // Quanto manca al colpo: la Rabbia e' il conto alla rovescia
   function rageCountdown(pv) {
-    const at = nextAttack(pv);
-    if (at.id === 'nascosto') return `<span class="emo-v k-v warn">${t('v5.willHide', null, 'si nascondera\'')}</span>`;
-    const lucNow = pv ? pv.luc : G.luc;
-    if (at.boom) {
-      const fatal = lucNow - at.dmg <= 0;
-      return `<span class="emo-v k-r warn">${fatal ? t('v5.fatal', null, 'colpo fatale!') : t('v5.boomNow3', { n: at.dmg }, 'colpo a fine turno -' + at.dmg)}</span>`;
+    if (!pv) return '';
+    if (pv.win) return `<span class="emo-v k-t warn">${t('v3.t.win', null, 'piange!')}</span>`;
+    if (pv.boom) {
+      const fatal = pv.luc - pv.dmg <= 0;
+      return `<span class="emo-v k-r warn">${fatal ? t('v5.fatal', null, 'colpo fatale!') : t('v5.boomNow3', { n: pv.dmg }, 'colpo a fine turno -' + pv.dmg)}</span>`;
     }
-    const r = pv ? Math.min(pv.r, RAGE_MAX) : G.emo.r;
-    const n = R.turnsToBoom(Object.assign({}, G, { emo: Object.assign({}, G.emo, { r }) }));
+    if (pv.safe) return `<span class="emo-v k-v warn">${t('v7.safe', null, 'piena, ma non colpisce')}</span>`;
+    const n = R.turnsToBoom(G, pv.sc);
     return `<span class="emo-v k-r">${t('v5.boomIn2', { n }, `colpo tra ${n}`)}</span>`;
   }
-  // La Paura: piena si nasconde (una volta per seduta)
-  function fearNote() {
-    return S.TUNE.hideOnce && G.hideUsed ? `<span class="emo-v k-v dimv">${t('v5.hideUsed', null, 'nascondiglio usato')}</span>` : '';
-  }
-  // L'attacco di fine turno (tenendo conto della carta sotto il mouse)
-  function nextAttack(pv) {
-    if (!G) return { id: 'osserva', dmg: 0 };
-    if (!pv) return R.attackOf(G);
-    const card = G.hand[hoverIdx];
-    return R.attackOf(Object.assign({}, G, {
-      hand: G.hand.filter((_, i) => i !== hoverIdx), played: card ? G.played.concat([card]) : G.played,
-      combosDone: G.combosDone.concat(pv.combos || []), mark: pv.mark,
-      emo: { t: Math.min(pv.t, G.target), r: Math.min(pv.r, RAGE_MAX), p: Math.min(pv.p, FEAR_MAX) }
-    }));
-  }
+  function nextAttack(pv) { return pv || (G ? R.attackOf(G) : { id: 'osserva', dmg: 0 }); }
 
   // Lucidita' bassa: lampeggio rosso e un battito di cuore
   function lastBeatAlert() {
-    const box = $('beats-big');
+    const box = $('luc-bar');
     if (box) { box.classList.remove('alert'); void box.offsetWidth; box.classList.add('alert'); }
     sfx.heartbeat();
   }
@@ -1079,52 +1090,87 @@
     if (box) { box.innerHTML = ''; box.className = 's-intent'; }
   }
 
-  // Anteprima: cosa farebbe la carta sotto il mouse (le barre la mostrano con =)
+  // Anteprima della fine del turno: con la fila di adesso, piu' la carta sotto il mouse (se c'e' posto)
   function previewEff() {
-    if (!G || G.mode !== 'play' || hoverIdx < 0 || busy) return null;
-    const c = G.hand[hoverIdx];
-    if (!c || !R.canPlay(G, hoverIdx)) return null;
-    return R.resolve(G, c);
+    if (!G || G.mode !== 'play') return null;
+    const c = hoverIdx >= 0 && !busy ? G.hand[hoverIdx] : null;
+    const row = c && G.row.length < ROW_MAX ? G.row.concat([c]) : G.row;
+    return R.attackOf(G, row);
   }
   const heartsTxt = (n) => '<3'.repeat(Math.max(0, n));
 
-  // Le tre emozioni dell'occhio
+  // Cosa fa un jolly nella fila (scritto corto sopra il suo posto)
+  const JLAB = {
+    foto: 'x2 &rarr;', eco: '', album: 'blu +2', verita: 'rossi +3', insulto: 'fila x2', urlo: 'rossi x2', frecciata: '+4 &rarr;',
+    pacca: 'Rabbia -2', carezza: 'Rabbia -3', ninna: 'rossi calmi', silenzio: 'Rabbia 0', bugia: 'niente colpo',
+    respiro: '+2 lucidit&agrave;', promessa: 'colpo -2', infanzia: 'x+1 &rarr;', sussurro: 'colore &rarr;',
+    diario: '+2 carte', ombra: 'mano nuova', distrazione: '+2 carte dopo'
+  };
+  // Il posto vuoto della fila ha la stessa forma di una carta (invisibile), con il numero del posto
+  let slotBackHtml = '';
+  function slotBack() {
+    if (!slotBackHtml) slotBackHtml = backArtHtml() + '<span class="inf">&nbsp;</span>';
+    return slotBackHtml;
+  }
+  // La fila: 5 posti sopra la mano. Sopra ogni carta: moltiplicatore e punti
   function renderProgress() {
     renderIntent();
-    if (!G || G.mode === 'shop') {
+    const sl = $('slots');
+    if (!G || G.mode !== 'play') {
       el.mood.textContent = '';
       el.bar.innerHTML = '';
       el.rules.innerHTML = '';
+      if (sl) sl.innerHTML = '';
       return;
     }
-    // l'umore dell'occhio si legge dalla sua faccia, non serve scriverlo
     el.mood.textContent = '';
+    const a = R.attackOf(G);
+    const sc = a.sc;
     const pv = previewEff();
-    const g = (k) => (pv ? Math.min(pv[k], k === 't' ? G.target : k === 'r' ? RAGE_MAX : FEAR_MAX) - G.emo[k] : 0);
-    const note = (k) => {
-      // solo gli avvisi: cosa succede se la barra si riempie con la carta che stai guardando
-      if (k === 't') return pv && pv.win ? `<b class="k-t warn">${t('v3.t.win', null, 'piange!')}</b>` : '';
-      return '';
-    };
-    el.bar.innerHTML = `
-      <div class="emo emo-t" tabindex="0" data-tip="${esc(t('v3.t.tip', null, 'Piena: l\'occhio piange e vinci la seduta.'))}"><span class="emo-n k-t">${esc(EMO_NAME.t())}</span><pre>${barHtml(G.emo.t, G.target, g('t'), 'k-t')}</pre><span class="emo-v k-t">${G.emo.t}<i>/${G.target}</i>${pv && g('t') > 0 ? ` <b class="ghost">+${g('t')}</b>` : ''}</span><span class="emo-s">${note('t')}</span></div>
-      <div class="emo emo-r" tabindex="0" data-tip="${esc(t('v5.r.tip', null, 'La Rabbia sale da sola a ogni turno: quando e\' piena l\'occhio ti colpisce forte. Le Ferite la fanno salire, i Conforti la calmano.'))}"><span class="emo-n k-r">${esc(EMO_NAME.r())}</span><pre>${barHtml(G.emo.r, RAGE_MAX, g('r'), 'k-r')}</pre>${rageCountdown(pv)}<span class="emo-s">${note('r')}</span></div>
-      <div class="emo emo-p" tabindex="0" data-tip="${esc(t('v6.p.tip', null, 'Piena quando chiudi lo sguardo: l\'occhio si nasconde, quel turno non ti colpisce e Rabbia e Paura tornano a zero.'))}"><span class="emo-n k-v">${esc(EMO_NAME.p())}</span><pre>${barHtml(G.emo.p, FEAR_MAX, g('p'), 'k-v')}</pre>${fearNote()}<span class="emo-s">${note('p')}</span></div>`;
+    const add = pv && hoverIdx >= 0 && G.row.length < ROW_MAX ? pv.pts - a.pts : null;
+    const tutCards = tut.active ? tut.allowed() : null;
+    let html = '';
+    for (let i = 0; i < ROW_MAX; i++) {
+      const c = G.row[i];
+      if (c) {
+        const e = sc.list[i];
+        let lab;
+        if (e.numeric) lab = `<span class="k-${COL_K[e.color]}">x${e.mult}</span> <b>${e.pts}</b>`;
+        else if (e.pts) lab = `<span class="k-a">eco</span> <b>${e.pts}</b>`;
+        else lab = `<span class="k-a">${JLAB[c.id] || '*'}</span>`;
+        const cls = ['in-row', c.lock ? 'locked' : '', e.numeric && e.color !== def(c).fam ? 'turned k-turn-' + COL_K[e.color] : ''];
+        html += `<div class="slot filled" data-slot="${i}">${cardHtml(c, { cls, data: `data-row="${i}"`, preview: lab, previewHtml: true })}</div>`;
+      } else {
+        const ghost = i === G.row.length && add != null ? `<b class="ghost">+${add}</b>` : '';
+        html += `<div class="slot empty" data-slot="${i}"><div class="card slot-ph"><div class="pv">${ghost || '&nbsp;'}</div><pre class="tarot">${slotBack()}</pre><span class="slot-n">${i + 1}</span></div></div>`;
+      }
+    }
+    if (sl) {
+      sl.innerHTML = html;
+      sl.classList.toggle('full', G.row.length >= ROW_MAX);
+      sl.classList.toggle('tut-off', !!tutCards);
+    }
+    // sotto la fila: il totale e cosa succede alla Rabbia
+    const parts = [];
+    if (G.row.length) {
+      parts.push(`<span class="muted">${t('v7.row', null, 'fila')}</span> <b class="k-t rt">${a.pts}</b>`);
+      if (sc.zero) parts.push(`<span class="k-r">${t('v7.rageZero', null, 'Rabbia a 0')}</span>`);
+      else if (sc.rage) parts.push(`<span class="k-r">${EMO_NAME.r()} ${sc.rage > 0 ? '+' : ''}${sc.rage}</span>`);
+      if (sc.luc) parts.push(`<span class="k-a">+${heartsTxt(sc.luc)}</span>`);
+      for (const k of sc.bonds) parts.push(`<b class="k-a">${esc(COMBOS[k].name)}</b>`);
+      if (a.win) parts.push(`<b class="k-t warn">${t('v3.t.win', null, 'piange!')}</b>`);
+    } else parts.push(`<span class="muted">${t('v7.rowEmpty', { n: ROW_MAX }, `metti fino a ${ROW_MAX} carte nella fila, poi chiudi lo sguardo`)}</span>`);
+    el.bar.innerHTML = `<div class="row-total">${parts.join(' &middot; ')}</div>`;
     el.rules.innerHTML = '';
   }
-  const EMO_NAME = { t: () => t('emo.t', null, 'Tristezza'), r: () => t('emo.r', null, 'Rabbia'), p: () => t('emo.p', null, 'Paura') };
+  const EMO_NAME = { t: () => t('v7.sg', null, 'Sguardo'), r: () => t('emo.r', null, 'Rabbia'), p: () => t('emo.p', null, 'Paura') };
 
-  // Il segno sugli occhi non e' una scritta: si vede sugli occhi stessi (crepa, calma, fiducia)
   function renderMarks() {
     const box = $('s-marks');
     if (box) box.innerHTML = '';
-    const stage = $('eye-stage');
-    if (!stage) return;
-    const m = G && G.mode === 'play' ? G.mark : null;
-    for (const k of Object.keys(MARKS)) stage.classList.toggle('mark-' + k, m === k);
   }
 
-  // Cronologia: le carte giocate turno per turno, con i punti fatti e cosa ha fatto l'occhio
+  // Cronologia: le file dei turni passati, con i punti fatti e cosa ha fatto l'occhio
   function logCards(ids) {
     return ids.map((id) => {
       const d = CARDS[id];
@@ -1136,9 +1182,6 @@
   function renderRow() {
     if (!G || G.mode !== 'play') { el.row.innerHTML = ''; el.rowInfo.textContent = ''; return; }
     const lines = [];
-    // il turno in corso, in alto
-    const nowPts = G.emo.t - ((G.turnStart && G.turnStart.t) || 0);
-    lines.push(`<div class="lg-row now"><span class="lg-n">${t('v5.log.turn', { n: G.turno }, 'turno ' + G.turno)}</span> ${G.played.length ? G.played.map((c) => `<button type="button" class="lg-take" data-unplay="${c.uid}" data-tip="${esc(t('v5.log.take', null, 'Riprendi in mano (Backspace)'))}">${logCards([c.id])}<i>&times;</i></button>`).join(' ') : `<i>${t('v5.log.none', null, 'tocca a te')}</i>`}${nowPts ? ` <b class="k-t">+${nowPts}</b>` : ''}</div>`);
     const past = (G.log || []).slice(-6).reverse();
     let lastS = G.seduta;
     for (const e of past) {
@@ -1146,56 +1189,50 @@
       const combos = (e.combos || []).map((k) => COMBOS[k] ? ` <span class="k-a">${esc(COMBOS[k].name)}</span>` : '').join('');
       let ev = '';
       if (e.ev === 'win') ev = ` <span class="k-t">${t('v5.log.win', null, 'piange')}</span>`;
-      else if (e.ev === 'boom' || e.mid) ev = ` <span class="k-r">${t('v5.log.boom', null, 'colpo')} -${(e.dmg || 0) + (e.mid || 0)}</span>`;
-      else if (e.ev === 'hide') ev = ` <span class="k-v">${t('v5.log.hide', null, 'si nasconde')}</span>`;
-      lines.push(`<div class="lg-row"><span class="lg-n">${t('v5.log.turn', { n: e.n }, 'turno ' + e.n)}</span> ${e.ids.length ? logCards(e.ids) : '<i>-</i>'}${e.pts ? ` <b class="k-t">+${e.pts}</b>` : ''}${combos}${ev}</div>`);
+      else if (e.ev === 'boom') ev = ` <span class="k-r">${t('v5.log.boom', null, 'colpo')} -${e.dmg || 0}</span>`;
+      else if (e.ev === 'safe') ev = ` <span class="k-v">${t('v7.log.safe', null, 'non colpisce')}</span>`;
+      lines.push(`<div class="lg-row"><span class="lg-n">${t('v5.log.turn', { n: e.n }, 'turno ' + e.n)}</span> ${e.ids.length ? logCards(e.ids) : '<i>-</i>'}${e.pts ? ` <b class="k-t">-${e.pts}</b>` : ''}${combos}${ev}</div>`);
     }
+    if (!lines.length) lines.push(`<div class="lg-row"><i class="muted">${t('v7.log.none', null, 'ancora niente')}</i></div>`);
     el.row.innerHTML = `<div class="lg">${lines.join('')}</div>`;
     el.rowInfo.innerHTML = `<span class="lg-h">${t('v5.log.title', null, 'cronologia')}</span>`;
   }
 
   // Scheda della carta: compare subito accanto alla carta sotto il mouse
-  function effParts(e) {
-    const parts = [];
-    const d = (k) => e[k] - (k === 'luc' ? G.luc : G.emo[k]);
-    // a parole e frecce, senza numeri: Tristezza ^^ / Rabbia v
-    const arrows = (n) => (n > 0 ? '&#9650;'.repeat(n) : '&#9660;'.repeat(-n));
-    if (e.pts) parts.push(`<b class="k-t">${esc(EMO_NAME.t())} +${e.pts}</b>`);
-    for (const k of ['r', 'p']) if (d(k)) parts.push(`<b class="${k === 'r' ? 'k-r' : 'k-v'}">${esc(EMO_NAME[k]())} ${arrows(d(k))}</b>`);
-    if (d('luc')) parts.push(`<b class="k-a">${d('luc') > 0 ? '+' : '-'}${esc(heartsTxt(Math.abs(d('luc'))))}</b>`);
-    return parts;
-  }
-  function cardTipHtml(c, inHand) {
-    if (inHand && G && c.uid === G.covered) return `<div class="tip-name">?</div><div class="tip-fx">${esc(t('v4.covered', null, 'L\'occhio te l\'ha coperta: puoi giocarla alla cieca.'))}</div>`;
+  function cardTipHtml(c, where) {
     const d = def(c);
-    let html = `<div class="tip-name k-${cardColor(c)}">${esc(d.name)}</div>`;
+    let html = `<div class="tip-name k-${cardColor(c)}">${esc(d.name)}${d.num ? ` <span class="muted">${d.num}</span>` : ''}</div>`;
     html += `<div class="tip-fx">${esc(d.desc)}</div>`;
-    html += `<div class="tip-ex muted">${esc(FAM[d.fam].name)} :: ${esc(FAM[d.fam].desc)}</div>`;
-    if (inHand && G && G.mode === 'play') {
-      if (c.uid === G.gaze) {
-        html += `<div class="tip-pts k-r">(o) ${esc(t('v3.gazed', null, 'L\'occhio la sta fissando: in questo turno non la puoi giocare.'))}</div>`;
+    if (d.kind && KINDS[d.kind]) html += `<div class="tip-ex muted">${esc(t('v7.jolly', null, 'Jolly'))} :: ${esc(KINDS[d.kind].name)}${d.bond ? ` &middot; ${esc(t('v3.bond', null, 'legame'))}: ${esc(COMBOS[d.bond].name)} (${esc(COMBOS[d.bond].cards.filter((x) => x !== c.id).map((x) => CARDS[x].name).join(''))})` : ''}</div>`;
+    if (!G || G.mode !== 'play') return html;
+    if (where === 'hand') {
+      if (G.row.length >= ROW_MAX) {
+        html += `<div class="tip-pts muted">${esc(t('v7.full', null, 'La fila e\' piena: trascinala su una carta della fila per scambiarle.'))}</div>`;
       } else {
-        const e = R.resolve(G, c);
-        const parts = effParts(e);
-        for (const k of e.combos) parts.push(`<b class="k-a">${esc(t('v3.bond', null, 'legame'))}: ${esc(COMBOS[k].name)}</b>`);
-        if (e.copy) parts.push(`<span class="muted">${esc(t('v3.copies', null, 'copia'))}: ${esc(def(e.copy).name)}</span>`);
-        if (e.aura.length) parts.push(`<span class="k-a">${esc(t('v3.aura', null, 'aura di'))} ${esc(e.aura.map((x) => def(x).name).join(', '))}</span>`);
-        if (e.win) parts.push(`<b class="k-t">${esc(t('v3.t.win', null, 'piange!'))}</b>`);
-        if (e.explode) parts.push(`<b class="k-r">${esc(t('v3.r.boom', null, 'esplode!'))}</b>`);
-        if (e.hide) parts.push(`<b class="k-v">${esc(t('v3.p.boom', null, 'si nasconde!'))}</b>`);
-        if (!parts.length) parts.push(`<span class="muted">${esc(t('tip.nothing', null, 'adesso non fa niente'))}</span>`);
-        html += `<div class="tip-pts"><i>${esc(t('tip.now'))}</i> ${parts.join(' &middot; ')}</div>`;
+        const a0 = R.attackOf(G);
+        const a1 = R.attackOf(G, G.row.concat([c]));
+        const parts = [`<b class="k-t">${a1.pts - a0.pts >= 0 ? '+' : ''}${a1.pts - a0.pts}</b>`];
+        const dr = a1.sc.zero ? -G.emo.r : a1.sc.rage - a0.sc.rage;
+        if (dr) parts.push(`<b class="k-r">${EMO_NAME.r()} ${dr > 0 ? '+' : ''}${dr}</b>`);
+        for (const k of a1.sc.bonds) if (!a0.sc.bonds.includes(k)) parts.push(`<b class="k-a">${esc(t('v3.bond', null, 'legame'))}: ${esc(COMBOS[k].name)}</b>`);
+        if (a1.win) parts.push(`<b class="k-t">${esc(t('v3.t.win', null, 'piange!'))}</b>`);
+        html += `<div class="tip-pts"><i>${esc(t('v7.atEnd', null, 'in fondo alla fila'))}</i> ${parts.join(' &middot; ')}</div>`;
       }
+    } else if (where === 'row') {
+      const i = G.row.indexOf(c);
+      const e = R.score(G, G.row).list[i];
+      if (e && e.numeric) html += `<div class="tip-pts"><i>${esc(t('v7.here', null, 'in questo posto'))}</i> ${e.val} x${e.mult} = <b class="k-t">${e.pts}</b></div>`;
+      html += `<div class="tip-ex muted">${esc(c.lock ? t('v7.locked', null, 'Ha gia\' agito: resta nella fila.') : t('v7.take', null, 'Clic per riprenderla in mano, trascinala per cambiarle posto.'))}</div>`;
     }
     return html;
   }
-  function showTip(node, c, inHand) {
+  function showTip(node, c, where) {
     const tip = $('card-tip');
     if (!tip || !c) return;
-    tip.innerHTML = cardTipHtml(c, inHand);
+    tip.innerHTML = cardTipHtml(c, where);
     tip.classList.remove('hidden');
-    // carta in mano: la scheda sta a destra, tra la Lucidita' e "chiudi lo sguardo", cosi' non copre le barre
-    const inRow = inHand && node.parentElement === el.hand;
+    // carta in mano: la scheda sta a destra, tra la Lucidita' e "chiudi lo sguardo"
+    const inRow = where === 'hand' && node.parentElement === el.hand;
     tip.classList.toggle('side', !!inRow);
     if (inRow) {
       const lb = $('luc-bar').getBoundingClientRect();
@@ -1205,31 +1242,14 @@
       tip.style.left = `${left}px`;
       const th = tip.offsetHeight;
       const bottom = (eb.top || window.innerHeight - 80) - 14;
-      // centrata nello spazio libero, ma mai sopra la Lucidita', le barre dell'occhio o il pulsante
-      const place = (a, b) => Math.round(a + Math.max(0, (b - a - th) / 2));
-      const bb = $('s-bar').getBoundingClientRect();
-      if (bb.height && bb.right + 10 > left && bb.bottom > top && bb.top < bottom) {
-        const upB = bb.top - 10;
-        const downA = bb.bottom + 10;
-        if (upB - top >= th) tip.style.top = `${place(top, upB)}px`;
-        else if (bottom - downA >= th) tip.style.top = `${place(downA, bottom)}px`;
-        // non c'e' posto ne' sopra ne' sotto: meglio sopra, il piu' vicino possibile alle barre
-        else tip.style.top = `${Math.max(8, Math.round(upB - th))}px`;
-      } else tip.style.top = `${place(top, bottom)}px`;
+      tip.style.top = `${Math.round(top + Math.max(0, (bottom - top - th) / 2))}px`;
       return;
     }
     const r = node.getBoundingClientRect();
     const tw = tip.offsetWidth;
     const th = tip.offsetHeight;
     const x = r.left + r.width / 2 - tw / 2;
-    let top = r.top;
-    // in mano la carta si sta ingrandendo: la scheda va sopra la carta gia' grande, non sopra quella piccola
-    if (inHand && node.parentElement === el.hand) {
-      const hr = el.hand.getBoundingClientRect();
-      const bottom = hr.bottom - parseFloat(getComputedStyle(el.hand).paddingBottom || 0);
-      top = Math.min(r.top, bottom - 6 - node.offsetHeight * 1.1);
-    }
-    let y = top - th - 10;
+    let y = r.top - th - 10;
     if (y < 8) y = r.bottom + 12;
     tip.style.left = `${clamp(x, 8, window.innerWidth - tw - 8)}px`;
     tip.style.top = `${clamp(y, 8, window.innerHeight - th - 8)}px`;
@@ -1244,42 +1264,26 @@
   function renderHand() {
     const playing = G && G.mode === 'play';
     el.end.disabled = !playing || busy;
-    el.end.classList.toggle('ready', !!(playing && !busy && (G.occhiate <= 0 || !G.hand.some((_, i) => R.canPlay(G, i)))));
+    el.end.classList.toggle('ready', !!(playing && !busy && G.row.length >= Math.min(ROW_MAX, G.row.length + G.hand.length) && G.row.length > 0));
     renderDiscard();
     if (!playing) { el.hand.innerHTML = ''; el.piles.textContent = ''; return; }
     const tutCards = tut.active ? tut.allowed() : null;
+    const full = G.row.length >= ROW_MAX;
     let fresh = 0;
     el.hand.innerHTML = G.hand.map((c, i) => {
       const drawn = !prevHand.has(c.uid);
-      const eyed = c.uid === G.gaze;
-      const ok = R.canPlay(G, i) && !busy && (!tutCards || tutCards.includes(c.uid));
-      const cls = [ok ? '' : 'dim', tutCards && tutCards.includes(c.uid) ? 'tut-target' : ''];
+      const ok = !busy && (!tutCards || tutCards.includes(c.uid));
+      const cls = [ok ? '' : 'dim', full && ok ? 'row-full' : '', tutCards && tutCards.includes(c.uid) ? 'tut-target' : ''];
       let preview = '';
-      if (eyed) { cls.push('eyed'); preview = `<b class="eye-on">(o)</b> ${esc(t('v3.eyed', null, 'ti guarda'))}`; }
-      else if (c.uid === G.covered) { cls.push('covered'); preview = '?'; }
-      else if (R.canPlay(G, i)) {
-        const e = R.resolve(G, c);
-        if (e.combos.length) { cls.push('combo'); preview = `<b class="k-a">${esc(COMBOS[e.combos[0]].name)}</b>`; }
-        else if (R.partnersOf(G, c).length) { cls.push('bond'); preview = `<span class="k-a">${esc(t('v3.bond', null, 'legame'))}</span>`; }
-        if (e.aura.length) cls.push('aura');
-        if (e.win) cls.push('gazed');
-      }
-      const half = Math.max(1, (G.hand.length - 1) / 2);
-      const off = i - (G.hand.length - 1) / 2;
-      const rot = off * Math.min(4, 9 / half);
-      const dy = off * off * Math.min(3, 12 / (half * half));
-      // carte dritte (si leggono meglio): niente ventaglio
+      if (R.partnersOf(G, c).length) { cls.push('bond'); preview = `<span class="k-a">${esc(t('v3.bond', null, 'legame'))}</span>`; }
       let fan = '';
-      void rot; void dy;
       if (drawn) { cls.push('drawn'); fan += `--fd:${(fresh++ * 0.07).toFixed(2)}s`; }
       return cardHtml(c, { cls, style: fan, data: `data-hand="${i}"`, preview, previewHtml: true });
     }).join('');
     prevHand = new Set(G.hand.map((c) => c.uid));
     // la carta mostra il dorso, si gira a meta' animazione
     const back = backArtHtml();
-    // la carta coperta dalla Paura resta girata
-    el.hand.querySelectorAll('.card.covered > pre').forEach((pre) => { pre.innerHTML = back; pre.classList.add('back'); });
-    el.hand.querySelectorAll('.card.drawn:not(.covered)').forEach((n) => {
+    el.hand.querySelectorAll('.card.drawn').forEach((n) => {
       const pre = n.querySelector('pre');
       if (!pre) return;
       const front = pre.innerHTML;
@@ -1293,11 +1297,14 @@
       const n = G.hand.length;
       // niente sovrapposizioni: se non ci stanno, le carte si rimpiccioliscono tutte insieme
       el.hand.style.setProperty('--hz', '1');
-      const w = first.getBoundingClientRect().width;
+      const fr = first.getBoundingClientRect();
+      const w = fr.width;
       const gap = 14;
       const need = n * (w + gap);
       const avail = (el.hand.parentElement || el.hand).clientWidth - 24;
-      el.hand.style.setProperty('--hz', need > avail ? (avail / need).toFixed(3) : '1');
+      // e in altezza la mano non prende piu' di un quarto dello schermo (la fila e l'occhio stanno sopra)
+      const hz = Math.min(1, need > avail ? avail / need : 1, (window.innerHeight * 0.26) / Math.max(1, fr.height));
+      el.hand.style.setProperty('--hz', hz.toFixed(3));
     }
     el.piles.textContent = t('piles', { d: G.drawPile.length, s: G.discard.length, c: G.deck.length });
     requestAnimationFrame(drawBondThreads);
@@ -1702,7 +1709,7 @@
       };
       const items = G.shop.map((it, i) => (it.type === 'card' ? shopItem(it, i) : '')).join('');
       const rests = G.shop.map((it, i) => (it.type !== 'card' ? shopItem(it, i) : '')).join('');
-      const canRemove = !G.removedThisShop && G.lacrime >= R.removeCost() && G.deck.length > 6;
+      const canRemove = !G.removedThisShop && G.lacrime >= R.removeCost() && G.deck.length > 8;
       b.innerHTML = `<div class="fit"><h2>${t('shop.title')}</h2>
         <p>${t('shop.text2', { l: G.lacrime }, `Hai <b class="k-c">~${G.lacrime}</b> lacrime da spendere.`)} <span class="muted">${t('v3.lucNow', null, 'Lucidit&agrave;')}:</span> <span class="bb-luc">${barHtml(G.luc, LUC_MAX, 0, 'k-a', 10)}</span></p>
         <div class="row-c">${items}</div>
@@ -1857,39 +1864,42 @@
         <div class="catalog">${groups}</div>
         <div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'catalog') {
-      const cards = FAM_KEYS.map((f) => {
-        const k = FAM[f].k;
-        const nums = [2, 5, 9].map((n) => cardHtml(mk(k + n), { cls: 'static' })).join('');
-        const emos = Object.keys(CARDS).filter((id) => CARDS[id].fam === f && CARDS[id].emo).map((id) => {
+      const numRow = (k, ns) => ns.map((n) => cardHtml(mk(k + n), { cls: 'static' })).join('');
+      const nums = `<h3>&gt; ${t('v7.cat.nums', null, 'I numeri')}</h3>
+        <div class="cat-item cat-nums"><div class="cat-row">${numRow('c', [2, 4, 6])}</div><div class="cat-text"><b class="k-c">${esc(FAM.blu.name)}</b><br>${esc(FAM.blu.desc)}</div></div>
+        <div class="cat-item cat-nums"><div class="cat-row">${numRow('r', [4, 7, 9])}</div><div class="cat-text"><b class="k-r">${esc(FAM.rosso.name)}</b><br>${esc(FAM.rosso.desc)}</div></div>`;
+      const jolly = Object.keys(KINDS).map((kd) => {
+        const ids = Object.keys(CARDS).filter((id) => CARDS[id].kind === kd);
+        return `<h3>&gt; ${esc(KINDS[kd].sym)} ${esc(t('v7.jolly', null, 'Jolly'))}: ${esc(KINDS[kd].name)}</h3>` + ids.map((id) => {
           const d = CARDS[id];
-          return `<div class="cat-item">${cardHtml(mk(id), { cls: 'static' })}<div class="cat-text"><b>${esc(d.name)}</b> <span class="muted">(${t('v4.emoCard', null, 'emozione')})</span><br>${esc(d.desc)}</div></div>`;
+          return `<div class="cat-item">${cardHtml(mk(id), { cls: 'static' })}<div class="cat-text"><b>${esc(d.name)}</b> <span class="muted">(${t('v7.from', { n: d.at }, 'dalla seduta ' + d.at)})</span><br>${esc(d.desc)}</div></div>`;
         }).join('');
-        return `<h3>&gt; ${esc(FAM[f].sym)} ${esc(FAM[f].name)} <span class="muted">:: ${esc(FAM[f].desc)}</span></h3>
-          <div class="cat-item cat-nums"><div class="cat-row">${nums}</div><div class="cat-text"><b>${t('v4.numsFrom', { f: esc(FAM[f].name) }, esc(FAM[f].name) + ' da 2 a 9')}</b><br>${esc(FAM[f].desc)}</div></div>${emos}`;
       }).join('');
       const combos = COMBO_KEYS.map((k) => {
         const c = COMBOS[k];
-        const f = c.cards.map((x) => `<b class="k-${FAM[CARDS[x].fam].k}">${esc(CARDS[x].name)}</b>`).join(' + ');
+        const f = c.cards.map((x) => `<b class="k-a">${esc(CARDS[x].name)}</b>`).join(' + ');
         return `<div class="cat-lens">${f} = <b class="k-a">${esc(c.name)}</b> :: ${esc(c.desc)}</div>`;
-      }).join('') + Object.keys(MARKS).map((k) => `<div class="cat-lens"><b class="k-r">${esc(t('v3.markw', null, 'Segno'))} ${esc(MARKS[k].name)}</b> :: ${esc(MARKS[k].desc)}</div>`).join('');
+      }).join('');
       b.innerHTML = `<h2>${t('cat.title')}</h2><div class="catalog">
-        <p>${t('v4.catIntro', null, 'Le carte numero fanno i punti. Le carte emozione sono i jolly: cambiano i numeri giocati nello stesso turno. Due emozioni precise insieme fanno un <b>legame</b>.')}</p>
-        ${cards}
-        <h3>&gt; ${t('v3.h.bonds', null, 'Legami e segni')}</h3>${combos}
+        <p>${t('v7.catIntro', null, 'I numeri fanno i punti: numero &times; catena. I jolly non hanno numero e non rompono la catena. Due jolly precisi nella stessa fila fanno un <b>legame</b>.')}</p>
+        ${nums}${jolly}
+        <h3>&gt; ${t('v7.h.bonds', null, 'Legami')}</h3>${combos}
       </div><div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'guide') {
       b.innerHTML = `<h2>${t('guide.title')}</h2><div class="guide">
         <h3>&gt; ${t('v4.g.goal.h', null, 'Lo scopo')}</h3>
-        <p>${t('v4.g.goal', null, 'Fai <b class="k-t">piangere</b> l\'occhio: riempi la sua Tristezza con i punti delle tue carte. Lui intanto ti attacca: se la tua <b class="k-a">Lucidit&agrave;</b> finisce, la partita finisce.')}</p>
+        <p>${t('v7.g.goal', null, 'Fai <b class="k-t">piangere</b> l\'occhio: svuota il suo <b class="k-t">Sguardo</b> (la barra in alto) con i punti delle carte. Lui intanto si arrabbia e ti colpisce: se la tua <b class="k-a">Lucidit&agrave;</b> finisce, la partita finisce.')}</p>
         <h3>&gt; ${t('v4.g.turn.h', null, 'Il turno')}</h3>
-        <p>${t('v6.g.turn', null, 'Hai 5 numeri in mano. Ne scegli fino a <b>3</b> (le tre occhiate in alto): finch&eacute; non chiudi lo sguardo puoi riprenderli (clic sulla carta nella cronologia, o Backspace). Le carte che non giochi restano in mano per il turno dopo, tranne quella fissata dall\'occhio. I numeri dello stesso colore fanno <b>gruppo</b>: il gruppo vale la somma dei numeri per quante carte ci sono. Esempio: 4 + 5 blu = 9 x 2 = <b>18</b>. L\'ordine non conta.<br>L\'occhio <b>fissa</b> una carta (ha <b>(o)</b> sopra): in questo turno non la puoi giocare. Poi premi <b>chiudi lo sguardo</b> (spazio): si risolve tutto insieme, in quest\'ordine: Paura piena, colpo, pianto, Rabbia che sale.')}</p>
-        <h3>&gt; ${t('v4.g.col.h', null, 'I quattro colori')}</h3>
-        <p>${t('v4.g.col', null, '<b class="k-c">Ricordi</b>: punti pieni.<br><b class="k-r">Ferite</b>: x1,5, ma lo fanno arrabbiare.<br><b class="k-a">Conforti</b> (dalla seduta 2): met&agrave; punti, ma lo calmano.<br><b class="k-v">Ombre</b> (dalla seduta 3): lo spaventano.')}</p>
-        <h3>&gt; ${t('v4.g.bars.h', null, 'Le barre piene')}</h3>
-        <p>${t('v6.g.bars', null, '<b class="k-t">Tristezza</b> piena: piange, vinci la seduta.<br><b class="k-r">Rabbia</b>: sale di 1 a ogni turno (di 2 dal settimo) ed &egrave; il conto alla rovescia del colpo: accanto alla barra vedi quanti turni mancano. Piena, l\'occhio ti colpisce forte. Riparte da zero a ogni seduta.<br><b class="k-v">Paura</b> piena: si nasconde, quel turno non ti colpisce e Rabbia e Paura tornano a zero.')}</p>
-        <h3>&gt; ${t('v4.g.emo.h', null, 'Le carte emozione')}</h3>
-        <p>${t('v6.g.emo', null, 'Dalla seconda seduta le compri dall\'Ottico. Sono jolly: ogni turno ne giochi <b>una</b> in pi&ugrave; dei numeri (la stellina accanto alle occhiate) e cambia i numeri del turno. Il &laquo;gruppo +N&raquo; scritto sulla carta &egrave; gi&agrave; il totale. Non ti tolgono posto in mano (al massimo 3).<br><b>Legame</b>: due emozioni unite dal filo dorato, giocate insieme, fanno qualcosa in pi&ugrave;. <b>Segno</b>: resta sull\'occhio per tutta la seduta.')}</p>
-        <p class="muted">${t('v4.save', null, 'La partita si salva da sola tra una seduta e l\'altra.')}<br>${t('v4.keys', null, 'Tasti: 1-8 gioca una carta, spazio chiude lo sguardo, m suono.')}</p>
+        <p>${t('v7.g.turn', null, 'Hai 8 carte in mano. Ne metti fino a <b>5</b> nella <b>fila</b>, in ordine (clic o trascinamento; un clic sulla carta nella fila la riprende). Poi premi <b>chiudi lo sguardo</b> (spazio). Le carte che non giochi restano in mano; a inizio turno peschi fino a 8.')}</p>
+        <h3>&gt; ${t('v7.g.pts.h', null, 'I punti')}</h3>
+        <p>${t('v7.g.pts', null, 'Ogni numero vale <b>numero &times; catena</b>. La catena conta le carte dello <b>stesso colore una dopo l\'altra</b>: x1, x2, x3... Quando il colore cambia riparte da x1.<br>Esempio: <b class="k-c">2 3 4 5 6</b> blu = 2 + 6 + 12 + 20 + 30 = <b>70</b>.')}</p>
+        <h3>&gt; ${t('v7.g.col.h', null, 'Blu e rossi')}</h3>
+        <p>${t('v7.g.col', null, '<b class="k-c">Blu</b> (da 2 a 6): calmi.<br><b class="k-r">Rossi</b> (da 4 a 9): valgono di pi&ugrave;, ma ognuno alza la <b class="k-r">Rabbia</b> di 1.')}</p>
+        <h3>&gt; ${t('v7.g.rage.h', null, 'La Rabbia')}</h3>
+        <p>${t('v7.g.rage', null, 'Sale per ogni rosso e di 1 da sola a fine turno (pi&ugrave; in fretta se la seduta dura tanto). Piena: l\'occhio ti colpisce (-4 Lucidit&agrave;) e si sfoga. Accanto alla barra vedi tra quanti turni. Riparte da zero a ogni seduta.')}</p>
+        <h3>&gt; ${t('v7.g.jolly.h', null, 'I jolly')}</h3>
+        <p>${t('v7.g.jolly', null, 'Dalla seconda seduta li compri dall\'Ottico. Non hanno numero e <b>non rompono la catena</b>: moltiplicano, cambiano colore, calmano la Rabbia, ti danno carte. Occupano un posto della fila. Due jolly precisi nella stessa fila fanno un <b class="k-a">legame</b>.')}</p>
+        <p class="muted">${t('v4.save', null, 'La partita si salva da sola tra una seduta e l\'altra.')}<br>${t('v7.keys', null, 'Tasti: 1-8 mette una carta nella fila, Backspace la riprende, spazio chiude lo sguardo, m suono.')}</p>
       </div><div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     }
     fitModal();
@@ -1917,15 +1927,14 @@
     active: false,
     step: 0,
     steps: [
-      { text: 'Questo occhio ti giudica. Devi <b>farlo piangere</b>: riempi la sua <b>Tristezza</b> con i punti delle carte. Lui intanto si arrabbia e ti colpisce: se la tua <b>Lucidit&agrave;</b> finisce, impazzisci.', target: '#progress', button: true, say: 'first' },
-      { text: 'Le carte numero fanno punti. Quelle dello <b>stesso colore</b> giocate nello stesso turno fanno un <b>gruppo</b>, in qualsiasi ordine: il gruppo vale la <b>somma</b> dei numeri <b>per quante carte</b> ha.', target: '#hand', button: true },
-      { text: 'L\'occhio <b>blocca il numero pi&ugrave; alto</b> della tua mano: ha l\'occhietto <b>(o)</b> sopra e in questo turno non lo puoi giocare.', target: '#hand', button: true },
-      { text: 'Gioca il <b>4 dei Ricordi</b> (azzurro).', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c4').map((c) => c.uid) },
-      { text: 'Ora il <b>5 dei Ricordi</b>: il gruppo diventa (4 + 5) &times; 2 = 18.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c5').map((c) => c.uid) },
-      { text: 'Questa &egrave; una <b>carta emozione</b>: la <b>Vecchia foto</b>. Non ha numero: fa valere doppio il Ricordo pi&ugrave; alto e allunga il gruppo. Ogni turno puoi giocare <b>3 numeri e 1 emozione</b>.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'foto').map((c) => c.uid) },
-      { text: 'Il terzo numero: una <b class="k-r">Ferita</b> (rossa). Vale x1,5, ma fa salire la <b class="k-r">Rabbia</b>.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'r5').map((c) => c.uid) },
-      { text: 'La <b class="k-r">Rabbia</b> &egrave; il conto alla rovescia: sale da sola a ogni turno e, quando &egrave; piena, l\'occhio ti colpisce forte. Accanto alla barra vedi quanti turni mancano. Premi <b>Chiudi lo sguardo</b>.', target: '#btn-end', wait: 'beat' },
-      { text: 'Ultime cose: nelle prossime sedute arrivano i <b class="k-a">Conforti</b>, che calmano la Rabbia, e le <b class="k-v">Ombre</b>, che lo spaventano. Le emozioni le compri dall\'Ottico tra una seduta e l\'altra. Buona fortuna.', target: '#hand', button: true }
+      { text: 'Questo occhio ti giudica. Devi <b>farlo piangere</b>: svuota il suo <b class="k-t">Sguardo</b> (la barra in alto) con i punti delle carte. Se la tua <b class="k-a">Lucidit&agrave;</b> finisce, impazzisci.', target: '#beats-big', button: true, say: 'first' },
+      { text: 'Qui sotto ci sono i <b>5 posti della fila</b>. Ogni turno ci metti fino a 5 carte (clic, o trascinale) e poi premi <b>Chiudi lo sguardo</b>.', target: '#slots', button: true },
+      { text: 'Ogni numero vale <b>numero &times; catena</b>. Le carte dello <b>stesso colore una dopo l\'altra</b> fanno catena: x1, x2, x3... Metti il <b class="k-c">3 blu</b>.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c3').slice(0, 1).map((c) => c.uid) },
+      { text: 'Ora il <b class="k-c">4 blu</b>: la catena sale a x2, vale 8.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c4').slice(0, 1).map((c) => c.uid) },
+      { text: 'E il <b class="k-c">5 blu</b>: x3, vale 15. Le carte alte vanno in fondo alla catena, dove il moltiplicatore &egrave; pi&ugrave; grande.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c5').slice(0, 1).map((c) => c.uid) },
+      { text: 'I numeri <b class="k-r">rossi</b> valgono di pi&ugrave;, ma ognuno alza la <b class="k-r">Rabbia</b> di 1. Metti il <b class="k-r">7 rosso</b>: il colore cambia e la catena riparte da x1.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'r7').slice(0, 1).map((c) => c.uid) },
+      { text: 'La <b class="k-r">Rabbia</b> sale anche da sola, di 1 a ogni turno: quando &egrave; piena l\'occhio ti colpisce. Accanto alla barra vedi tra quanti turni. Puoi riprendere una carta con un clic o spostarla trascinandola. Ora premi <b>Chiudi lo sguardo</b>.', target: '#btn-end', wait: 'beat' },
+      { text: 'Dalla seconda seduta l\'<b>Ottico</b> ti vende i <b class="k-a">jolly</b>: carte senza numero che moltiplicano, calmano la Rabbia o ti danno carte. Buona fortuna.', target: '#hand', button: true }
     ],
     start() { this.active = true; this.step = 0; },
     cur() { return this.steps[this.step]; },
@@ -2397,42 +2406,31 @@
   function flushFx() {
     while (pending.length) {
       const [kind, args] = pending.shift();
-      if (kind === 'play') {
-        const [, res0] = args;
-        const res = Object.assign({}, res0);
-        const dt = Math.min(res.after.t, G.target) - res.before.t;
-        const dr = res.after.r - res.before.r;
-        const share = dt / G.target;
+      if (kind === 'fire') {
+        // la fila colpisce: lo Sguardo scende
+        const sc = args[0];
+        const dt = sc.total;
+        const share = dt / Math.max(1, G.target);
         if (dt > 0) {
-          tearsAt(dt, share);
+          tearsAt(Math.max(1, Math.round(share * 40)), share);
           if (eye) eye.addBurst(clamp(share * 3, 0.1, 1));
           flashBar();
           sfx.hit(share);
           if (share >= 0.3) { glitch(share); hurt(); }
           if (eye && (share >= 0.2 || R.progress(G) > 0.6)) eye.triggerTear();
+          eyeLook(0, -0.9, 0.45);
+          floatText('-' + dt, share >= 0.25 ? 'k-r' : 'k-t', 50, 40);
         }
-        // l'occhio guarda le lacrime salire nella barra
-        if (dt > 0) eyeLook(0, -0.9, 0.45);
-        if (dr >= 2) eyeTremble(0.45, 0.14);
-        if (res.after.p - res.before.p >= 2) { eyeTremble(0.8, 0.3); eyeClass('shrink', 700); }
-        for (const k of res.combos) {
-          banner(COMBOS[k].name.toUpperCase(), COMBOS[k].desc, 'gold', 2);
-          setTimeout(() => sfx.coin(), 120);
-          comboAnim(k);
-        }
-        // un segno nuovo resta sugli occhi
-        if (res.mark && !res.combos.length) {
-          if (res.mark === 'none') banner(t('v3.mark.off', null, 'SEGNO CANCELLATO'), t('v3.mark.offd', null, 'Gli occhi tornano puliti.'), 'gold', 1.6);
-          else { banner(t('v3.mark', null, 'SEGNO') + ': ' + MARKS[res.mark].name.toUpperCase(), MARKS[res.mark].desc, 'hot', 1.8); eyeClass('glowpulse', 900); }
-        }
-        if (res.after.luc > res.before.luc) floatText('+' + heartsTxt(res.after.luc - res.before.luc), 'k-a', 50, 70);
-        // l'occhio reagisce all'emozione che la carta ha mosso di piu'
-        if (res.combos.length) { /* la combo ha gia' la sua faccia */ }
+        if (sc.luc) floatText('+' + heartsTxt(sc.luc), 'k-a', 50, 70);
+        if (sc.bonds.length) comboAnim(sc.bonds[0]);
         else if (share >= 0.25) { react('piange', 1.4); say('strong', null, true); if (eye) eye.triggerBlink(false, true); }
-        else if (dr >= 2) { react('arrabbiato', 1.1); say('mid'); }
-        else if (res.after.p - res.before.p >= 2) { react('paura', 1.1); }
-        else if (dr < 0) { react('allegro', 1.2); }
+        else if (sc.rage >= 3) { react('arrabbiato', 1.1); say('mid'); }
+        else if (sc.rage < 0 || sc.zero) { react('allegro', 1.2); }
         else if (dt > 0) { react('nervoso', 0.8); chatter('place', 0.25); }
+      } else if (kind === 'safe') {
+        banner(t('v7.safeBan', null, 'NON TI COLPISCE'), t('v7.safeSub', null, 'la Bugia lo trattiene, ma la Rabbia resta piena'), 'event', 2.4);
+        react('nervoso', 1.2);
+        eyeTremble(0.8, 0.25);
       } else if (kind === 'explode') {
         banner(t('ban.explode', null, 'ESPLODE'), t('v3.explodeSub', { n: args[0] }, 'ti colpisce forte, poi si sfoga'), 'hot', 3);
         react('furia', 2);
@@ -2481,7 +2479,7 @@
           react('nascosto', 1.2);
         } else {
           // ti osserva e basta: la Rabbia sale
-          floatText(`+${a.tick || 1} ${EMO_NAME.r()}`, 'k-r', 50, 62);
+          floatText(`+${a.tick || 1} ${EMO_NAME.r()}`, 'k-r', 50, 66);
         }
       } else if (kind === 'crollo') {
         track('seduta');
@@ -2522,9 +2520,7 @@
       const cl = G.emo.r * 2 >= RAGE_MAX;
       if (cl && !lastClosed) say('rabbia', null, true);
       lastClosed = cl;
-      const fr = G.emo.p * 2 >= FEAR_MAX;
-      if (fr && !lastFragile) chatter('fear', 1);
-      lastFragile = fr;
+      void lastFragile;
     }
   }
   // Le lacrime volano dall'occhio verso la barra della Tristezza
@@ -2553,7 +2549,7 @@
   }
   function savedRun() {
     const r = store.get('run', null);
-    return r && r.v === 4 && Array.isArray(r.deck) && r.deck.every((c) => c.id && CARDS[c.id]) && r.emo && typeof r.luc === 'number' && r.seduta >= 1 && r.mode !== 'lost' ? r : null;
+    return r && r.v === 5 && Array.isArray(r.deck) && r.deck.every((c) => c.id && CARDS[c.id]) && r.emo && typeof r.luc === 'number' && r.seduta >= 1 && r.mode !== 'lost' ? r : null;
   }
   function continueRun() {
     const r = savedRun();
@@ -2567,9 +2563,10 @@
     modal = null;
     // le carte in mano, in fila e nei mazzetti tornano a essere le stesse del mazzo
     const byUid = new Map(r.deck.map((c) => [c.uid, c]));
-    for (const k of ['hand', 'played', 'drawPile', 'discard']) r[k] = (r[k] || []).map((c) => byUid.get(c.uid) || c);
+    for (const k of ['hand', 'row', 'drawPile', 'discard']) r[k] = (r[k] || []).map((c) => byUid.get(c.uid) || c);
+    r.played = r.row;
     let top = 0;
-    for (const k of ['deck', 'hand', 'played', 'drawPile', 'discard']) for (const c of r[k] || []) top = Math.max(top, c.uid || 0);
+    for (const k of ['deck', 'hand', 'row', 'drawPile', 'discard']) for (const c of r[k] || []) top = Math.max(top, c.uid || 0);
     for (const it of r.shop || []) if (it.card) top = Math.max(top, it.card.uid || 0);
     R.setUid(top + 1);
     G = r;
@@ -2766,16 +2763,13 @@
     reaction = null;
     if (withTut) {
       // Prima mano preparata per la guida
-      const foto = mk('foto');
-      G.deck.push(foto);
-      const want = ['c4', 'c5', 'foto', 'r3', 'r5', 'r6'];
-      const all = G.drawPile.concat(G.hand, G.discard, [foto]);
-      const hand = want.map((id) => all.find((k) => k.id === id));
+      const want = ['c2', 'c3', 'c4', 'c5', 'c6', 'r4', 'r7', 'r8'];
+      const all = G.drawPile.concat(G.hand, G.discard);
+      const hand = [];
+      for (const id of want) { const k = all.find((x) => x.id === id && !hand.includes(x)); if (k) hand.push(k); }
       G.hand = hand;
       G.discard = [];
       G.drawPile = S.shuffle(all.filter((k) => !hand.includes(k)));
-      G.gaze = hand[5].uid;
-      G.covered = null;
       tut.start();
     } else {
       tut.active = false;
@@ -2828,10 +2822,8 @@
   function sceneOn() { return eyeSet.scenes !== false && !DIRECTOR && !tut.active; }
   // le carte numero non hanno una frase loro: usano quella della famiglia
   const FAM_LINE = {
-    ricordi: 'Bastava contare i giorni passati.',
-    ferite: 'Ogni numero era un taglio.',
-    conforti: 'Piano. Uno alla volta.',
-    ombre: 'Al buio i numeri crescono.'
+    blu: 'Bastava contare i giorni passati.',
+    rosso: 'Ogni numero era un taglio.'
   };
   function playCardScene(card) {
     if (!card || !ArteC || !sceneOn()) return 0;
@@ -2877,7 +2869,7 @@
     addEventListener('keydown', onKey, true);
     scene = { node: v, raf: 0, timer: setTimeout(end, SCENE_MS), end };
     tick();
-    if (fam === 'ferite') { shake(); setTimeout(shake, 900); }
+    if (fam === 'rosso') { shake(); setTimeout(shake, 900); }
     return SCENE_MS;
   }
   function sceneBusy() { return !!scene; }
@@ -2914,43 +2906,87 @@
     update();
   }
 
+  // Una carta della mano va nella fila (nel primo posto libero)
   function play(i) {
-    if (!G || busy || modal || !R.canPlay(G, i)) return;
+    if (!G || busy || modal || G.mode !== 'play' || !G.hand[i]) return;
     const allowed = tut.active ? tut.allowed() : null;
     if (allowed && !allowed.includes(G.hand[i].uid)) return;
-    const node = el.hand.querySelector(`[data-hand="${i}"]`);
-    const before = G.emo.t;
-    const played = G.hand[i];
-    const res = R.playCard(G, i);
+    if (!R.canPlace(G, i)) { sfx.noia(); flashFull(); return; }
+    const card = R.place(G, i);
     hoverIdx = -1;
     hideTip();
-    if (res) {
-      const dt = Math.min(res.t, G.target) - before;
-      sfx.place(Math.min(5, 1 + dt));
-      if (node && dt > 0) trailTo(node, '~'.repeat(Math.min(dt, 8)));
-      void played;
-    }
+    if (card) placed(card);
     update();
-    if (res) tut.on('card');
+    if (card) tut.on('card');
   }
-  // Riprendi in mano una carta scelta in questo turno (prima di chiudere lo sguardo)
-  function unplay(uid) {
+  // suono e reazione quando una carta entra nella fila
+  function placed(card) {
+    const i = G.row.indexOf(card);
+    const sc = R.score(G, G.row);
+    const e = sc.list[i];
+    sfx.place(Math.min(5, (e && e.mult) || 1));
+    if (def(card).now) { sfx.shuffle(); banner(def(card).name.toUpperCase(), def(card).desc, 'gold', 1.4); }
+    const share = sc.total / Math.max(1, R.left(G));
+    if (share >= 1) react('paura', 1);
+    else if (share >= 0.5) react('nervoso', 0.8);
+    if (sc.bonds.length) {
+      for (const k of sc.bonds) if (!lastBonds.includes(k)) { banner(COMBOS[k].name.toUpperCase(), COMBOS[k].desc, 'gold', 2); setTimeout(() => sfx.coin(), 120); comboAnim(k); }
+    }
+    lastBonds = sc.bonds;
+  }
+  let lastBonds = [];
+  function flashFull() {
+    const sl = $('slots');
+    if (sl) { sl.classList.remove('nope'); void sl.offsetWidth; sl.classList.add('nope'); }
+  }
+  // Riprendi in mano la carta nel posto i della fila
+  function unstage(i) {
     if (!G || busy || modal || G.mode !== 'play' || tut.active) return;
-    if (R.unplay(G, uid)) { sfx.hover(2); hoverIdx = -1; hideTip(); update(); }
+    if (R.unplace(G, i)) { sfx.hover(2); hoverIdx = -1; hideTip(); lastBonds = R.score(G, G.row).bonds; update(); }
+    else if (G.row[i] && G.row[i].lock) sfx.noia();
+  }
+  function unplay(uid) {
+    if (!G) return;
+    const i = G.row.findIndex((c) => c.uid === uid);
+    if (i >= 0) unstage(i);
   }
 
+  // Chiudi lo sguardo: le carte della fila si accendono una dopo l'altra, poi l'occhio incassa
   function closeBeat() {
     if (!G || G.mode !== 'play' || modal || busy) return;
     if (tut.active && tut.cur().wait !== 'beat') return;
-    const last = G.played[G.played.length - 1];
-    R.endTurn(G);
-    if (G.mode === 'won') {
-      // la carta che l'ha fatto piangere ha la sua scena
-      const ms = last ? playCardScene(last) : 0;
-      holdFor(ms ? 1200 : 1900);
-    } else if (G.mode !== 'play') holdFor(G.mode === 'lost' ? 5000 : 1900);
+    busy = true;
+    hoverIdx = -1;
+    hideTip();
+    const sc = R.score(G, G.row);
+    const nodes = [...document.querySelectorAll('#slots .slot.filled')];
+    const STEP = 210;
+    sc.list.forEach((e, i) => {
+      setTimeout(() => {
+        const n = nodes[i];
+        if (n) n.classList.add('fire');
+        if (e.numeric || e.pts) sfx.place(Math.min(5, e.mult || 1));
+        if (n && e.pts) floatAt(n, '+' + e.pts);
+      }, 80 + i * STEP);
+    });
+    const wait = sc.list.length ? 80 + sc.list.length * STEP + 260 : 0;
+    // la carta che avra' la scena se lo fa piangere: un jolly della fila, se c'e', se no il numero che ha fatto di piu'
+    const jolly = G.row.find((c) => !isNum(c));
+    let star = jolly || null;
+    if (!star) { let best = -1; sc.list.forEach((e, i) => { if (e.pts > best) { best = e.pts; star = G.row[i]; } }); }
+    setTimeout(() => {
+      busy = false;
+      if (!G || G.mode !== 'play') return;
+      R.endTurn(G);
+      lastBonds = [];
+      if (G.mode === 'won') {
+        const ms = star ? playCardScene(star) : 0;
+        holdFor(ms ? 1200 : 1900);
+      } else if (G.mode !== 'play') holdFor(G.mode === 'lost' ? 5000 : 1900);
+      update();
+      tut.on('beat');
+    }, wait);
     update();
-    tut.on('beat');
   }
 
   // Un numero vola dalla carta alla barra dell'occhio lasciando una scia di caratteri
@@ -3048,18 +3084,144 @@
     update();
   }
 
-  // Le carte agiscono subito: niente trascinamento
+  /* ---- Trascinamento: sposta le carte tra mano e fila, e dentro la fila ---- */
+  const drag = { src: null, from: -1, node: null, x0: 0, y0: 0, on: false, ghost: null, mark: null, dx: 0, dy: 0 };
   let dragSuppress = false;
+  // dove cadrebbe la carta: un posto della fila, o un punto della mano
+  function dropTarget(x, y) {
+    const sl = $('slots');
+    if (sl) {
+      const r = sl.getBoundingClientRect();
+      if (r.height && x >= r.left - 30 && x <= r.right + 30 && y >= r.top - 30 && y <= r.bottom + 20) {
+        const items = [...sl.querySelectorAll('.slot')];
+        let idx = items.length - 1;
+        for (let i = 0; i < items.length; i++) {
+          const ir = items[i].getBoundingClientRect();
+          if (x < ir.right + 6) { idx = i; break; }
+        }
+        return { zone: 'row', idx, items, box: sl };
+      }
+    }
+    const hb = el.hand.getBoundingClientRect();
+    if (x >= hb.left - 40 && x <= hb.right + 40 && y >= hb.top - 20 && y <= hb.bottom + 30) {
+      const items = [...el.hand.querySelectorAll('[data-hand]')];
+      let idx = items.length;
+      for (let i = 0; i < items.length; i++) {
+        const ir = items[i].getBoundingClientRect();
+        if (x < ir.left + ir.width / 2) { idx = i; break; }
+      }
+      return { zone: 'hand', idx, items, box: el.hand };
+    }
+    return null;
+  }
+  function dropOk(tg) {
+    if (!tg || !G || G.mode !== 'play') return false;
+    if (drag.src === 'row' && G.row[drag.from] && G.row[drag.from].lock && tg.zone === 'hand') return false;
+    if (drag.src === 'hand' && tg.zone === 'row' && G.row.length >= ROW_MAX) return !!G.row[tg.idx] && !G.row[tg.idx].lock;
+    return true;
+  }
+  function endDrag() {
+    if (drag.ghost) drag.ghost.remove();
+    if (drag.mark) drag.mark.remove();
+    if (drag.node) drag.node.classList.remove('dragging');
+    document.querySelectorAll('.slot.drop-on').forEach((n) => n.classList.remove('drop-on'));
+    document.body.classList.remove('is-dragging');
+    Object.assign(drag, { src: null, node: null, on: false, ghost: null, mark: null });
+  }
   addEventListener('pointerdown', () => playerActed(), true);
   addEventListener('keydown', () => playerActed(), true);
+  document.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !G || G.mode !== 'play' || busy || modal || cinema || tut.active) return;
+    const n = e.target.closest('[data-hand],[data-row]');
+    if (!n) return;
+    drag.src = n.dataset.hand !== undefined ? 'hand' : 'row';
+    drag.from = +(drag.src === 'hand' ? n.dataset.hand : n.dataset.row);
+    drag.node = n;
+    drag.x0 = e.clientX;
+    drag.y0 = e.clientY;
+    drag.on = false;
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!drag.src) return;
+    if (!drag.on) {
+      if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 8) return;
+      if (drag.src === 'row' && G.row[drag.from] && G.row[drag.from].lock) { endDrag(); return; }
+      drag.on = true;
+      hideTip();
+      const r = drag.node.getBoundingClientRect();
+      drag.dx = drag.x0 - r.left;
+      drag.dy = drag.y0 - r.top;
+      drag.ghost = drag.node.cloneNode(true);
+      drag.ghost.classList.add('drag-ghost');
+      drag.ghost.removeAttribute('data-hand');
+      drag.ghost.removeAttribute('data-row');
+      drag.ghost.style.width = r.width + 'px';
+      document.body.appendChild(drag.ghost);
+      drag.mark = document.createElement('div');
+      drag.mark.className = 'drop-mark';
+      document.body.appendChild(drag.mark);
+      drag.node.classList.add('dragging');
+      document.body.classList.add('is-dragging');
+    }
+    drag.ghost.style.left = (e.clientX - drag.dx) + 'px';
+    drag.ghost.style.top = (e.clientY - drag.dy) + 'px';
+    const tg = dropTarget(e.clientX, e.clientY);
+    const ok = dropOk(tg);
+    drag.ghost.classList.toggle('no-drop', !!tg && !ok);
+    document.querySelectorAll('.slot.drop-on').forEach((n) => n.classList.remove('drop-on'));
+    if (!ok) { drag.mark.style.display = 'none'; return; }
+    if (tg.zone === 'row') {
+      drag.mark.style.display = 'none';
+      const n = tg.items[tg.idx];
+      if (n) n.classList.add('drop-on');
+      return;
+    }
+    const br = tg.box.getBoundingClientRect();
+    let x;
+    if (!tg.items.length) x = br.left + br.width / 2;
+    else if (tg.idx < tg.items.length) x = tg.items[tg.idx].getBoundingClientRect().left - 5;
+    else x = tg.items[tg.items.length - 1].getBoundingClientRect().right + 3;
+    const ref = tg.items[0] ? tg.items[0].getBoundingClientRect() : br;
+    Object.assign(drag.mark.style, { display: 'block', left: x + 'px', top: ref.top + 'px', height: ref.height + 'px' });
+  });
+  document.addEventListener('pointerup', (e) => {
+    if (!drag.src) return;
+    if (!drag.on) { endDrag(); return; }
+    const tg = dropTarget(e.clientX, e.clientY);
+    const ok = dropOk(tg) && G && G.mode === 'play' && !busy;
+    const src = drag.src;
+    const from = drag.from;
+    endDrag();
+    dragSuppress = true;
+    setTimeout(() => { dragSuppress = false; }, 60);
+    if (!ok) return;
+    hoverIdx = -1;
+    if (src === 'hand' && tg.zone === 'hand') {
+      let to = tg.idx;
+      if (to > from) to--;
+      if (R.moveHand(G, from, to)) sfx.ui();
+    } else if (src === 'hand' && tg.zone === 'row') {
+      let card = null;
+      if (G.row.length >= ROW_MAX) { if (R.swap(G, from, tg.idx)) card = G.row[tg.idx]; }
+      else card = R.place(G, from, tg.idx);
+      if (card) { placed(card); tut.on('card'); }
+    } else if (src === 'row' && tg.zone === 'row') {
+      if (R.moveRow(G, from, Math.min(tg.idx, G.row.length - 1))) { sfx.place(2); lastBonds = R.score(G, G.row).bonds; }
+    } else if (src === 'row' && tg.zone === 'hand') {
+      if (R.unplace(G, from, tg.idx)) { sfx.hover(2); lastBonds = R.score(G, G.row).bonds; }
+    }
+    update();
+  });
+  document.addEventListener('pointercancel', endDrag);
 
   document.addEventListener('click', (e) => {
     if (dragSuppress) { dragSuppress = false; return; }
-    const t = e.target.closest('[data-hand],[data-act],[data-buy],[data-remove],[data-set],[data-gift]');
+    const t = e.target.closest('[data-hand],[data-row],[data-act],[data-buy],[data-remove],[data-set],[data-gift]');
     if (!t || t.disabled) return;
     if (t.dataset.act || t.dataset.set || t.dataset.gift) sfx.ui();
     if (t.dataset.gift) { R.applyGift(G, t.dataset.gift); modal = null; return update(); }
     if (t.dataset.hand !== undefined) return play(+t.dataset.hand);
+    if (t.dataset.row !== undefined) return unstage(+t.dataset.row);
     if (t.dataset.buy !== undefined) {
       const it = G.shop[+t.dataset.buy];
       if (R.buy(G, +t.dataset.buy)) {
@@ -3175,28 +3337,31 @@
   });
   document.addEventListener('mouseover', (e) => {
     if (DIRECTOR) return; // nel trailer il mouse non conta
-    const lens = e.target.closest('.lens-slot[data-tip],.mark[data-tip],.combo-chip[data-tip],.attack[data-tip]');
+    const lens = e.target.closest('.lens-slot[data-tip],.mark[data-tip],.combo-chip[data-tip],.attack[data-tip],.sg-line[data-tip],.rg-line[data-tip],.lb-bar[data-tip]');
     if (lens) { showLensTip(lens); return; }
     const node = e.target.closest('.card[data-cid]');
     if (!node) { hideTip(); if (hoverIdx >= 0) { hoverIdx = -1; renderProgress(); renderMarks(); renderBeatsBig(); } return; }
     if (node.closest('.catalog')) { hideTip(); return; } // nel catalogo la spiegazione e' gia' accanto
+    if (drag.on) return;
     const inHand = node.dataset.hand !== undefined;
-    const c = inHand && G ? G.hand[+node.dataset.hand] : cardRegistry.get(+node.dataset.cid);
-    showTip(node, c, inHand);
+    const inRow = node.dataset.row !== undefined;
+    const c = inHand && G ? G.hand[+node.dataset.hand] : inRow && G ? G.row[+node.dataset.row] : cardRegistry.get(+node.dataset.cid);
+    showTip(node, c, inHand ? 'hand' : inRow ? 'row' : '');
     if (inHand) {
       const i = +node.dataset.hand;
       if (i !== hoverIdx && c) {
         hoverIdx = i;
         anim.hoverAt = simTime;
         sfx.hover(3);
-        // l'occhio ti legge: ride se provi la carta che ha bloccato, si agita se stai per fare una combo
-        if (G && G.mode === 'play' && !busy) {
-          if (c.uid === G.gaze) { react('ride', 0.9); if (Math.random() < 0.5) eyeWink('L', 0.45); }
-          else if (R.resolve(G, c).combos.length) react('nervoso', 0.8);
+        // l'occhio ti legge: si agita se la carta farebbe un legame o lo farebbe piangere
+        if (G && G.mode === 'play' && !busy && G.row.length < ROW_MAX) {
+          const a1 = R.attackOf(G, G.row.concat([c]));
+          if (a1.win) react('paura', 0.9);
+          else if (a1.sc.bonds.length > R.attackOf(G).sc.bonds.length) react('nervoso', 0.8);
         }
         renderProgress(); renderMarks(); renderBeatsBig(); drawBondThreads();
       }
-    }
+    } else if (hoverIdx >= 0) { hoverIdx = -1; renderProgress(); renderBeatsBig(); }
   });
   el.hand.addEventListener('mouseleave', () => { hoverIdx = -1; hideTip(); renderProgress(); renderMarks(); renderBeatsBig(); drawBondThreads(); });
   document.addEventListener('mousedown', hideTip);
@@ -3608,7 +3773,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     if (modal) return;
     if (k === ' ') { e.preventDefault(); closeBeat(); }
     else if (/^[1-9]$/.test(k)) play(+k - 1);
-    else if ((k === 'backspace' || k === 'z') && G && G.played.length) { e.preventDefault(); unplay(G.played[G.played.length - 1].uid); }
+    else if ((k === 'backspace' || k === 'z') && G && G.mode === 'play' && G.row.length) { e.preventDefault(); unstage(G.row.length - 1); }
   });
   el.row.addEventListener('click', (e) => {
     const n = e.target.closest('[data-unplay]');
@@ -3645,7 +3810,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     void side;
     // l'occhio prende tutto lo spazio tra il bordo in alto e le carte: barre e testi stanno negli angoli, sopra di lui
     const hr = el.hand.getBoundingClientRect();
-    const handTop = hr.height ? hr.top + parseFloat(getComputedStyle(el.hand).paddingTop || 0) - 24 : rowTop;
+    // con la fila sopra la mano, l'occhio sta sopra la fila
+    const sr = $('slots') ? $('slots').getBoundingClientRect() : null;
+    const handTop = sr && sr.height ? sr.top - 10 : hr.height ? hr.top + parseFloat(getComputedStyle(el.hand).paddingTop || 0) - 24 : rowTop;
     // a tutto schermo: le carte ci stanno sopra con un'ombra; l'occhio sale solo un po' per non finire coperto
     const padT = setup && narrow ? vh * 0.52 : 0;
     const padB = full ? 0 : Math.max(0, vh - handTop) * (window.EYE_LIFT != null ? window.EYE_LIFT : 0.55);
@@ -4023,7 +4190,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
       if (G && !G.scarSeed) G.scarSeed = 1 + Math.floor(Math.random() * 997);
       eye.scars = G && !cinema ? G.seduta - 1 + (G.mode === 'won' ? 1 : 0) : 0;
       eye.scarSeed = G ? G.scarSeed : 1;
-      eye.reflect = G && !cinema && G.mode === 'play' ? G.played.map((c) => ({ c: 'c', a: 'a', v: 'v' })[cardColor(c)] || 'x') : [];
+      eye.reflect = G && !cinema && G.mode === 'play' ? G.row.map((c) => ({ c: 'c', a: 'a', v: 'v' })[cardColor(c)] || 'x') : [];
       renderMoodBg(ex);
       if (ex !== lastExpr) { lastExpr = ex; renderProgress(); }
     }

@@ -317,7 +317,8 @@ b.k-c, b.k-a, b.k-v, b.k-o, b.k-r { text-shadow: 0 0 8px currentColor; }
 #eye-out.punch { animation: punch 0.65s cubic-bezier(.2,.8,.3,1); }
 @keyframes punch { 0% { transform: scale(1); } 22% { transform: scale(1.13); } 100% { transform: scale(1); } }
 #eye-out.glow .p10, #eye-out.glow .p11, #eye-out.glow .p12 { filter: brightness(1.45); text-shadow: 0 0 14px currentColor; }
-.ascii-art .p15 { color: #e0485e; text-shadow: 0 0 6px rgba(224, 72, 94, 0.45); }
+/* angolo interno dell'occhio (caruncola): rosa spento, senza bagliore */
+.ascii-art .p15 { color: #6e4750; text-shadow: none; }
 
 /* ---------- Classifica ---------- */
 .board { text-align: left; display: inline-block; line-height: 1.45; margin: 0.4em 0; color: var(--ink); }
@@ -1373,3 +1374,138 @@ body.calm-fx .s-hand .card { transition-duration: 0.12s; }
 .s-row-wrap { position: absolute; left: 2ch; bottom: 4px; z-index: 3; align-items: flex-start; max-width: 40%; }
 .s-row-wrap .s-row { flex-wrap: wrap; }
 .s-row-info { text-align: left; font-size: 11px; opacity: 0.85; }
+
+/* ======================================================================
+   Layout a tutto schermo (dic 2026): l'occhio occupa tutto lo schermo,
+   le carte ci stanno sopra con un'ombra nera in basso.
+   In alto: menu compatto a sinistra, occhiate al centro, Lucidita' a destra.
+   ====================================================================== */
+body { display: block; }
+.s-main { position: fixed; inset: 0; display: block; padding: 0; z-index: 1; pointer-events: none; }
+.s-main > * { pointer-events: auto; }
+.s-eye-stage { position: absolute; inset: 0; pointer-events: none; }
+
+/* menu compatto in alto a sinistra */
+.s-side {
+  position: fixed; top: 10px; left: 12px; bottom: auto; z-index: 6;
+  border: 0; background: radial-gradient(ellipse at 0% 0%, rgba(5, 6, 10, 0.9), rgba(5, 6, 10, 0.55) 55%, rgba(5, 6, 10, 0) 80%);
+  padding: 6px 2ch 10px 0.4ch; gap: 0.5em; overflow: visible; font-size: 12px;
+}
+.s-brand { font-size: 12px; line-height: 1.25; }
+.s-stats { flex-direction: row; flex-wrap: wrap; gap: 0 1.4ch; line-height: 1.5; max-width: 24ch; }
+.s-piles { font-size: 11px; line-height: 1.4; white-space: normal; max-width: 24ch; }
+.s-lenses:empty { display: none; }
+.s-actions { margin-top: 0.3em; display: grid; grid-template-columns: auto auto; gap: 0.15em 0.6ch; align-items: start; }
+.s-actions .ab { font-size: 12px; padding: 1px 0; text-align: left; }
+
+/* in alto al centro le occhiate, in alto a destra la Lucidita' */
+.s-top { position: fixed; top: 10px; left: 0; right: 0; height: 0; z-index: 4; pointer-events: none; }
+.s-top > * { pointer-events: auto; }
+.s-top .beats-big {
+  position: absolute; left: 50%; top: 0; transform: translateX(-50%);
+  flex-direction: column; border: 0; background: radial-gradient(ellipse at 50% 30%, rgba(5, 6, 10, 0.85), rgba(5, 6, 10, 0) 72%);
+  padding: 4px 4ch 10px; max-width: none; overflow: visible;
+}
+.beats-big .bb-label { font-size: 10.5px; letter-spacing: 0.3em; }
+.beats-big .bb-looks { display: flex; gap: 1.2ch; font-size: 17px; line-height: 1.2; white-space: nowrap; }
+.beats-big .bb-looks b { color: var(--k-c); text-shadow: 0 0 10px currentColor; font-weight: 700; }
+.beats-big .bb-looks i { color: #3a4252; }
+body[data-eyetheme] .beats-big .bb-looks b { color: var(--ui); }
+.beats-big.last { border: 0; box-shadow: none; }
+.beats-big.last .bb-looks b { color: var(--k-r); animation: lastpulse 0.9s ease-in-out infinite; }
+.s-top .luc-bar {
+  position: absolute; right: 18px; top: 0; margin: 0;
+  flex-direction: column; align-items: flex-end; gap: 3px;
+  padding: 4px 0 10px 4ch; background: radial-gradient(ellipse at 100% 20%, rgba(5, 6, 10, 0.9), rgba(5, 6, 10, 0) 75%);
+}
+.luc-bar .lb-label { font-size: 10.5px; letter-spacing: 0.3em; }
+.luc-bar .lb-bar { font-size: 15px; letter-spacing: 0; }
+.luc-bar .lb-bar i, .s-bar i { color: #232a36; }
+.luc-bar .lb-bar s.gone, .s-bar s.gone { text-decoration: none; }
+
+/* le carte sopra l'occhio, con un'ombra nera che sale dal basso */
+.s-bottom {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 2;
+  display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; align-items: end;
+  border: 0; padding: 70px 2ch 18px;
+  background: linear-gradient(to top, #05060a 0%, rgba(5, 6, 10, 0.94) 38%, rgba(5, 6, 10, 0.55) 72%, rgba(5, 6, 10, 0) 100%);
+  pointer-events: none;
+}
+.s-bottom > * { pointer-events: auto; }
+.s-hand-col { grid-column: 2; align-self: end; gap: 0; }
+.s-right { grid-column: 3; justify-self: end; margin: 0 0 6px; }
+
+/* barre di Tristezza, Rabbia e Paura: una riga sopra le carte, a blocchi */
+.s-hand-col .s-progress {
+  position: static; padding: 0; background: none; align-items: center; z-index: auto;
+}
+.s-hand-col .s-bar {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3em 3.5ch;
+  width: auto; margin: 0; padding: 0; background: none;
+}
+.s-hand-col .s-bar .emo { display: flex; align-items: center; gap: 1ch; position: relative; cursor: help; }
+.s-hand-col .s-bar .emo-n { text-align: right; font-size: 12px; letter-spacing: 0.08em; }
+.s-hand-col .s-bar .emo pre, .s-hand-col .s-bar .emo-t pre { font-size: 13px; letter-spacing: 0; line-height: 1; }
+.s-hand-col .s-bar .emo-s { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 11.5px; }
+.s-hand-col .s-bar .emo-s:empty { display: none; }
+.s-hand-col .s-rules:empty, .s-hand-col .s-mood:empty, .s-hand-col .s-marks:empty { display: none; }
+.s-hand-col .s-hand { padding-top: 40px; }
+
+/* carte gia' giocate: in basso a sinistra, accanto alla mano */
+.s-row-wrap { position: fixed; left: 2ch; right: auto; bottom: 22px; top: auto; z-index: 3; max-width: max(22ch, calc(50vw - 46ch)); }
+.s-row-info { background: none; }
+
+/* "chiudi lo sguardo": un occhietto che si chiude e si addormenta */
+.s-end {
+  position: relative; display: flex; align-items: center; gap: 1.2ch;
+  padding: 10px 2.2ch 10px 1.6ch; margin: 0;
+  border: 1px solid rgba(95, 212, 239, 0.55); border-radius: 999px;
+  background: rgba(5, 6, 10, 0.75); color: var(--k-c);
+  font: inherit; font-size: 13px; letter-spacing: 0.04em;
+  box-shadow: 0 0 0 0 rgba(95, 212, 239, 0); transition: transform 0.2s ease, box-shadow 0.25s ease, background 0.25s ease;
+  overflow: visible;
+}
+.s-end::before, .s-end::after { content: none; }
+.s-end .end-eye { position: relative; font-weight: 700; font-size: 15px; width: 3ch; text-align: center; }
+.s-end .end-eye > span { transition: opacity 0.18s ease; }
+.s-end .ee-c { position: absolute; left: 0; right: 0; top: 0; opacity: 0; }
+.s-end .end-txt { white-space: nowrap; }
+.s-end kbd { font: inherit; font-size: 10.5px; color: var(--dim); border: 1px solid #2b3240; border-radius: 4px; padding: 0 0.6ch; }
+.s-end .end-z { position: absolute; left: 1.8ch; top: -2px; pointer-events: none; }
+.s-end .end-z i { position: absolute; color: var(--k-c); opacity: 0; font-size: 11px; font-style: normal; }
+.s-end:hover:not(:disabled) { background: rgba(95, 212, 239, 0.12); transform: translateY(-2px); box-shadow: 0 0 18px -2px rgba(95, 212, 239, 0.45); }
+.s-end:hover:not(:disabled) .ee-o { opacity: 0; }
+.s-end:hover:not(:disabled) .ee-c { opacity: 1; }
+.s-end:hover:not(:disabled) .end-z i { animation: endz 1.5s ease-out infinite; }
+.s-end:hover:not(:disabled) .end-z i:nth-child(2) { animation-delay: 0.45s; }
+.s-end:hover:not(:disabled) .end-z i:nth-child(3) { animation-delay: 0.9s; }
+@keyframes endz { 0% { opacity: 0; transform: translate(0, 0) scale(0.7); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(14px, -22px) scale(1.15); } }
+/* occhiate finite: il pulsante sbadiglia per farsi notare */
+.s-end.ready:not(:disabled) { animation: endready 1.6s ease-in-out infinite; }
+.s-end.ready:not(:disabled) .ee-o { animation: endblink 1.6s steps(1) infinite; }
+@keyframes endready { 0%, 100% { box-shadow: 0 0 0 0 rgba(95, 212, 239, 0); } 50% { box-shadow: 0 0 22px 2px rgba(95, 212, 239, 0.45); } }
+@keyframes endblink { 0%, 86%, 100% { opacity: 1; } 88%, 96% { opacity: 0.15; } }
+.s-end:disabled { color: var(--dim); border-color: #2b3240; }
+.s-end:disabled .end-eye { opacity: 0.5; }
+body[data-eyetheme] .s-end { border-color: var(--ui-dim); }
+body.calm-fx .s-end .end-z i, body.calm-fx .s-end.ready { animation: none !important; }
+
+/* la scheda Impostazioni: audio */
+.set-vol { display: flex; align-items: center; gap: 1ch; flex-wrap: wrap; }
+.s-modal.see .s-modal-box { margin: 0 0 14px 2ch; max-height: calc(100vh - 28px); }
+
+@media (max-height: 760px) {
+  .s-bottom { padding: 56px 1.5ch 10px; }
+  .s-hand-col .s-hand { padding-top: 34px; }
+  .s-side .s-piles { display: none; }
+}
+@media (max-width: 1250px) {
+  .s-end .end-txt { white-space: normal; max-width: 9ch; line-height: 1.15; }
+  .s-end kbd { display: none; }
+}
+.s-hand-col .s-bar { flex-direction: row; align-items: center; }
+.s-hand-col .s-bar .emo { flex-direction: row; }
+.s-hand-col .s-bar .emo pre > *, .luc-bar .lb-bar > * { margin-right: 2px; }
+.s-hand-col .s-bar i, .luc-bar .lb-bar i { color: #4a5468; text-shadow: none; }
+.vbar i { color: #4a5468; }
+.speech { top: 74px; }

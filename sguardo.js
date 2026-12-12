@@ -893,18 +893,17 @@
   // Barra a tacche: piena, anteprima (=) o quello che la carta toglierebbe (barrato)
   function barHtml(val, max, ghost, cls, w = 30) {
     const cw = Math.max(1, Math.floor((w + 1) / max) - 1);
-    const gap = cw >= 2 ? ' ' : '';
     const next = clamp(val + ghost, 0, max);
-    let html = '[';
+    // a blocchi: pieno, in arrivo (lampeggia), che se ne va, vuoto
+    let html = '';
     for (let i = 0; i < max; i++) {
-      if (i) html += gap;
       const ch = (c) => c.repeat(cw);
-      if (i < Math.min(val, next)) html += `<b class="${cls}">${ch('#')}</b>`;
-      else if (i < next) html += `<b class="ghost">${ch('=')}</b>`;
-      else if (i < val) html += `<s class="gone">${ch('#')}</s>`;
-      else html += `<i>${ch('.')}</i>`;
+      if (i < Math.min(val, next)) html += `<b class="${cls}">${ch('\u2588')}</b>`;
+      else if (i < next) html += `<b class="ghost">${ch('\u2593')}</b>`;
+      else if (i < val) html += `<s class="gone">${ch('\u2592')}</s>`;
+      else html += `<i>${ch('\u2591')}</i>`;
     }
-    return html + ']';
+    return html;
   }
 
   function lensArt(k) {
@@ -948,7 +947,7 @@
     if (box) box.innerHTML = '';
   }
 
-  // In basso a destra: la tua Lucidita' e le occhiate rimaste
+  // In alto: le occhiate rimaste (al centro) e la tua Lucidita' (a destra)
   function renderBeatsBig() {
     const box = $('beats-big');
     if (!box) return;
@@ -956,10 +955,10 @@
     const pv = previewEff();
     const low = G.luc <= 3;
     let looks = '';
-    for (let i = 0; i < G.occhiate; i++) looks += '<b>o</b>';
+    for (let i = 0; i < (S.OCCHIATE || 3); i++) looks += i < G.occhiate ? '<b>(&#9673;)</b>' : '<i>(&#8255;)</i>';
     box.className = 'beats-big' + (low ? ' last' : '');
     document.body.classList.toggle('low-luc', low);
-    box.innerHTML = `<span class="bb-label">${t('looks.left', null, 'occhiate')}</span><span class="bb-looks">${looks || '<i>-</i>'}</span>`;
+    box.innerHTML = `<span class="bb-label">${t('looks.left', null, 'occhiate')}</span><span class="bb-looks">${looks}</span>`;
     // la Lucidita' sta al centro, sotto le carte
     const lb = $('luc-bar');
     if (lb) {
@@ -978,16 +977,15 @@
     const ch = (c) => c.repeat(cw);
     const next = clamp(val + ghost, 0, max);
     const hitFrom = Math.max(0, next - dmg);
-    let html = '[';
+    let html = '';
     for (let i = 0; i < max; i++) {
-      if (i) html += cw >= 2 ? ' ' : '';
-      if (i < next && i >= hitFrom) html += `<b class="hit">${ch('#')}</b>`;
-      else if (i < Math.min(val, next)) html += `<b class="k-a">${ch('#')}</b>`;
-      else if (i < next) html += `<b class="ghost">${ch('=')}</b>`;
-      else if (i < val) html += `<s class="gone">${ch('#')}</s>`;
-      else html += `<i>${ch('.')}</i>`;
+      if (i < next && i >= hitFrom) html += `<b class="hit">${ch('\u2588')}</b>`;
+      else if (i < Math.min(val, next)) html += `<b class="k-a">${ch('\u2588')}</b>`;
+      else if (i < next) html += `<b class="ghost">${ch('\u2593')}</b>`;
+      else if (i < val) html += `<s class="gone">${ch('\u2592')}</s>`;
+      else html += `<i>${ch('\u2591')}</i>`;
     }
-    return html + ']';
+    return html;
   }
   // L'attacco di fine turno (tenendo conto della carta sotto il mouse)
   function nextAttack(pv) {
@@ -1078,7 +1076,7 @@
     el.row.innerHTML = G.played.map((c) => `<div class="slot k-${cardColor(c)} staged" data-cid="${c.uid}"><pre>${esc(playedArt(c))}</pre></div>`).join('');
     el.rowInfo.innerHTML = G.played.length
       ? t('v3.row2', null, 'giocate in questo turno')
-      : t('v3.row0', null, 'Gioca fino a tre carte. La carta con l\'occhio sopra e\' bloccata. Poi l\'occhio ti attacca.');
+      : '';
   }
 
   // Scheda della carta: compare subito accanto alla carta sotto il mouse
@@ -1145,6 +1143,7 @@
   function renderHand() {
     const playing = G && G.mode === 'play';
     el.end.disabled = !playing || busy;
+    el.end.classList.toggle('ready', !!(playing && !busy && (G.occhiate <= 0 || !G.hand.some((_, i) => R.canPlay(G, i)))));
     renderDiscard();
     if (!playing) { el.hand.innerHTML = ''; el.piles.textContent = ''; return; }
     const tutCards = tut.active ? tut.allowed() : null;
@@ -1641,10 +1640,20 @@
       const tog = (key, label) => `<button class="ab ${eyeSet[key] ? 'primary' : ''}" type="button" data-set="${key}">${eyeSet[key] ? '[x]' : '[ ]'} ${label}</button>`;
       // tre sezioni: schermo (grafica), occhio (personalizzazione), carte (stile del mazzo)
       const head = (k) => `<h3 class="set-h">${t(k)}</h3>`;
+      const musicOn = !!(music && music.enabled);
+      const vol = (act, v, on) => `<button class="vb" type="button" data-act="${act}" data-val="-0.17">-</button>${volBar(v, on)}<button class="vb" type="button" data-act="${act}" data-val="0.17">+</button>`;
       b.innerHTML = `<h2>${t('set.title')}</h2><div class="set-grid">
+        ${head('set.h.audio')}
+        <span>${t('side.sfx')}</span><div class="set-vol"><button class="ab ${sfx.on ? 'primary' : ''}" type="button" data-act="sfx-toggle">${sfx.on ? '[x]' : '[ ]'} ${t('set.on', null, 'attivi')}</button> ${vol('sfx-vol', sfx.volume, sfx.on)}</div>
+        <span>${t('side.music')}</span><div class="set-vol"><button class="ab ${musicOn ? 'primary' : ''}" type="button" data-act="music-toggle">${musicOn ? '[x]' : '[ ]'} ${t('set.on', null, 'attivi')} [m]</button> ${vol('music-vol', musicVol, musicOn)}</div>
+        ${head('set.h.game')}
+        <span>${t('start.lang')}</span><div>
+          <button class="ab ${LANG === 'it' ? 'primary' : ''}" type="button" data-act="lang-it">${LANG === 'it' ? '(o)' : '( )'} italiano</button>
+          <button class="ab ${LANG === 'en' ? 'primary' : ''}" type="button" data-act="lang-en">${LANG === 'en' ? '(o)' : '( )'} english</button></div>
+        <span>${t('set.help', null, 'aiuto')}</span><div><button class="ab ${help ? 'primary' : ''}" type="button" data-act="help-toggle">${help ? '[x]' : '[ ]'} ${t('start.help')}</button></div>
+        <span>${t('set.scenes', null, 'scene')}</span><div>${tog('scenes', t('set.scenesOn', null, 'scena della carta che fa piangere l\'occhio'))}</div>
         ${head('set.h.screen')}
         <span>${t('set.screen')}</span><div>${tog('crt', t('set.crt'))} ${tog('calm', t('set.calm'))}</div>
-        <span>${t('set.scenes', null, 'scene')}</span><div>${tog('scenes', t('set.scenesOn', null, 'scena della carta che fa piangere l\'occhio'))}</div>
         <span>${t('set.detail')}</span><div>${opt('detail', EYE_OPTS.detail)}</div>
         ${head('set.h.eye')}
         <span>${t('set.size')}</span><div><button class="ab" type="button" data-set="zoom" data-val="-0.1">-</button> <b>${eyeSet.zoom.toFixed(1)}x</b> <button class="ab" type="button" data-set="zoom" data-val="0.1">+</button></div>
@@ -1655,7 +1664,7 @@
         <span>${t('set.glint')}</span><div>${opt('glint', EYE_OPTS.glint)}</div>
         <span>${t('set.morph')}</span><div>${opt('morph', EYE_OPTS.morph)}${G && G.boss ? ` <i>${t('set.bossNote')}</i>` : ''}</div>
         ${cinema ? `<span>${t('set.pose')}</span><div>${opt('pose', EYE_OPTS.pose)}</div>
-        <span>${t('set.gaze')}</span><div>${opt('gaze', EYE_OPTS.gaze)}</div>` : `<span>${t('set.cinema')}</span><div><i>${t('set.cinemaNote')}</i> ${btn('cinema', t('set.openCinema'))}</div>`}
+        <span>${t('set.gaze')}</span><div>${opt('gaze', EYE_OPTS.gaze)}</div>` : ''}
         ${head('set.h.cards')}
         <span>${t('set.cards')}</span><div>${opt('cards', EYE_OPTS.cards)}</div>
       </div>
@@ -2821,9 +2830,11 @@
   }
   function volBar(v, on) {
     const n = Math.round(v * 6);
-    return `<span class="vbar ${on ? '' : 'off'}">${'#'.repeat(n)}${'.'.repeat(6 - n)}</span>`;
+    return `<span class="vbar ${on ? '' : 'off'}">${'\u2588'.repeat(n)}<i>${'\u2591'.repeat(6 - n)}</i></span>`;
   }
+  // l'audio sta nella scheda Impostazioni: se e' aperta si ridisegna
   function renderAudio() {
+    if (modal && modal.kind === 'settings') { renderModal(); frameify(); }
     const box = $('s-audio');
     if (!box) return;
     const musicOn = !!(music && music.enabled);
@@ -3217,12 +3228,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     const full = cinema || defeat || !!fatal || setup || document.body.classList.contains('title-screen');
     // schermata di scelta: l'occhio sta a destra (sotto, sugli schermi stretti) e le scelte a sinistra
     const narrow = vw < 760;
-    const padL = setup ? (narrow ? 0 : vw * 0.46) : full ? 0 : side.right;
+    const padL = setup ? (narrow ? 0 : vw * 0.46) : 0;
+    void side;
     // l'occhio prende tutto lo spazio tra il bordo in alto e le carte: barre e testi stanno negli angoli, sopra di lui
     const hr = el.hand.getBoundingClientRect();
     const handTop = hr.height ? hr.top + parseFloat(getComputedStyle(el.hand).paddingTop || 0) - 24 : rowTop;
-    const padT = setup && narrow ? vh * 0.52 : full ? 0 : 4;
-    const padB = full ? 0 : Math.max(0, vh - handTop);
+    // a tutto schermo: le carte ci stanno sopra con un'ombra; l'occhio sale solo un po' per non finire coperto
+    const padT = setup && narrow ? vh * 0.52 : 0;
+    const padB = full ? 0 : Math.max(0, vh - handTop) * (window.EYE_LIFT != null ? window.EYE_LIFT : 0.55);
     void prog;
     const key = [vw, vh, padL, padT, padB, eyeSet.zoom * 10].map((v) => Math.round(+v || 0)).join('|') + eyeSet.detail + cinema + defeat + !!fatal + setup + twin + document.body.classList.contains('title-screen');
     if (key === lastLayoutKey && !force) return;

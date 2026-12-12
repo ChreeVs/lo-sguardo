@@ -408,8 +408,8 @@
               const carWave = 0.5 + 0.5 * Math.cos((yScreen - (yUp + yLo) * 0.5) * 14.0);
               const specDot = Math.exp(-Math.pow((x + 0.88) * 28, 2) - Math.pow((yScreen - (yUp + yLo) * 0.52) * 28, 2));
               const plicaShadow = smoothstep(0.75, 1.0, tCar) * 0.22;
-              lum = clamp((0.26 + 0.22 * carWave - plicaShadow) + specDot * 0.55, 0.05, 0.95);
-              pal = specDot > 0.35 ? 7 : 15;
+              lum = clamp((0.13 + 0.11 * carWave - plicaShadow * 0.6) + specDot * 0.3, 0.04, 0.6);
+              pal = specDot > 0.5 ? 7 : 15;
             } else {
               // 2. Intersezione sfera oculare 3D
               const sx = uScreen - 0.035;

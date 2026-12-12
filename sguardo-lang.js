@@ -7,11 +7,11 @@
 window.SGUARDO_I18N = {
   it: {
     ui: {
-      'side.deck': 'mazzo', 'side.board': 'classifica', 'side.guide': 'guida', 'side.eye': 'aspetto',
+      'side.deck': 'mazzo', 'side.board': 'classifica', 'side.guide': 'guida', 'side.eye': 'impostazioni',
       'side.cinema': 'cinema [c]', 'side.sfxOn': 'effetti:on', 'side.sfxOff': 'effetti:off',
       'side.droneOn': 'drone:on', 'side.droneOff': 'drone:off', 'side.menu': 'menu',
       'side.sfx': 'effetti', 'side.music': 'musica',
-      'btn.end': 'chiudi lo<br>sguardo<br><small>[spazio]</small>',
+      'btn.end': 'chiudi lo<br>sguardo<br><small>[spazio]</small>', 'btn.end2': 'chiudi lo sguardo', 'btn.space': 'spazio',
       'cine.snap': 'scatta JPG [j]', 'cine.custom': 'personalizza [o]', 'cine.exit': 'esci [esc]',
       'dis.button': 'scarta ({n}) [d]', 'dis.confirm': 'scarta {n} carte', 'dis.cancel': 'annulla',
       'shop.reroll': 'Nuova offerta (~{n})', 'shop.slot': 'Posto per lente {a}>{b} (~{n})', 'shop.upgrade': 'Migliora una carta (~3)',
@@ -132,7 +132,7 @@ window.SGUARDO_I18N = {
       'row.empty': 'scegli le carte :: stesso colore di seguito = moltiplicatore piu\' alto :: il colpo parte quando chiudi lo sguardo',
       'card.hint': 'passa sopra una carta per vedere da dove vengono i punti',
       'hand.newhand': 'nuova mano',
-      'piles': 'pesca  {d}\nscarti {s}\ncarte  {c}',
+      'piles': 'pesca {d} · scarti {s} · carte {c}',
 
       'ex.value': 'valore {v}', 'ex.base': ' (base {b})', 'ex.chain': 'x{m} catena', 'ex.surge': ' (slancio: la catena sale di 2)',
       'ex.new': ' (nuova)', 'ex.gaze': 'x{m} sguardo', 'ex.flash': ' (lampo)', 'ex.reptile': '/2 fuori dallo sguardo',
@@ -174,7 +174,7 @@ window.SGUARDO_I18N = {
       'gift.title': 'Scegli un dono', 'gift.sub': 'uno per partita :: sbloccati battendo il record',
       'gift.next': 'prossimo dono alla seduta {n}: {name}', 'gift.none': 'Nessun dono',
 
-      'set.title': 'Aspetto', 'set.size': 'dimensione', 'set.detail': 'dettaglio', 'set.chars': 'caratteri',
+      'set.title': 'Impostazioni', 'set.h.audio': 'Audio', 'set.h.game': 'Gioco', 'set.on': 'attivi', 'set.help': 'aiuto', 'set.size': 'dimensione', 'set.detail': 'dettaglio', 'set.chars': 'caratteri',
       'set.colors': 'colori', 'set.iris': 'iride', 'set.irisNote': '(solo a colori)', 'set.stroke': 'tratto',
       'set.edges': 'contorni', 'set.dither': 'mezzatinta', 'set.glint': 'riflesso', 'set.morph': 'forma',
       'set.bossNote': '(ora comanda il boss)', 'set.pose': 'espressione', 'set.gaze': 'sguardo',
@@ -207,11 +207,11 @@ window.SGUARDO_I18N = {
 
   en: {
     ui: {
-      'side.deck': 'deck', 'side.board': 'leaderboard', 'side.guide': 'guide', 'side.eye': 'appearance',
+      'side.deck': 'deck', 'side.board': 'leaderboard', 'side.guide': 'guide', 'side.eye': 'settings',
       'side.cinema': 'cinema [c]', 'side.sfxOn': 'sfx:on', 'side.sfxOff': 'sfx:off',
       'side.droneOn': 'drone:on', 'side.droneOff': 'drone:off', 'side.menu': 'menu',
       'side.sfx': 'sfx', 'side.music': 'music',
-      'btn.end': 'close the<br>gaze<br><small>[space]</small>',
+      'btn.end': 'close the<br>gaze<br><small>[space]</small>', 'btn.end2': 'close the gaze', 'btn.space': 'space',
       'cine.snap': 'take JPG [j]', 'cine.custom': 'customize [o]', 'cine.exit': 'exit [esc]',
       'dis.button': 'discard ({n}) [d]', 'dis.confirm': 'discard {n} cards', 'dis.cancel': 'cancel',
       'shop.reroll': 'New offer (~{n})', 'shop.slot': 'Lens slot {a}>{b} (~{n})', 'shop.upgrade': 'Upgrade a card (~3)',
@@ -334,7 +334,7 @@ window.SGUARDO_I18N = {
       'row.empty': 'pick your cards :: same colour in a row = bigger multiplier :: the strike lands when you close the gaze',
       'card.hint': 'hover a card to see where its points come from',
       'hand.newhand': 'new hand',
-      'piles': 'draw    {d}\ndiscard {s}\ncards   {c}',
+      'piles': 'draw {d} · discard {s} · cards {c}',
 
       'ex.value': 'value {v}', 'ex.base': ' (base {b})', 'ex.chain': 'x{m} chain', 'ex.surge': ' (surge: chain goes up by 2)',
       'ex.new': ' (new)', 'ex.gaze': 'x{m} gaze', 'ex.flash': ' (flash)', 'ex.reptile': '/2 outside the gaze',
@@ -376,7 +376,7 @@ window.SGUARDO_I18N = {
       'gift.title': 'Choose a gift', 'gift.sub': 'one per run :: unlocked by beating your record',
       'gift.next': 'next gift at session {n}: {name}', 'gift.none': 'No gift',
 
-      'set.title': 'Appearance', 'set.size': 'size', 'set.detail': 'detail', 'set.chars': 'characters',
+      'set.title': 'Settings', 'set.h.audio': 'Audio', 'set.h.game': 'Game', 'set.on': 'on', 'set.help': 'help', 'set.size': 'size', 'set.detail': 'detail', 'set.chars': 'characters',
       'set.colors': 'colours', 'set.iris': 'iris', 'set.irisNote': '(colour mode only)', 'set.stroke': 'stroke',
       'set.edges': 'outlines', 'set.dither': 'halftone', 'set.glint': 'highlight', 'set.morph': 'shape',
       'set.bossNote': '(the boss decides now)', 'set.pose': 'expression', 'set.gaze': 'gaze',

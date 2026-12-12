@@ -56,7 +56,7 @@
     },
     ombre: {
       title: 'Arrivano le Ombre',
-      text: 'Nel tuo mazzo entrano due <b class="k-v">Ombre</b> (viola). Valgono punti pieni e ognuna <b>spaventa</b> l\'occhio. Con la Paura piena si nasconde: quel turno non ti colpisce e la Rabbia torna a zero, ma il turno dopo ti copre una carta. Una volta per seduta.'
+      text: 'Nel tuo mazzo entrano due <b class="k-v">Ombre</b> (viola). Valgono punti pieni e ognuna <b>spaventa</b> l\'occhio. Con la Paura piena si nasconde: quel turno non ti colpisce e Rabbia e Paura tornano a zero.'
     },
     shop: {
       title: 'L\'Ottico',
@@ -1037,7 +1037,7 @@
   }
   // La Paura: piena si nasconde (una volta per seduta)
   function fearNote() {
-    return G.hideUsed ? `<span class="emo-v k-v dimv">${t('v5.hideUsed', null, 'nascondiglio usato')}</span>` : '';
+    return S.TUNE.hideOnce && G.hideUsed ? `<span class="emo-v k-v dimv">${t('v5.hideUsed', null, 'nascondiglio usato')}</span>` : '';
   }
   // L'attacco di fine turno (tenendo conto della carta sotto il mouse)
   function nextAttack(pv) {
@@ -1109,7 +1109,7 @@
     el.bar.innerHTML = `
       <div class="emo emo-t" tabindex="0" data-tip="${esc(t('v3.t.tip', null, 'Piena: l\'occhio piange e vinci la seduta.'))}"><span class="emo-n k-t">${esc(EMO_NAME.t())}</span><pre>${barHtml(G.emo.t, G.target, g('t'), 'k-t')}</pre><span class="emo-v k-t">${G.emo.t}<i>/${G.target}</i>${pv && g('t') > 0 ? ` <b class="ghost">+${g('t')}</b>` : ''}</span><span class="emo-s">${note('t')}</span></div>
       <div class="emo emo-r" tabindex="0" data-tip="${esc(t('v5.r.tip', null, 'La Rabbia sale da sola a ogni turno: quando e\' piena l\'occhio ti colpisce forte. Le Ferite la fanno salire, i Conforti la calmano.'))}"><span class="emo-n k-r">${esc(EMO_NAME.r())}</span><pre>${barHtml(G.emo.r, RAGE_MAX, g('r'), 'k-r')}</pre>${rageCountdown(pv)}<span class="emo-s">${note('r')}</span></div>
-      <div class="emo emo-p" tabindex="0" data-tip="${esc(t('v5.p.tip', null, 'Piena quando chiudi lo sguardo: l\'occhio si nasconde, non ti colpisce e la Rabbia torna a zero, ma il turno dopo ti copre una carta. Una volta per seduta.'))}"><span class="emo-n k-v">${esc(EMO_NAME.p())}</span><pre>${barHtml(G.emo.p, FEAR_MAX, g('p'), 'k-v')}</pre>${fearNote()}<span class="emo-s">${note('p')}</span></div>`;
+      <div class="emo emo-p" tabindex="0" data-tip="${esc(t('v6.p.tip', null, 'Piena quando chiudi lo sguardo: l\'occhio si nasconde, quel turno non ti colpisce e Rabbia e Paura tornano a zero.'))}"><span class="emo-n k-v">${esc(EMO_NAME.p())}</span><pre>${barHtml(G.emo.p, FEAR_MAX, g('p'), 'k-v')}</pre>${fearNote()}<span class="emo-s">${note('p')}</span></div>`;
     el.rules.innerHTML = '';
   }
   const EMO_NAME = { t: () => t('emo.t', null, 'Tristezza'), r: () => t('emo.r', null, 'Rabbia'), p: () => t('emo.p', null, 'Paura') };
@@ -1882,13 +1882,13 @@
         <h3>&gt; ${t('v4.g.goal.h', null, 'Lo scopo')}</h3>
         <p>${t('v4.g.goal', null, 'Fai <b class="k-t">piangere</b> l\'occhio: riempi la sua Tristezza con i punti delle tue carte. Lui intanto ti attacca: se la tua <b class="k-a">Lucidit&agrave;</b> finisce, la partita finisce.')}</p>
         <h3>&gt; ${t('v4.g.turn.h', null, 'Il turno')}</h3>
-        <p>${t('v4.g.turn', null, 'Hai 5 numeri in mano. Ne scegli fino a <b>3</b> (le tre occhiate in alto): finch&eacute; non chiudi lo sguardo puoi riprenderli (clic sulla carta nella cronologia, o Backspace). I numeri che non giochi restano in mano per il turno dopo, tranne quello fissato dall\'occhio. I numeri dello stesso colore fanno <b>gruppo</b>: il gruppo vale la somma dei numeri per quante carte ci sono. Esempio: 4 + 5 blu = 9 x 2 = <b>18</b>. L\'ordine non conta.<br>L\'occhio <b>fissa</b> una carta (ha <b>(o)</b> sopra): in questo turno non la puoi giocare. Poi premi <b>chiudi lo sguardo</b> (spazio): si risolve tutto insieme, in quest\'ordine: Paura piena, colpo, pianto, Rabbia che sale.')}</p>
+        <p>${t('v6.g.turn', null, 'Hai 5 numeri in mano. Ne scegli fino a <b>3</b> (le tre occhiate in alto): finch&eacute; non chiudi lo sguardo puoi riprenderli (clic sulla carta nella cronologia, o Backspace). Le carte che non giochi restano in mano per il turno dopo, tranne quella fissata dall\'occhio. I numeri dello stesso colore fanno <b>gruppo</b>: il gruppo vale la somma dei numeri per quante carte ci sono. Esempio: 4 + 5 blu = 9 x 2 = <b>18</b>. L\'ordine non conta.<br>L\'occhio <b>fissa</b> una carta (ha <b>(o)</b> sopra): in questo turno non la puoi giocare. Poi premi <b>chiudi lo sguardo</b> (spazio): si risolve tutto insieme, in quest\'ordine: Paura piena, colpo, pianto, Rabbia che sale.')}</p>
         <h3>&gt; ${t('v4.g.col.h', null, 'I quattro colori')}</h3>
         <p>${t('v4.g.col', null, '<b class="k-c">Ricordi</b>: punti pieni.<br><b class="k-r">Ferite</b>: x1,5, ma lo fanno arrabbiare.<br><b class="k-a">Conforti</b> (dalla seduta 2): met&agrave; punti, ma lo calmano.<br><b class="k-v">Ombre</b> (dalla seduta 3): lo spaventano.')}</p>
         <h3>&gt; ${t('v4.g.bars.h', null, 'Le barre piene')}</h3>
-        <p>${t('v4.g.bars', null, '<b class="k-t">Tristezza</b> piena: piange, vinci la seduta.<br><b class="k-r">Rabbia</b>: sale da sola a ogni turno ed &egrave; il conto alla rovescia del colpo. Piena, l\'occhio ti colpisce forte. Accanto alla barra vedi quanti turni mancano. Sale di 1 nei turni 1-5, di 2 nei turni 6-10, di 3 nei turni 11-15. Al massimo un colpo per turno.<br><b class="k-v">Paura</b> piena: si nasconde, non ti colpisce e la Rabbia torna a zero, ma il turno dopo ti copre una carta. Una volta per seduta.')}</p>
+        <p>${t('v6.g.bars', null, '<b class="k-t">Tristezza</b> piena: piange, vinci la seduta.<br><b class="k-r">Rabbia</b>: sale di 1 a ogni turno (di 2 dal settimo) ed &egrave; il conto alla rovescia del colpo: accanto alla barra vedi quanti turni mancano. Piena, l\'occhio ti colpisce forte. Riparte da zero a ogni seduta.<br><b class="k-v">Paura</b> piena: si nasconde, quel turno non ti colpisce e Rabbia e Paura tornano a zero.')}</p>
         <h3>&gt; ${t('v4.g.emo.h', null, 'Le carte emozione')}</h3>
-        <p>${t('v4.g.emo', null, 'Dalla seconda seduta le compri dall\'Ottico. Sono jolly: ogni turno ne giochi <b>una</b> in pi&ugrave; dei numeri (la stellina accanto alle occhiate) e cambia i numeri del turno. Il &laquo;gruppo +N&raquo; scritto sulla carta &egrave; gi&agrave; il totale. Non ti tolgono posto in mano (al massimo 3); a fine turno si scartano, tranne aure e Lettera.')}</p>
+        <p>${t('v6.g.emo', null, 'Dalla seconda seduta le compri dall\'Ottico. Sono jolly: ogni turno ne giochi <b>una</b> in pi&ugrave; dei numeri (la stellina accanto alle occhiate) e cambia i numeri del turno. Il &laquo;gruppo +N&raquo; scritto sulla carta &egrave; gi&agrave; il totale. Non ti tolgono posto in mano (al massimo 3).<br><b>Legame</b>: due emozioni unite dal filo dorato, giocate insieme, fanno qualcosa in pi&ugrave;. <b>Segno</b>: resta sull\'occhio per tutta la seduta.')}</p>
         <p class="muted">${t('v4.save', null, 'La partita si salva da sola tra una seduta e l\'altra.')}<br>${t('v4.keys', null, 'Tasti: 1-8 gioca una carta, spazio chiude lo sguardo, m suono.')}</p>
       </div><div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     }

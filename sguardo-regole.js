@@ -4,7 +4,7 @@
 
    - L'occhio ha lo SGUARDO: una barra che parte piena. Quando arriva a zero piange e vinci la seduta.
    - Tu hai la LUCIDITA'. Se finisce, hai perso.
-   - Hai 8 carte in mano. Ogni turno ne metti fino a 5 nella FILA (5 posti, in ordine) e premi
+   - Hai 7 carte in mano. Ogni turno ne metti fino a 5 nella FILA (5 posti, in ordine) e premi
      "chiudi lo sguardo": la fila fa punti e toglie Sguardo all'occhio.
    - Ogni numero vale: numero x catena. La catena conta le carte dello stesso colore una dopo l'altra
      (x1, x2, x3...); quando il colore cambia ricomincia da x1. I jolly non rompono la catena.
@@ -12,7 +12,7 @@
    - La RABBIA sale anche da sola di 1 a fine turno. Piena: l'occhio ti colpisce (-4 Lucidita') e si sfoga.
    - I JOLLY non hanno numero: moltiplicano, cambiano la catena, calmano la Rabbia, danno carte.
      Due jolly precisi nella stessa fila fanno un LEGAME, con un effetto in piu'.
-   - Le carte che non giochi restano in mano. A inizio turno peschi fino a 8.
+   - Le carte che non giochi restano in mano. A inizio turno peschi fino a 7.
    ========================================================================== */
 (function (root) {
   'use strict';
@@ -31,7 +31,7 @@
   /* ========================================================================
      DATI
      ======================================================================== */
-  const HAND = 8; // carte in mano a inizio turno
+  const HAND = 7; // carte in mano a inizio turno
   const HAND_CAP = 12; // carte in mano al massimo (con i jolly che fanno pescare)
   const ROW_MAX = 5; // posti nella fila
   const OCCHIATE = ROW_MAX; // (nome vecchio)
@@ -49,8 +49,8 @@
     ramp: 3, // ogni tot turni della seduta la Rabbia sale di 1 in piu' (0 = mai): le sedute non durano all'infinito
     boom: 4, // il colpo quando la Rabbia e' piena
     winHeal: 1, // Lucidita' che recuperi quando l'occhio piange
-    t0: 150, // Sguardo dell'occhio alla prima seduta
-    tGrow: 1.18, // +18% a ogni seduta
+    t0: 140, // Sguardo dell'occhio alla prima seduta
+    tGrow: 1.17, // +17% a ogni seduta
     tAdd: 0
   };
 

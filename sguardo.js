@@ -1903,7 +1903,7 @@
         <h3>&gt; ${t('v4.g.goal.h', null, 'Lo scopo')}</h3>
         <p>${t('v7.g.goal', null, 'Fai <b class="k-t">piangere</b> l\'occhio: svuota il suo <b class="k-t">Sguardo</b> (la barra in alto) con i punti delle carte. Lui intanto si arrabbia e ti colpisce: se la tua <b class="k-a">Lucidit&agrave;</b> finisce, la partita finisce.')}</p>
         <h3>&gt; ${t('v4.g.turn.h', null, 'Il turno')}</h3>
-        <p>${t('v7.g.turn', null, 'Hai 8 carte in mano. Ne metti fino a <b>5</b> nella <b>fila</b>, in ordine (clic o trascinamento; un clic sulla carta nella fila la riprende). Poi premi <b>chiudi lo sguardo</b> (spazio). Le carte che non giochi restano in mano; a inizio turno peschi fino a 8.')}</p>
+        <p>${t('v7.g.turn', null, 'Hai 7 carte in mano. Ne metti fino a <b>5</b> nella <b>fila</b>, in ordine (clic o trascinamento; un clic sulla carta nella fila la riprende). Poi premi <b>chiudi lo sguardo</b> (spazio). Le carte che non giochi restano in mano; a inizio turno peschi fino a 7.')}</p>
         <h3>&gt; ${t('v7.g.pts.h', null, 'I punti')}</h3>
         <p>${t('v7.g.pts', null, 'Ogni numero vale <b>numero &times; catena</b>. La catena conta le carte dello <b>stesso colore una dopo l\'altra</b>: x1, x2, x3... Quando il colore cambia riparte da x1.<br>Esempio: <b class="k-c">2 3 4 5 6</b> blu = 2 + 6 + 12 + 20 + 30 = <b>70</b>.')}</p>
         <h3>&gt; ${t('v7.g.col.h', null, 'Blu e rossi')}</h3>
@@ -1912,7 +1912,7 @@
         <p>${t('v7.g.rage', null, 'Sale per ogni rosso e di 1 da sola a fine turno (pi&ugrave; in fretta se la seduta dura tanto). Piena: l\'occhio ti colpisce (-4 Lucidit&agrave;) e si sfoga. Accanto alla barra vedi tra quanti turni. Riparte da zero a ogni seduta.')}</p>
         <h3>&gt; ${t('v7.g.jolly.h', null, 'I jolly')}</h3>
         <p>${t('v7.g.jolly', null, 'Dalla seconda seduta li compri dall\'Ottico. Non hanno numero e <b>non rompono la catena</b>: moltiplicano, cambiano colore, calmano la Rabbia, ti danno carte. Occupano un posto della fila. Due jolly precisi nella stessa fila fanno un <b class="k-a">legame</b>.')}</p>
-        <p class="muted">${t('v4.save', null, 'La partita si salva da sola tra una seduta e l\'altra.')}<br>${t('v7.keys', null, 'Tasti: 1-8 mette una carta nella fila, Backspace la riprende, spazio chiude lo sguardo, m suono.')}</p>
+        <p class="muted">${t('v4.save', null, 'La partita si salva da sola tra una seduta e l\'altra.')}<br>${t('v7.keys', null, 'Tasti: 1-9 mette una carta nella fila, Backspace la riprende, spazio chiude lo sguardo, m suono.')}</p>
       </div><div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     }
     fitModal();
@@ -2775,7 +2775,7 @@
     reaction = null;
     if (withTut) {
       // Prima mano preparata per la guida
-      const want = ['c2', 'c3', 'c4', 'c5', 'c6', 'r4', 'r7', 'r8'];
+      const want = ['c3', 'c4', 'c5', 'c6', 'r4', 'r7', 'r8'];
       const all = G.drawPile.concat(G.hand, G.discard);
       const hand = [];
       for (const id of want) { const k = all.find((x) => x.id === id && !hand.includes(x)); if (k) hand.push(k); }

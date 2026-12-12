@@ -250,6 +250,25 @@
       tear() { tone(1500, 0.3, { gain: 0.03, slide: 0.35, fm: { r: 2, d: 0.35 } }); tone(700, 0.12, { gain: 0.02, at: 0.22, slide: 0.6 }); },
       heartbeat() {
         [0, 0.18, 0.75, 0.93].forEach((at, k) => tone(k % 2 ? 48 : 58, 0.16, { gain: 0.32, at, slide: 0.6, fm: { r: 0.5, d: 0.3 } }));
+      },
+      // un solo battito lento (la sconfitta)
+      beat(g = 1) { [0, 0.2].forEach((at, k) => tone(k ? 46 : 56, 0.2, { gain: 0.34 * g, at, slide: 0.6, fm: { r: 0.5, d: 0.3 } })); },
+      // la palpebra che si chiude: un fruscio umido
+      lid() { noise(1.2, { gain: 0.05, freq: 700, to: 160, band: true }); tone(90, 1.1, { type: 'triangle', gain: 0.05, slide: 0.6 }); },
+      // un occhietto che si apre nel buio
+      peep() { tone(1900 + Math.random() * 900, 0.05, { gain: 0.012, slide: 0.5 }); },
+      // il sussurro: soffi di rumore filtrato, irregolari
+      whisper(dur = 2.4) {
+        const n = Math.round(dur * 7);
+        for (let k = 0; k < n; k++) {
+          noise(0.1 + Math.random() * 0.14, { gain: 0.035 + Math.random() * 0.04, freq: 1500 + Math.random() * 1800, to: 700 + Math.random() * 900, band: true, at: k / 7 + Math.random() * 0.05 });
+        }
+      },
+      // lo spavento finale
+      scare() {
+        tone(40, 1.6, { type: 'sawtooth', gain: 0.24, slide: 0.5 });
+        tone(1700, 0.6, { type: 'sawtooth', gain: 0.06, slide: 0.3, lfo: { rate: 31, depth: 0.2 } });
+        noise(0.9, { gain: 0.36, freq: 7000, to: 120, band: true });
       }
     };
   })();
@@ -340,7 +359,7 @@
 
   function currentExpr() {
     if (dirPose && EXPR[dirPose]) return dirPose;
-    if (defeat) return 'fissa';
+    if (defeat) return seenPose || 'fissa';
     if (fearOn && !reaction) return 'paura';
     if (fearOn && reaction && reaction.until <= simTime) return 'paura';
     // sguardo fatale: prima la furia, poi l'occhio si spezza e crolla
@@ -1182,11 +1201,21 @@
       const lb = $('luc-bar').getBoundingClientRect();
       const eb = el.end.getBoundingClientRect();
       const top = (lb.height ? lb.bottom : 60) + 14;
-      tip.style.left = `${window.innerWidth - tip.offsetWidth - 18}px`;
+      const left = window.innerWidth - tip.offsetWidth - 18;
+      tip.style.left = `${left}px`;
       const th = tip.offsetHeight;
-      // centrata nello spazio libero, ma mai sopra la Lucidita' o sotto il pulsante
-      const free = (eb.top || window.innerHeight - 80) - 14 - top;
-      tip.style.top = `${Math.round(top + Math.max(0, (free - th) / 2))}px`;
+      const bottom = (eb.top || window.innerHeight - 80) - 14;
+      // centrata nello spazio libero, ma mai sopra la Lucidita', le barre dell'occhio o il pulsante
+      const place = (a, b) => Math.round(a + Math.max(0, (b - a - th) / 2));
+      const bb = $('s-bar').getBoundingClientRect();
+      if (bb.height && bb.right + 10 > left && bb.bottom > top && bb.top < bottom) {
+        const upB = bb.top - 10;
+        const downA = bb.bottom + 10;
+        if (upB - top >= th) tip.style.top = `${place(top, upB)}px`;
+        else if (bottom - downA >= th) tip.style.top = `${place(downA, bottom)}px`;
+        // non c'e' posto ne' sopra ne' sotto: meglio sopra, il piu' vicino possibile alle barre
+        else tip.style.top = `${Math.max(8, Math.round(upB - th))}px`;
+      } else tip.style.top = `${place(top, bottom)}px`;
       return;
     }
     const r = node.getBoundingClientRect();
@@ -2016,15 +2045,272 @@
   }
 
   // Sconfitta: l'interfaccia svanisce, la camera si avvicina all'occhio che ti fissa
+  // (versione breve: tutorial, trailer o cinematiche spente)
   function startDefeat() {
     defeat = true;
     reaction = null;
+    if (sceneOn()) return startSeen();
     if (eye) eye.noBlink = true;
     document.body.classList.add('defeat');
     layoutEye(true);
     aimCamera('R');
     // Alla fine dello sguardo un solo battito lento, poi la schermata di fine
     setTimeout(() => { if (defeat && eye) { eye.noBlink = false; eye.triggerBlink(false, false, 0.9); } }, 4100);
+  }
+
+  /* ---- Sconfitta "Ti ha visto" (circa 12 secondi, si salta con un clic) ----
+     silenzio e battito · l'interfaccia cola · la palpebra si chiude piano · nel buio si aprono tanti occhi
+     che si girano insieme verso di te · un sussurro sempre diverso · gli occhi si chiudono, quello grande
+     torna a tutto schermo e la pupilla inghiotte tutto · il conto su nero */
+  let seenPose = '';
+  let seen = null;
+  const ROT = '#@%&*+=-:<>/';
+  const WHISPERS = [
+    'Non eri tu a guardare.', 'Ti ho sempre visto.', 'Adesso chiudi gli occhi tu.', 'Non smettere di guardarmi.',
+    'Ti conosco a memoria.', 'Anche adesso ti guardo.', 'Non ti lascio andare.', 'Ogni volta torni da me.',
+    'Guardati alle spalle.', 'Ora vedi come vedo io.', 'Ero dietro i tuoi occhi.', 'Sbatti le palpebre. Io no.',
+    'Ti guardavo anche prima.', 'Resta. Ti guardo meglio.'
+  ];
+  function pickWhisper() {
+    const n = WHISPERS.length;
+    const recent = (store.get('whispers', []) || []).filter((i) => i < n);
+    const pool = [...Array(n).keys()].filter((i) => !recent.includes(i));
+    const k = pool[Math.floor(Math.random() * pool.length)];
+    store.set('whispers', [k, ...recent].slice(0, Math.min(6, n - 1)));
+    return t('seen.w' + k, null, WHISPERS[k]);
+  }
+  // i caratteri dell'interfaccia, ognuno al suo posto sullo schermo
+  function grabChars(max) {
+    const out = [];
+    const roots = document.querySelectorAll('.s-side, .s-bottom, .speech:not(.hidden), .gaze-mark, .s-float, .banner');
+    const nodes = [];
+    roots.forEach((r) => {
+      const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = w.nextNode())) if (n.nodeValue.trim()) nodes.push(n);
+    });
+    let total = 0;
+    nodes.forEach((n) => { total += n.nodeValue.replace(/\s/g, '').length; });
+    const keep = Math.min(1, max / Math.max(1, total));
+    const range = document.createRange();
+    const W = innerWidth;
+    const H = innerHeight;
+    for (const n of nodes) {
+      const par = n.parentElement;
+      if (!par) continue;
+      const cs = getComputedStyle(par);
+      if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+      const font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      const txt = n.nodeValue;
+      for (let i = 0; i < txt.length; i++) {
+        const ch = txt[i];
+        if (/\s/.test(ch) || Math.random() > keep) continue;
+        range.setStart(n, i);
+        range.setEnd(n, i + 1);
+        const r = range.getBoundingClientRect();
+        if (!r.width || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) continue;
+        out.push({ ch, x: r.left, y: r.top + r.height * 0.8, font, color: cs.color, vy: 0, a: 1, d: Math.random() * 1.4 + (1 - r.top / H) * 0.5, rot: Math.random() < 0.35 });
+      }
+    }
+    return out;
+  }
+  // un occhietto: chiuso, socchiuso, aperto; la pupilla guarda (dx, dy) in -1..1
+  function smallEye(ctx, e, open, dx, dy) {
+    const s = e.size;
+    ctx.font = `500 ${s.toFixed(1)}px "JetBrains Mono", monospace`;
+    const w = s * 0.6;
+    const x0 = e.x - w * 4.5;
+    const put = (str, row) => ctx.fillText(str, x0, e.y + (row - 1) * s * 1.05);
+    if (open <= 0.05) { ctx.fillStyle = 'rgba(150,140,128,0.55)'; put(' ------- ', 1); return; }
+    if (open < 0.6) {
+      ctx.fillStyle = 'rgba(185,175,160,0.8)';
+      put('(-=====-)', 1);
+      ctx.fillStyle = '#c0394f';
+      ctx.fillText('o', x0 + w * (4 + Math.round(dx * 2)), e.y);
+      return;
+    }
+    ctx.fillStyle = 'rgba(205,195,178,0.9)';
+    put(' .-~~~-. ', 0);
+    put('(       )', 1);
+    put(" '-...-' ", 2);
+    const px = x0 + w * (4 + Math.round(dx * 2.4));
+    const py = e.y + Math.round(dy * 0.6) * s * 0.35;
+    ctx.fillStyle = '#e0485e';
+    ctx.fillText('@', px, py);
+  }
+  function startSeen() {
+    const calm = !!eyeSet.calm;
+    const cv = document.createElement('canvas');
+    cv.className = 'seen-fx';
+    cv.setAttribute('aria-hidden', 'true');
+    const pupil = document.createElement('div');
+    pupil.className = 'seen-pupil';
+    const skip = document.createElement('div');
+    skip.className = 'seen-skip';
+    skip.textContent = t('v3.skip', null, 'clic o spazio per saltare');
+    document.body.append(cv, pupil, skip);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = innerWidth;
+    const H = innerHeight;
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (eye) { eye.noBlink = true; eye.lidHold = 0; }
+    closeTwin();
+    if (music) music.setVolume(0);
+    seenPose = 'fissa';
+    const cur = { x: W / 2, y: H * 0.62 };
+    const onMove = (e) => { cur.x = e.clientX; cur.y = e.clientY; };
+    addEventListener('pointermove', onMove);
+    // gli occhietti nel buio, lontani dal centro dove scorre il sussurro
+    const eyes = [];
+    for (let tries = 0; eyes.length < 30 && tries < 800; tries++) {
+      const size = 9 + Math.random() * 12;
+      const x = 50 + Math.random() * (W - 100);
+      const y = 40 + Math.random() * (H - 70);
+      if (Math.abs(x - W / 2) < 280 && Math.abs(y - H / 2) < 70) continue;
+      if (eyes.some((o) => Math.abs(o.x - x) < (o.size + size) * 3.2 && Math.abs(o.y - y) < (o.size + size) * 2)) continue;
+      eyes.push({ x, y, size, at: 0, look: [Math.random() * 2 - 1, Math.random() * 2 - 1], blinkAt: 0 });
+    }
+    eyes.sort(() => Math.random() - 0.5);
+    let chars = [];
+    const whisper = pickWhisper();
+    const typed = []; // passi della frase: lettere giuste, sbagliate, pause e cancellature
+    for (const ch of whisper) {
+      if (/[a-z]/i.test(ch) && Math.random() < 0.16) {
+        const wrong = 'abcdefghilmnoprstuvz'[Math.floor(Math.random() * 20)];
+        typed.push(['+', wrong], ['p'], ['-'], ['p']);
+      }
+      typed.push(['+', ch]);
+    }
+    const T = { melt: 0.9, close: 3.0, dark: 4.8, eyes: 5.3, turn: 7.9, say: 8.3, shut: 11.0, big: 11.4, gulp: 11.9, end: 12.6 };
+    const t0 = performance.now();
+    let raf = 0;
+    let stage = '';
+    const beats = [0.1, 1.5, 3.0, 4.6];
+    let beatI = 0;
+    let txt = '';
+    let typeI = 0;
+    let typeNext = 0;
+    let lastStep = 0;
+    const once = (name) => { if (stage.includes('|' + name + '|')) return false; stage += '|' + name + '|'; return true; };
+    const tick = () => {
+      const el2 = (performance.now() - t0) / 1000;
+      const dt = Math.min(0.05, el2 - lastStep);
+      lastStep = el2;
+      // il battito rallenta e poi si ferma
+      if (beatI < beats.length && el2 >= beats[beatI]) { sfx.beat(1 - beatI * 0.18); beatI++; }
+      if (el2 >= T.melt && once('melt')) {
+        chars = grabChars(4200);
+        document.body.classList.add('seen');
+      }
+      if (el2 >= T.close && once('close')) sfx.lid();
+      if (eye && el2 >= T.close && el2 < T.big) eye.lidHold = Math.min(1, (el2 - T.close) / (T.dark - T.close - 0.2));
+      if (el2 >= T.dark && once('dark')) document.body.classList.add('seen-dark');
+      if (el2 >= T.big && once('big')) {
+        if (eye) { eye.lidHold = 0; eye.noBlink = true; }
+        seenPose = 'visto';
+        document.body.classList.remove('seen-dark');
+        document.body.classList.add('seen-big');
+        aimCamera('R');
+        sfx.scare();
+        if (!calm) { glitch(1); shake(); }
+        if (eye) eye.addBurst(1);
+      }
+      if (el2 >= T.gulp && once('gulp')) {
+        // la camera ha portato l'occhio al centro dello schermo: la pupilla si apre da li'
+        pupil.style.left = W / 2 + 'px';
+        pupil.style.top = H / 2 + 'px';
+        pupil.classList.add('go');
+      }
+      // disegno
+      ctx.clearRect(0, 0, W, H);
+      const darkA = clamp((el2 - T.close) / (T.dark - T.close), 0, 1);
+      if (darkA > 0 && el2 < T.big) { ctx.fillStyle = `rgba(0,0,0,${darkA.toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
+      // l'interfaccia cola: le lettere cadono, marciscono e si spengono
+      if (chars.length && el2 < T.eyes) {
+        const tm = el2 - T.melt;
+        for (const c of chars) {
+          if (tm > c.d) { c.vy += 700 * dt * (0.5 + c.d * 0.4); c.y += c.vy * dt; c.a -= dt * 0.5; }
+          if (c.a <= 0 || c.y > H + 20) continue;
+          if (c.rot && tm > c.d && Math.random() < 0.08) c.ch = ROT[Math.floor(Math.random() * ROT.length)];
+          ctx.globalAlpha = c.a;
+          ctx.font = c.font;
+          ctx.fillStyle = c.color;
+          ctx.fillText(c.ch, c.x, c.y);
+        }
+        ctx.globalAlpha = 1;
+      }
+      // gli occhietti
+      if (el2 >= T.eyes && el2 < T.big) {
+        const span = T.turn - T.eyes - 0.3;
+        eyes.forEach((e, i) => {
+          const at = T.eyes + (i / eyes.length) * span;
+          if (el2 < at) return;
+          if (!e.at) { e.at = at; sfx.peep(); }
+          let open = clamp((el2 - at) / 0.35, 0, 1);
+          if (el2 >= T.shut) open = 0;
+          else if (e.blinkAt && el2 - e.blinkAt < 0.14) open = 0.3;
+          else if (el2 < T.turn && Math.random() < dt * 0.15) e.blinkAt = el2;
+          let dx = e.look[0];
+          let dy = e.look[1];
+          if (el2 >= T.turn) {
+            const vx = cur.x - e.x;
+            const vy = cur.y - e.y;
+            const d = Math.hypot(vx, vy) || 1;
+            dx = vx / d;
+            dy = vy / d;
+          } else if (Math.random() < dt * 0.4) e.look = [Math.random() * 2 - 1, Math.random() * 2 - 1];
+          smallEye(ctx, e, open, dx, dy);
+        });
+        if (el2 >= T.turn && once('turn')) sfx.snap();
+      }
+      // il sussurro, lettera per lettera, con qualche errore che si corregge da solo
+      if (el2 >= T.say && el2 < T.big) {
+        if (once('whisper')) sfx.whisper(2.6);
+        while (typeI < typed.length && el2 - T.say >= typeNext) {
+          const [op, ch] = typed[typeI++];
+          if (op === '+') { txt += ch; typeNext += ch === ' ' ? 0.05 : 0.07 + Math.random() * 0.06; }
+          else if (op === '-') { txt = txt.slice(0, -1); typeNext += 0.05; }
+          else typeNext += 0.22;
+        }
+        const fade = el2 >= T.shut ? clamp(1 - (el2 - T.shut) / 0.3, 0, 1) : 1;
+        ctx.globalAlpha = fade;
+        ctx.font = '500 26px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#d9d2c4';
+        ctx.textAlign = 'center';
+        const jx = calm ? 0 : (Math.random() - 0.5) * 1.4;
+        ctx.fillText(txt + (Math.floor(el2 * 3) % 2 ? '_' : ' '), W / 2 + jx, H / 2 + 9);
+        ctx.textAlign = 'left';
+        ctx.globalAlpha = 1;
+      }
+      if (el2 >= T.end) return end();
+      raf = requestAnimationFrame(tick);
+    };
+    const end = () => {
+      if (!seen) return;
+      cancelAnimationFrame(raf);
+      removeEventListener('pointermove', onMove);
+      removeEventListener('keydown', onKey, true);
+      cv.remove();
+      skip.remove();
+      pupil.classList.add('go', 'full');
+      if (eye) eye.lidHold = 0;
+      seenPose = 'fissa';
+      document.body.classList.remove('seen-dark', 'seen-big');
+      document.body.classList.add('seen', 'seen-end');
+      seen = null;
+      scene = null;
+    };
+    const onKey = (e) => { if ([' ', 'Enter', 'Escape'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); end(); } };
+    cv.addEventListener('click', end);
+    skip.addEventListener('click', end);
+    addEventListener('keydown', onKey, true);
+    seen = { end };
+    // la finestra di fine aspetta la fine della scena (holdFor guarda "scene")
+    scene = { node: cv, raf: 0, timer: 0, end };
+    raf = requestAnimationFrame(tick);
   }
   // Sguardo fatale: come la sconfitta sparisce l'interfaccia, ma qui la camera
   // si getta sull'occhio, lo schermo si ferma in un lampo e l'occhio si spezza e crolla
@@ -2051,9 +2337,13 @@
 
   function endDefeat() {
     if (!defeat) return;
+    if (seen) seen.end();
     defeat = false;
-    if (eye) eye.noBlink = false;
-    document.body.classList.remove('defeat');
+    seenPose = '';
+    if (eye) { eye.noBlink = false; eye.lidHold = 0; }
+    document.querySelectorAll('.seen-pupil, .seen-fx, .seen-skip').forEach((n) => n.remove());
+    document.body.classList.remove('defeat', 'seen', 'seen-dark', 'seen-big', 'seen-end');
+    if (music) music.setVolume(musicVol);
     layoutEye(true);
     aimCamera(null);
   }
@@ -3443,7 +3733,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
   let twin = false;
   let twinTimer = 0;
   function openTwin(sec = 7) {
-    if (!eye) return;
+    if (!eye || defeat) return;
     clearTimeout(twinTimer);
     if (!twin) {
       eye.triggerBlink(false, true);

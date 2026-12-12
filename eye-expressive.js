@@ -25,7 +25,9 @@
     fissa:      { open: 1.08, droop: 0.04,  tilt: -0.06, men: 0.2, raise: 0.05, red: 0,  mood: 'alert',       pupil: 0.26, label: 'TI FISSA' },
     sbadiglio:  { open: 0.38, droop: 0.16,  tilt: 0.04,  men: 0.3, raise: 0.0, red: 0,    mood: 'sleepy',      pupil: 0.44, label: 'SBADIGLIA' },
     crollo:     { open: 0.14, droop: 0.22,  tilt: 0.12,  men: 1, raise: 0.0,   red: 0.5,  mood: 'sleepy',      pupil: 0.50, label: 'È CROLLATO' },
-    nascosto:   { open: 0.2,  droop: 0.2,   tilt: 0.16,  men: 0.7, raise: 0.12, red: 0.15, mood: 'alarmed',    pupil: 0.12, label: 'SI NASCONDE' }
+    nascosto:   { open: 0.2,  droop: 0.2,   tilt: 0.16,  men: 0.7, raise: 0.12, red: 0.15, mood: 'alarmed',    pupil: 0.12, label: 'SI NASCONDE' },
+    // solo per la sconfitta "Ti ha visto": spalancato, iniettato di sangue, pupilla enorme
+    visto:      { open: 1.55, droop: -0.12, tilt: 0.0,  men: 0.5, raise: 0.0, red: 1.0,  mood: 'alarmed',     pupil: 0.68, label: 'TI HA VISTO' }
   };
 
   // Sopracciglio per espressione: lift = altezza, arch = arco, tilt = + interno alto (triste) / − interno basso (rabbia),
@@ -46,7 +48,8 @@
     fissa:      { lift: -0.03, arch: 0.03,  tilt: -0.05, tent: 0.0,  thick: 0.09, twitch: 0 },
     sbadiglio:  { lift: 0.08,  arch: 0.08,  tilt: 0.02,  tent: 0.02, thick: 0.08, twitch: 0 },
     crollo:     { lift: -0.12, arch: 0.02,  tilt: 0.06,  tent: 0.02, thick: 0.08, twitch: 0 },
-    nascosto:   { lift: 0.12,  arch: 0.0,   tilt: 0.14,  tent: 0.08, thick: 0.08, twitch: 0.03 }
+    nascosto:   { lift: 0.12,  arch: 0.0,   tilt: 0.14,  tent: 0.08, thick: 0.08, twitch: 0.03 },
+    visto:      { lift: 0.18,  arch: 0.0,   tilt: 0.04,  tent: 0.0,  thick: 0.09, twitch: 0.03 }
   };
 
   let ExpressiveEye = null;
@@ -57,6 +60,11 @@
         this.expr = 'neutro';
         this.mix = { open: 1, droop: 0, tilt: 0, men: 0, raise: 0, red: 0 };
         this.brow = Object.assign({}, BROW.neutro);
+      }
+      // lidHold (0-1): tiene la palpebra chiusa quanto si vuole, per chiuderla piano
+      getBlinkAmount() {
+        const b = super.getBlinkAmount();
+        return this.lidHold > 0 ? Math.max(b, Math.min(1, this.lidHold)) : b;
       }
       update(dt, t, pointer, config) {
         if (this.noBlink) this.nextBlinkAt = t + 60;

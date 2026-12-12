@@ -1668,3 +1668,40 @@ body.is-dragging .s-slots .slot-ph::after { border-color: rgba(242, 184, 75, 0.4
 .s-top .beats-big.sg-box { background: radial-gradient(ellipse at 50% 40%, rgba(5, 6, 10, 0.95) 0%, rgba(5, 6, 10, 0.85) 55%, rgba(5, 6, 10, 0) 80%); }
 .s-slots .card { zoom: var(--sz, 0.54); }
 @media (max-height: 820px) { .s-slots .card { zoom: 0.48; } .s-slots .card .pv { font-size: 23px; } }
+
+/* Ritocchi (12/12 sera): Rabbia a tacche con le parentesi, scritte della fila, conteggio animato */
+.rg-bar { font-size: 14px; letter-spacing: 0; }
+.rg-bar i { color: #3a4354; }
+.rg-bar .rg-end { color: #8a93a6; font-weight: 700; padding: 0 0.3ch; }
+.s-slots .card .hd, .s-slots .card .inf { visibility: hidden; }
+.s-slots .card:not(.k-a) .nm { visibility: hidden; }
+.s-slots .card.k-a .nm { font-size: 20px; line-height: 1.1; white-space: normal; }
+.s-slots .card .pv { font-size: 26px; min-height: 1.7em; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+.sl-tag { display: inline-flex; align-items: baseline; gap: 0.5ch; padding: 1px 0.9ch; border: 2px solid currentColor; border-radius: 999px; background: rgba(5, 6, 10, 0.92); font-weight: 700; letter-spacing: 0.02em; }
+.sl-tag .sl-m { opacity: 0.85; font-size: 0.85em; }
+.sl-tag .sl-p { color: #fff; }
+.sl-tag.sl-j { font-size: 0.8em; padding: 2px 0.8ch; }
+.sl-tag.sl-ghost { color: #ffd27a; border-style: dashed; animation: blinkt 0.9s steps(2) infinite; }
+.s-slots .slot-ph .slot-n { font-size: 40px; font-weight: 700; color: #343c4c; }
+.s-slots .slot-ph .pv .ghost { animation: none; }
+.row-total .rt { display: inline-block; min-width: 3ch; }
+.row-total .rt.bump { animation: rtbump 0.3s ease-out; }
+@keyframes rtbump { 40% { transform: scale(1.35); color: #fff; } }
+.count-pop {
+  position: fixed; z-index: 60; transform: translate(-50%, -110%); pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 0;
+  padding: 4px 1.2ch; border: 1px solid currentColor; border-radius: 8px; background: rgba(5, 6, 10, 0.94);
+  font-weight: 700; font-size: 15px; line-height: 1.2; white-space: nowrap; box-shadow: 0 0 18px -4px currentColor;
+  animation: cpin 0.22s ease-out;
+}
+.count-pop .cp-a.dim { opacity: 0.6; font-size: 12px; }
+.count-pop .cp-b { font-size: 24px; color: #fff; text-shadow: 0 0 10px currentColor; animation: cpin 0.2s ease-out; }
+.count-pop.jolly { font-size: 13px; }
+.count-pop.big { font-size: 20px; }
+.count-pop.out { opacity: 0; transform: translate(-50%, -150%); transition: opacity 0.45s ease, transform 0.45s ease; }
+@keyframes cpin { 0% { opacity: 0; transform: translate(-50%, -80%) scale(0.7); } 100% { opacity: 1; transform: translate(-50%, -110%) scale(1); } }
+.count-pop .cp-b { animation-name: cpb; }
+@keyframes cpb { 0% { transform: scale(1.6); } 100% { transform: none; } }
+.count-fly { position: fixed; z-index: 61; pointer-events: none; font-weight: 800; font-size: 26px; color: var(--k-t); text-shadow: 0 0 14px rgba(111, 168, 255, 0.8); transform: translate(-50%, 0); }
+.s-slots .slot.fire .card { animation: fire 0.4s ease-out; }
+.s-slots .card.k-a .nm { font-size: 16px; white-space: nowrap; }

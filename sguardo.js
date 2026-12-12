@@ -1005,6 +1005,19 @@
     }
     return html;
   }
+  // La Rabbia: 6 tacche separate dentro due parentesi, cosi' si vede dove finisce
+  function rageBarHtml(now, next) {
+    let html = '<span class="rg-end">[</span>';
+    for (let i = 0; i < RAGE_MAX; i++) {
+      let cell;
+      if (i < Math.min(now, next)) cell = '<b class="k-r">\u2588\u2588</b>';
+      else if (i < next) cell = '<b class="ghost">\u2593\u2593</b>';
+      else if (i < now) cell = '<s class="gone">\u2592\u2592</s>';
+      else cell = '<i>\u2591\u2591</i>';
+      html += cell + (i < RAGE_MAX - 1 ? ' ' : '');
+    }
+    return html + '<span class="rg-end">]</span>';
+  }
   function renderBeatsBig() {
     const box = $('beats-big');
     if (!box) return;
@@ -1021,7 +1034,7 @@
         <span class="bb-label k-t">${esc(EMO_NAME.t())}</span><pre class="sg-bar">${sguardoBarHtml(left, cut, G.target, 30)}</pre>
         <span class="sg-v k-t">${left}${cut ? ` <b class="ghost">-${cut}</b>` : ''}</span></div>
       <div class="rg-line" tabindex="0" data-tip="${esc(t('v7.r.tip', null, 'La Rabbia sale di 1 per ogni carta rossa e di 1 da sola a fine turno (piu\' in fretta se la seduta dura tanto). Piena: l\'occhio ti colpisce e si sfoga.'))}">
-        <span class="bb-label k-r">${esc(EMO_NAME.r())}</span><pre class="rg-bar">${barHtml(rNow, RAGE_MAX, rNext - rNow, 'k-r', 18)}</pre>${rageCountdown(pv)}</div>`;
+        <span class="bb-label k-r">${esc(EMO_NAME.r())}</span><pre class="rg-bar">${rageBarHtml(rNow, rNext)}</pre>${rageCountdown(pv)}</div>`;
     // la Lucidita' in alto a destra
     const lb = $('luc-bar');
     if (lb) {
@@ -1135,13 +1148,13 @@
       if (c) {
         const e = sc.list[i];
         let lab;
-        if (e.numeric) lab = `<span class="k-${COL_K[e.color]}">x${e.mult}</span> <b>${e.pts}</b>`;
-        else if (e.pts) lab = `<span class="k-a">eco</span> <b>${e.pts}</b>`;
-        else lab = `<span class="k-a">${JLAB[c.id] || '*'}</span>`;
+        if (e.numeric) lab = `<span class="sl-tag k-${COL_K[e.color]}"><span class="sl-m">x${e.mult}</span><b class="sl-p">${e.pts}</b></span>`;
+        else if (e.pts) lab = `<span class="sl-tag k-a"><span class="sl-m">eco</span><b class="sl-p">${e.pts}</b></span>`;
+        else lab = `<span class="sl-tag k-a sl-j">${JLAB[c.id] || '*'}</span>`;
         const cls = ['in-row', c.lock ? 'locked' : '', e.numeric && e.color !== def(c).fam ? 'turned k-turn-' + COL_K[e.color] : ''];
         html += `<div class="slot filled" data-slot="${i}">${cardHtml(c, { cls, data: `data-row="${i}"`, preview: lab, previewHtml: true })}</div>`;
       } else {
-        const ghost = i === G.row.length && add != null ? `<b class="ghost">+${add}</b>` : '';
+        const ghost = i === G.row.length && add != null ? `<span class="sl-tag sl-ghost"><b class="sl-p">+${add}</b></span>` : '';
         html += `<div class="slot empty" data-slot="${i}"><div class="card slot-ph"><div class="pv">${ghost || '&nbsp;'}</div><pre class="tarot">${slotBack()}</pre><span class="slot-n">${i + 1}</span></div></div>`;
       }
     }
@@ -1159,8 +1172,8 @@
       if (sc.luc) parts.push(`<span class="k-a">+${heartsTxt(sc.luc)}</span>`);
       for (const k of sc.bonds) parts.push(`<b class="k-a">${esc(COMBOS[k].name)}</b>`);
       if (a.win) parts.push(`<b class="k-t warn">${t('v3.t.win', null, 'piange!')}</b>`);
-    } else parts.push(`<span class="muted">${t('v7.rowEmpty', { n: ROW_MAX }, `metti fino a ${ROW_MAX} carte nella fila, poi chiudi lo sguardo`)}</span>`);
-    el.bar.innerHTML = `<div class="row-total">${parts.join(' &middot; ')}</div>`;
+    }
+    el.bar.innerHTML = `<div class="row-total">${parts.join(' &middot; ') || '&nbsp;'}</div>`;
     el.rules.innerHTML = '';
   }
   const EMO_NAME = { t: () => t('v7.sg', null, 'Sguardo'), r: () => t('emo.r', null, 'Rabbia'), p: () => t('emo.p', null, 'Paura') };
@@ -1702,7 +1715,7 @@
         const full = it.type === 'rest' && G.luc >= LUC_MAX;
         const can = !it.sold && G.lacrime >= it.price && !full;
         const body = it.type === 'card'
-          ? cardHtml(it.card, { cls: 'static', note: def(it.card).desc })
+          ? cardHtml(it.card, { cls: 'static' })
           : landCardHtml('riposo', t('v3.rest', null, 'Riposo'), t('v3.restDesc', null, 'Recuperi tre tacche di Lucidit&agrave;.'));
         return `<div class="shop-item ${it.sold ? 'sold' : ''}">${body}${it.type === 'card' ? shopInfo(it.card) : ''}
           <button class="ab" type="button" data-buy="${i}" ${can ? '' : 'disabled'}>${it.sold ? t('shop.sold') : `~${it.price}`}</button></div>`;
@@ -2419,7 +2432,6 @@
           if (share >= 0.3) { glitch(share); hurt(); }
           if (eye && (share >= 0.2 || R.progress(G) > 0.6)) eye.triggerTear();
           eyeLook(0, -0.9, 0.45);
-          floatText('-' + dt, share >= 0.25 ? 'k-r' : 'k-t', 50, 40);
         }
         if (sc.luc) floatText('+' + heartsTxt(sc.luc), 'k-a', 50, 70);
         if (sc.bonds.length) comboAnim(sc.bonds[0]);
@@ -2951,7 +2963,52 @@
     if (i >= 0) unstage(i);
   }
 
-  // Chiudi lo sguardo: le carte della fila si accendono una dopo l'altra, poi l'occhio incassa
+  // Il conto dei punti: un fumetto sopra la carta (prima "6 x 3", poi "= 18")
+  function countPop(node, first, second, cls) {
+    const r = node.getBoundingClientRect();
+    const f = document.createElement('div');
+    f.className = 'count-pop ' + (cls || '');
+    f.innerHTML = `<span class="cp-a">${first}</span>`;
+    f.style.left = `${r.left + r.width / 2}px`;
+    f.style.top = `${r.top}px`;
+    document.body.appendChild(f);
+    if (second) setTimeout(() => { f.innerHTML = `<span class="cp-a dim">${first}</span><span class="cp-b">${second}</span>`; f.classList.add('done'); }, 230);
+    setTimeout(() => f.classList.add('out'), 900);
+    setTimeout(() => f.remove(), 1400);
+  }
+  // Il totale sotto la fila sale piano piano mentre le carte vengono contate
+  function countUp(from, to, ms) {
+    const n = document.querySelector('#s-bar .rt');
+    if (!n) return;
+    const t0 = performance.now();
+    const step = () => {
+      const k = Math.min(1, (performance.now() - t0) / ms);
+      n.textContent = Math.round(from + (to - from) * k);
+      if (k < 1) requestAnimationFrame(step);
+    };
+    n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump');
+    requestAnimationFrame(step);
+  }
+  // Il totale vola dalla fila alla barra dello Sguardo
+  function flyTotal(text) {
+    const from = document.querySelector('#s-bar .row-total');
+    const to = document.querySelector('#beats-big .sg-bar');
+    if (!from || !to || !document.body.animate) return;
+    const a = from.getBoundingClientRect();
+    const b = to.getBoundingClientRect();
+    const f = document.createElement('div');
+    f.className = 'count-fly';
+    f.textContent = text;
+    f.style.left = `${a.left + a.width / 2}px`;
+    f.style.top = `${a.top}px`;
+    document.body.appendChild(f);
+    f.animate([{ transform: 'translate(-50%, 0) scale(1)', opacity: 1 },
+      { transform: `translate(calc(-50% + ${b.left + b.width / 2 - a.left - a.width / 2}px), ${b.top - a.top}px) scale(0.8)`, opacity: 0.2 }],
+    { duration: 520, easing: 'cubic-bezier(.5,0,.8,.4)', fill: 'forwards' });
+    setTimeout(() => f.remove(), 560);
+  }
+
+  // Chiudi lo sguardo: le carte della fila vengono contate una alla volta, poi l'occhio incassa
   function closeBeat() {
     if (!G || G.mode !== 'play' || modal || busy) return;
     if (tut.active && tut.cur().wait !== 'beat') return;
@@ -2959,17 +3016,51 @@
     hoverIdx = -1;
     hideTip();
     const sc = R.score(G, G.row);
+    renderProgress();
     const nodes = [...document.querySelectorAll('#slots .slot.filled')];
-    const STEP = 210;
+    const rt = document.querySelector('#s-bar .rt');
+    if (rt) rt.textContent = '0';
+    const STEP = 430;
+    let run = 0;
     sc.list.forEach((e, i) => {
       setTimeout(() => {
         const n = nodes[i];
-        if (n) n.classList.add('fire');
-        if (e.numeric || e.pts) sfx.place(Math.min(5, e.mult || 1));
-        if (n && e.pts) floatAt(n, '+' + e.pts);
-      }, 80 + i * STEP);
+        if (!n) return;
+        n.classList.add('fire');
+        const card = G.row[i];
+        if (e.numeric) {
+          const base = e.val * e.mult;
+          const extra = base ? Math.round(e.pts / base) : 1;
+          countPop(n, `${e.val} &times; ${e.mult}${extra > 1 ? ` &times; ${extra}` : ''}`, `${e.pts}`, 'k-' + COL_K[e.color]);
+          sfx.place(Math.min(5, e.mult));
+        } else if (e.pts) {
+          countPop(n, 'eco', `${e.pts}`, 'k-a');
+          sfx.place(3);
+        } else {
+          countPop(n, JLAB[card.id] || '*', '', 'k-a jolly');
+          sfx.hover(4);
+        }
+        if (e.pts) { countUp(run, run + e.pts, STEP * 0.7); run += e.pts; }
+      }, 120 + i * STEP);
     });
-    const wait = sc.list.length ? 80 + sc.list.length * STEP + 260 : 0;
+    let wait = sc.list.length ? 120 + sc.list.length * STEP : 0;
+    // i jolly che cambiano tutta la fila: l'ultimo passaggio del conto
+    if (sc.total !== run && sc.list.length) {
+      const mods = [];
+      const cnt = (id) => G.row.filter((c) => c.id === id).length;
+      if (cnt('insulto')) mods.push('x' + Math.pow(2, cnt('insulto')));
+      if (sc.bonds.includes('smascherato')) mods.push('+20');
+      if (cnt('silenzio')) mods.push(t('v7.half', null, 'meta\''));
+      const from = run;
+      setTimeout(() => {
+        const n = document.querySelector('#s-bar .row-total');
+        if (n) countPop(n, mods.join(' ') || '=', '', 'k-a big');
+        countUp(from, sc.total, 380);
+        sfx.coin();
+      }, wait);
+      wait += 520;
+    }
+    if (sc.list.length) { setTimeout(() => { if (sc.total) { flyTotal('-' + sc.total); sfx.hit(Math.min(1, sc.total / Math.max(1, G.target))); } }, wait + 80); wait += 560; }
     // la carta che avra' la scena se lo fa piangere: un jolly della fila, se c'e', se no il numero che ha fatto di piu'
     const jolly = G.row.find((c) => !isNum(c));
     let star = jolly || null;
@@ -2986,7 +3077,7 @@
       update();
       tut.on('beat');
     }, wait);
-    update();
+    renderHand();
   }
 
   // Un numero vola dalla carta alla barra dell'occhio lasciando una scia di caratteri
@@ -3343,6 +3434,7 @@
     if (!node) { hideTip(); if (hoverIdx >= 0) { hoverIdx = -1; renderProgress(); renderMarks(); renderBeatsBig(); } return; }
     if (node.closest('.catalog')) { hideTip(); return; } // nel catalogo la spiegazione e' gia' accanto
     if (drag.on) return;
+    if (busy && G && G.mode === 'play' && node.closest('.s-bottom')) { hideTip(); return; }
     const inHand = node.dataset.hand !== undefined;
     const inRow = node.dataset.row !== undefined;
     const c = inHand && G ? G.hand[+node.dataset.hand] : inRow && G ? G.row[+node.dataset.row] : cardRegistry.get(+node.dataset.cid);
@@ -3363,7 +3455,7 @@
       }
     } else if (hoverIdx >= 0) { hoverIdx = -1; renderProgress(); renderBeatsBig(); }
   });
-  el.hand.addEventListener('mouseleave', () => { hoverIdx = -1; hideTip(); renderProgress(); renderMarks(); renderBeatsBig(); drawBondThreads(); });
+  el.hand.addEventListener('mouseleave', () => { hideTip(); if (busy) return; hoverIdx = -1; renderProgress(); renderMarks(); renderBeatsBig(); drawBondThreads(); });
   document.addEventListener('mousedown', hideTip);
   el.hand.addEventListener('mouseleave', () => cardInfo(-1));
   el.tutNext.addEventListener('click', () => tut.advance());

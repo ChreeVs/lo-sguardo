@@ -1603,3 +1603,10 @@ body.calm-fx.seen-end .s-modal-box { animation: fadein-modal 0.8s ease both; }
 .s-hand-col .s-bar { column-gap: 5ch; }
 .s-hand-col .s-bar .emo { flex-shrink: 0; }
 .s-hand-col .s-bar .emo-v { margin-right: 0.5ch; }
+
+/* "chiudi lo sguardo" piccolo: lascia spazio alle carte (la colonna di destra e quella di sinistra sono larghe uguali) */
+.s-end { gap: 0.8ch; padding: 6px 1.4ch 6px 1ch; font-size: 11.5px; letter-spacing: 0.02em; }
+.s-end .end-eye { font-size: 14px; width: 2.6ch; }
+.s-end .end-txt { white-space: normal; max-width: 7ch; line-height: 1.12; text-align: left; }
+.s-end kbd { display: none; }
+.s-right { margin: 0 0 10px; }

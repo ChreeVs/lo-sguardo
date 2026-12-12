@@ -1363,3 +1363,13 @@ body.calm-fx .s-hand .card { transition-duration: 0.12s; }
 .card pre.tarot .inf { min-height: 2.4em; display: flex; align-items: flex-start; justify-content: center; }
 .s-hand { padding-top: 44px; }
 .s-hand .card:hover, .s-hand .card:hover:not(.dim) { transform: translateY(-6px) scale(1.1); }
+
+/* Occhio piu' grande: le barre vanno nell'angolo in alto a sinistra, le carte giocate e l'aiuto
+   nell'angolo in basso a sinistra; l'occhio usa tutto lo spazio in mezzo */
+.s-main { position: relative; }
+.s-progress { position: absolute; top: 6px; left: 2ch; z-index: 3; align-items: flex-start; padding: 6px 1.2ch 6px 0.6ch; background: radial-gradient(ellipse at 20% 40%, rgba(5, 6, 10, 0.85), rgba(5, 6, 10, 0) 75%); }
+.s-progress .s-bar { width: auto; margin: 0; grid-template-columns: auto auto auto; }
+.s-progress .s-bar .emo-n { text-align: left; }
+.s-row-wrap { position: absolute; left: 2ch; bottom: 4px; z-index: 3; align-items: flex-start; max-width: 40%; }
+.s-row-wrap .s-row { flex-wrap: wrap; }
+.s-row-info { text-align: left; font-size: 11px; opacity: 0.85; }

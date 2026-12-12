@@ -3218,8 +3218,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     // schermata di scelta: l'occhio sta a destra (sotto, sugli schermi stretti) e le scelte a sinistra
     const narrow = vw < 760;
     const padL = setup ? (narrow ? 0 : vw * 0.46) : full ? 0 : side.right;
-    const padT = setup && narrow ? vh * 0.52 : full ? 0 : prog.bottom;
-    const padB = full ? 0 : Math.max(0, vh - rowTop);
+    // l'occhio prende tutto lo spazio tra il bordo in alto e le carte: barre e testi stanno negli angoli, sopra di lui
+    const hr = el.hand.getBoundingClientRect();
+    const handTop = hr.height ? hr.top + parseFloat(getComputedStyle(el.hand).paddingTop || 0) - 24 : rowTop;
+    const padT = setup && narrow ? vh * 0.52 : full ? 0 : 4;
+    const padB = full ? 0 : Math.max(0, vh - handTop);
+    void prog;
     const key = [vw, vh, padL, padT, padB, eyeSet.zoom * 10].map((v) => Math.round(+v || 0)).join('|') + eyeSet.detail + cinema + defeat + !!fatal + setup + twin + document.body.classList.contains('title-screen');
     if (key === lastLayoutKey && !force) return;
     lastLayoutKey = key;
@@ -3246,7 +3250,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     if (eye) {
       const wh = (half * metrics.cellAspect) / rows;
       const base = Math.min(1, wh / 1.24);
-      const maxFit = Math.min(wh / 1.1, 1.02);
+      const maxFit = Math.min(wh / 1.1, window.EYE_FILL || 1.4);
       eye.fitMul = (maxFit / base) * clamp(0.86 + 0.12 * (z - 1), 0.86, 1);
     }
     eyeGapStr = ' '.repeat(gap);

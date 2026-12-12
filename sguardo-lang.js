@@ -7,11 +7,11 @@
 window.SGUARDO_I18N = {
   it: {
     ui: {
-      'side.deck': 'mazzo', 'side.board': 'classifica', 'side.guide': 'guida', 'side.eye': 'aspetto',
+      'side.deck': 'mazzo', 'side.board': 'classifica', 'side.guide': 'guida', 'side.eye': 'impostazioni',
       'side.cinema': 'cinema [c]', 'side.sfxOn': 'effetti:on', 'side.sfxOff': 'effetti:off',
       'side.droneOn': 'drone:on', 'side.droneOff': 'drone:off', 'side.menu': 'menu',
       'side.sfx': 'effetti', 'side.music': 'musica',
-      'btn.end': 'chiudi lo<br>sguardo<br><small>[spazio]</small>',
+      'btn.end': 'chiudi lo<br>sguardo<br><small>[spazio]</small>', 'btn.end2': 'chiudi lo sguardo', 'btn.space': 'spazio',
       'cine.snap': 'scatta JPG [j]', 'cine.custom': 'personalizza [o]', 'cine.exit': 'esci [esc]',
       'dis.button': 'scarta ({n}) [d]', 'dis.confirm': 'scarta {n} carte', 'dis.cancel': 'annulla',
       'shop.reroll': 'Nuova offerta (~{n})', 'shop.slot': 'Posto per lente {a}>{b} (~{n})', 'shop.upgrade': 'Migliora una carta (~3)',
@@ -132,7 +132,7 @@ window.SGUARDO_I18N = {
       'row.empty': 'scegli le carte :: stesso colore di seguito = moltiplicatore piu\' alto :: il colpo parte quando chiudi lo sguardo',
       'card.hint': 'passa sopra una carta per vedere da dove vengono i punti',
       'hand.newhand': 'nuova mano',
-      'piles': 'pesca  {d}\nscarti {s}\ncarte  {c}',
+      'piles': 'pesca {d} · scarti {s} · carte {c}',
 
       'ex.value': 'valore {v}', 'ex.base': ' (base {b})', 'ex.chain': 'x{m} catena', 'ex.surge': ' (slancio: la catena sale di 2)',
       'ex.new': ' (nuova)', 'ex.gaze': 'x{m} sguardo', 'ex.flash': ' (lampo)', 'ex.reptile': '/2 fuori dallo sguardo',
@@ -174,7 +174,7 @@ window.SGUARDO_I18N = {
       'gift.title': 'Scegli un dono', 'gift.sub': 'uno per partita :: sbloccati battendo il record',
       'gift.next': 'prossimo dono alla seduta {n}: {name}', 'gift.none': 'Nessun dono',
 
-      'set.title': 'Aspetto', 'set.size': 'dimensione', 'set.detail': 'dettaglio', 'set.chars': 'caratteri',
+      'set.title': 'Impostazioni', 'set.h.audio': 'Audio', 'set.h.game': 'Gioco', 'set.on': 'attivi', 'set.help': 'aiuto', 'set.size': 'dimensione', 'set.detail': 'dettaglio', 'set.chars': 'caratteri',
       'set.colors': 'colori', 'set.iris': 'iride', 'set.irisNote': '(solo a colori)', 'set.stroke': 'tratto',
       'set.edges': 'contorni', 'set.dither': 'mezzatinta', 'set.glint': 'riflesso', 'set.morph': 'forma',
       'set.bossNote': '(ora comanda il boss)', 'set.pose': 'espressione', 'set.gaze': 'sguardo',
@@ -207,11 +207,11 @@ window.SGUARDO_I18N = {
 
   en: {
     ui: {
-      'side.deck': 'deck', 'side.board': 'leaderboard', 'side.guide': 'guide', 'side.eye': 'appearance',
+      'side.deck': 'deck', 'side.board': 'leaderboard', 'side.guide': 'guide', 'side.eye': 'settings',
       'side.cinema': 'cinema [c]', 'side.sfxOn': 'sfx:on', 'side.sfxOff': 'sfx:off',
       'side.droneOn': 'drone:on', 'side.droneOff': 'drone:off', 'side.menu': 'menu',
       'side.sfx': 'sfx', 'side.music': 'music',
-      'btn.end': 'close the<br>gaze<br><small>[space]</small>',
+      'btn.end': 'close the<br>gaze<br><small>[space]</small>', 'btn.end2': 'close the gaze', 'btn.space': 'space',
       'cine.snap': 'take JPG [j]', 'cine.custom': 'customize [o]', 'cine.exit': 'exit [esc]',
       'dis.button': 'discard ({n}) [d]', 'dis.confirm': 'discard {n} cards', 'dis.cancel': 'cancel',
       'shop.reroll': 'New offer (~{n})', 'shop.slot': 'Lens slot {a}>{b} (~{n})', 'shop.upgrade': 'Upgrade a card (~3)',
@@ -334,7 +334,7 @@ window.SGUARDO_I18N = {
       'row.empty': 'pick your cards :: same colour in a row = bigger multiplier :: the strike lands when you close the gaze',
       'card.hint': 'hover a card to see where its points come from',
       'hand.newhand': 'new hand',
-      'piles': 'draw    {d}\ndiscard {s}\ncards   {c}',
+      'piles': 'draw {d} · discard {s} · cards {c}',
 
       'ex.value': 'value {v}', 'ex.base': ' (base {b})', 'ex.chain': 'x{m} chain', 'ex.surge': ' (surge: chain goes up by 2)',
       'ex.new': ' (new)', 'ex.gaze': 'x{m} gaze', 'ex.flash': ' (flash)', 'ex.reptile': '/2 outside the gaze',
@@ -376,7 +376,7 @@ window.SGUARDO_I18N = {
       'gift.title': 'Choose a gift', 'gift.sub': 'one per run :: unlocked by beating your record',
       'gift.next': 'next gift at session {n}: {name}', 'gift.none': 'No gift',
 
-      'set.title': 'Appearance', 'set.size': 'size', 'set.detail': 'detail', 'set.chars': 'characters',
+      'set.title': 'Settings', 'set.h.audio': 'Audio', 'set.h.game': 'Game', 'set.on': 'on', 'set.help': 'help', 'set.size': 'size', 'set.detail': 'detail', 'set.chars': 'characters',
       'set.colors': 'colours', 'set.iris': 'iris', 'set.irisNote': '(colour mode only)', 'set.stroke': 'stroke',
       'set.edges': 'outlines', 'set.dither': 'halftone', 'set.glint': 'highlight', 'set.morph': 'shape',
       'set.bossNote': '(the boss decides now)', 'set.pose': 'expression', 'set.gaze': 'gaze',
@@ -733,3 +733,97 @@ window.SGUARDO_I18N = {
     }
   }
 };
+
+/* ---- Le emozioni dell'occhio (dicembre 2026): testi del nuovo gameplay ----
+   Le carte, i segni, le lenti, gli occhi, le intenzioni e gli eventi nuovi sono per ora
+   solo in italiano (stanno in sguardo-regole.js): si traducono quando il design e' fermo. */
+(function (L) {
+  for (let i = 0; i <= 5; i++) delete L.it.ui['tut.' + i]; // il testo della guida sta in sguardo.js
+  Object.assign(L.it.ui, {
+    'looks.left': 'occhiate', 'emo.t': 'Tristezza', 'emo.r': 'Rabbia', 'emo.p': 'Paura',
+    'emo.t.note': 'piena: piange, vinci', 'emo.r.note': 'oltre |: si chiude', 'emo.r.closed': 'si chiude a riccio', 'emo.r.boom': 'ESPLODE!',
+    'emo.p.note': 'oltre |: e\' fragile', 'emo.p.fragile': 'e\' fragile: piange di piu\'', 'emo.p.boom': 'CHIUDE L\'OCCHIO!',
+    'row.played': 'giocate in questo battito', 'row.none': 'Gioca fino a tre carte: agiscono subito. Poi chiudi lo sguardo.',
+    'tip.nothing': 'adesso non fa niente', 'tip.now': 'adesso:', 'card.cursed': 'maledetta',
+    'cat.starter': 'nel mazzo iniziale', 'cat.h.marks': 'I segni sull\'occhio', 'cat.h.curse': 'Carte maledette',
+    'ban.consume': 'SEGNI IN LACRIME', 'ban.explode': 'ESPLODE', 'ban.explodeSub': 'perdi la mano e i segni Ferito',
+    'ban.lid': 'CHIUDE L\'OCCHIO', 'ban.lidSub': 'perdi un battito e i segni Inquieto',
+    'ban.oneshotSub': 'pianto al primo battito :: +5 lacrime',
+    'fx.burn': 'le ferite bruciano', 'fx.heal': 'si consola', 'eyes.jealous': 'geloso dei tuoi {f}',
+    'note.wall': 'oggi non si lascia segnare', 'note.blind': 'cieco: non sente il conforto', 'note.hate': 'odia questa famiglia: rabbia in piu\'',
+    'note.reptile': 'a sangue freddo: niente paura', 'note.dare': 'sfida: doppio', 'note.mono': 'Monocolo: doppio',
+    'note.blackFirst': 'Monocolo nero: triplo', 'note.blackThird': 'Monocolo nero: la terza non piange', 'note.prism': 'Prisma',
+    'note.tears': 'sta per piangere: di piu\'', 'note.jealous': 'geloso: di meno', 'note.ancient': 'se la ricorda: di meno',
+    'note.cyclops': 'il ciclope la fissa: la meta\'', 'note.fragile': 'e\' fragile: di piu\'', 'note.closed': 'si chiude a riccio: di meno',
+    'note.bionic': 'limite bionico',
+    'start.tag': 'L\'occhio ti giudica. Non piange mai, dice.<br>Fallo piangere.',
+    'won.title': 'L\'occhio piange',
+    'won.text': 'Seduta {n} superata con {b} battiti di avanzo.<br>Guadagni <b class="k-c">~{r} lacrime</b>.',
+    'lost.title': 'L\'occhio e\' rimasto asciutto',
+    'lost.text': 'Sei arrivato alla seduta <b>{s}</b> senza farlo piangere. Record: <b>{r}</b>.',
+    'remove.text': 'Togliere le carte deboli fa uscire piu\' spesso quelle delle tue combo.',
+    'skip.target': 'seduta {n} :: tristezza da riempire {t}',
+    'sum.total': 'lacrime fatte versare', 'sum.best': 'pianto piu\' forte',
+    'board.tabColpo': 'pianto piu\' forte',
+    'board.head': ' #   NOME              SEDUTA    LACRIME  LIV',
+    'board.headHit': ' #   NOME                 PIANTO  SEDUTA  LIV',
+    'guide.discard': 'Hai 2 scarti per seduta: premi scarta (o D), segna fino a 3 carte e conferma per pescarne di nuove.',
+    'guide.endless': 'Le sedute non finiscono: la tristezza da riempire cresce ogni volta. Il record e\' la seduta piu\' alta che raggiungi.',
+    'guide.keys': 'tasti :: 1-6 gioca una carta :: spazio chiude lo sguardo :: d scarta :: c cinema :: m musica',
+    'ach.n.catena5': 'Fiume di lacrime', 'ach.d.catena5': 'Fai piangere tantissimo con una carta sola (15 lacrime).',
+    'ach.n.colpo200': 'Ogni segno', 'ach.d.colpo200': 'Consuma 8 segni con una carta sola.',
+    'ach.n.oneshot': 'Sguardo fatale', 'ach.d.oneshot': 'Fai piangere l\'occhio al primo battito.',
+    'ach.n.mono': 'Una sola famiglia', 'ach.d.mono': 'Vinci una seduta, dalla 3 in poi, giocando una sola famiglia di carte.',
+    'ach.n.silenzio': 'Silenzio', 'ach.d.silenzio': 'Chiudi lo sguardo senza giocare carte.'
+  });
+  Object.assign(L.en.ui, {
+    'tut.0': 'This eye is judging you. It has no health bar: it has <b>three emotions</b>. You have to <b>make it cry</b>: fill Sadness before the <b>4 blinks</b> run out.',
+    'tut.1': 'Play the highlighted <b>Ricordo sbiadito</b> (faded memory): it makes the eye cry a little and leaves a <b>Nostalgia</b> mark (o) on it. Cards act at once.',
+    'tut.2': 'Marks stay for the whole session. Now the <b>Ricordo d\'infanzia</b> (childhood memory): it cries more for every Nostalgia. That\'s how combos are born.',
+    'tut.3': 'Last glance of this blink. Hover the cards: the card sheet tells you what they would do <b>now</b>, and the bars show it with <b>=</b>. The <b>Frecciata</b> (jab) makes it cry but raises <b>Anger</b>: when it\'s full, the eye explodes.',
+    'tut.4': 'No glances left. Press <b>Close the gaze</b>: the next blink comes, Anger drops a little and you draw new cards.',
+    'tut.5': 'Every session adds <b>one new rule</b>: I\'ll explain it when it arrives. The <b>guide</b> on the left explains everything, combos included.',
+    'looks.left': 'glances', 'emo.t': 'Sadness', 'emo.r': 'Anger', 'emo.p': 'Fear',
+    'emo.t.note': 'full: it cries, you win', 'emo.r.note': 'past |: it shuts', 'emo.r.closed': 'shut tight', 'emo.r.boom': 'EXPLODES!',
+    'emo.p.note': 'past |: fragile', 'emo.p.fragile': 'fragile: cries more', 'emo.p.boom': 'CLOSES THE EYE!',
+    'row.played': 'played this blink', 'row.none': 'Play up to three cards: they act at once. Then close the gaze.',
+    'tip.nothing': 'does nothing right now', 'card.cursed': 'cursed',
+    'cat.starter': 'in the starting deck', 'cat.h.marks': 'Marks on the eye', 'cat.h.curse': 'Cursed cards',
+    'ban.consume': 'MARKS INTO TEARS', 'ban.explode': 'IT EXPLODES', 'ban.explodeSub': 'you lose your hand and the Wounded marks',
+    'ban.lid': 'IT CLOSES THE EYE', 'ban.lidSub': 'you lose a blink and the Restless marks',
+    'ban.oneshotSub': 'crying on the first blink :: +5 tears',
+    'fx.burn': 'the wounds burn', 'fx.heal': 'it comforts itself', 'eyes.jealous': 'jealous of your {f}',
+    'start.tag': 'The eye judges you. It never cries, it says.<br>Make it cry.',
+    'won.title': 'The eye cries',
+    'lost.title': 'The eye stayed dry',
+    'lost.text': 'You reached session <b>{s}</b> without making it cry. Record: <b>{r}</b>.',
+    'remove.text': 'Removing weak cards brings your combo cards up more often.',
+    'skip.target': 'session {n} :: sadness to fill {t}',
+    'sum.total': 'tears drawn', 'sum.best': 'hardest cry',
+    'board.tabColpo': 'hardest cry',
+    'guide.endless': 'Sessions never end: the sadness to fill grows each time. Your record is the deepest session you reach.',
+    'guide.keys': 'keys :: 1-6 play a card :: space closes the gaze :: d discard :: c cinema :: m music',
+    'ach.n.catena5': 'River of tears', 'ach.d.catena5': 'Make the eye cry 15 tears with a single card.',
+    'ach.n.colpo200': 'Every mark', 'ach.d.colpo200': 'Use up 8 marks with a single card.',
+    'ach.d.oneshot': 'Make the eye cry on the first blink.',
+    'ach.n.mono': 'One family', 'ach.d.mono': 'Win any session from session 3 on playing a single card family.',
+    'ach.d.silenzio': 'Close the gaze without playing any card.'
+  });
+})(window.SGUARDO_I18N);
+
+/* ---- Lo sguardo ti legge: testi aggiornati (il resto dei testi nuovi e' in sguardo.js, per ora solo in italiano) ---- */
+(function (I) {
+  if (!I) return;
+  Object.assign(I.it.ui, {
+    'lost.text': 'Hai perso la testa alla seduta <b>{s}</b>. Record: <b>{r}</b>.',
+    'ach.n.catena5': 'Crollo', 'ach.d.catena5': 'Gioca tre carte della stessa famiglia nello stesso turno.',
+    'ach.n.oneshot': 'Sguardo fatale', 'ach.d.oneshot': 'Fai piangere l\'occhio al primo turno.',
+    'ach.n.mono': 'Mente lucida', 'ach.d.mono': 'Vinci una seduta, dalla 5 in poi, con la Lucidita\' piena.'
+  });
+  Object.assign(I.en.ui, {
+    'lost.text': 'You lost your mind at session <b>{s}</b>. Record: <b>{r}</b>.',
+    'ach.n.catena5': 'Collapse', 'ach.d.catena5': 'Play three cards of the same family in one turn.',
+    'ach.n.oneshot': 'Fatal gaze', 'ach.d.oneshot': 'Make the eye cry on the first turn.',
+    'ach.n.mono': 'Clear mind', 'ach.d.mono': 'Win any session from session 5 on with full sanity.'
+  });
+})(window.SGUARDO_I18N);

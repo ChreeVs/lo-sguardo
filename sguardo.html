@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lo Sguardo — Fai crollare l'occhio</title>
+  <title>Lo Sguardo — Fai piangere l'occhio</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css?v=3" />
-  <link rel="stylesheet" href="sguardo.css?v=60" />
+  <link rel="stylesheet" href="sguardo.css?v=91" />
 </head>
 <body>
   <div class="crt-overlay" aria-hidden="true"></div>
@@ -20,30 +20,15 @@
     <pre class="s-piles" id="s-piles"></pre>
     <nav class="s-actions">
       <button class="ab" id="btn-deck" type="button" data-i18n="side.deck">mazzo</button>
-      <button class="ab" id="btn-board" type="button" data-i18n="side.board">classifica</button>
       <button class="ab" id="btn-guide" type="button" data-i18n="side.guide">guida</button>
-      <button class="ab" type="button" data-act="catalog" data-i18n="side.catalog">carte</button>
+      <button class="ab" id="btn-eye" type="button" data-i18n="side.eye">impostazioni</button>
       <button class="ab" type="button" data-act="phrases" data-i18n="side.phrases">frasi</button>
-      <button class="ab" id="btn-eye" type="button" data-i18n="side.eye">occhio</button>
-      <button class="ab" type="button" data-act="cinema" data-i18n="side.cinema">cinema [c]</button>
       <button class="ab" type="button" data-act="restart" data-i18n="side.menu">menu</button>
-      <div class="s-audio" id="s-audio"></div>
+      <button class="ab hidden" id="btn-board" type="button" data-i18n="side.board">classifica</button>
     </nav>
   </aside>
 
   <main class="s-main">
-    <section class="s-progress" id="progress">
-      <div class="s-mood" id="s-mood"></div>
-      <div class="s-bar" id="s-bar"></div>
-      <div class="s-gaze" id="s-gaze">
-        <pre class="gaze-mark k-c hidden" id="gaze-c"></pre>
-        <pre class="gaze-mark k-a hidden" id="gaze-a"></pre>
-        <pre class="gaze-mark k-v hidden" id="gaze-v"></pre>
-      </div>
-      <div class="s-rules" id="s-rules"></div>
-      <div class="s-intent" id="s-intent"></div>
-    </section>
-
     <section class="s-eye-stage" id="eye-stage">
       <div class="s-eye-wrap" id="eye-wrap">
         <pre id="eye-out" class="ascii-art"></pre>
@@ -52,20 +37,36 @@
       <div class="s-float" id="float-eye"></div>
     </section>
 
+  </main>
+
+  <footer class="s-bottom">
     <section class="s-row-wrap">
       <div class="s-row" id="row"></div>
       <div class="s-row-info" id="row-info"></div>
     </section>
-  </main>
-
-  <footer class="s-bottom">
+    <div class="s-top">
+      <div class="beats-big" id="beats-big" aria-live="polite"></div>
+      <div class="luc-bar" id="luc-bar" aria-live="polite"></div>
+    </div>
     <div class="s-hand-col">
+      <section class="s-progress" id="progress">
+        <div class="s-mood" id="s-mood"></div>
+        <div class="s-slots" id="slots"></div>
+        <div class="s-bar" id="s-bar"></div>
+        <div class="s-marks" id="s-marks"></div>
+        <div class="s-rules" id="s-rules"></div>
+        <div class="s-intent" id="s-intent"></div>
+      </section>
       <div class="s-hand" id="hand"></div>
     </div>
     <div class="s-right">
-      <div class="beats-big" id="beats-big" aria-live="polite"></div>
       <div class="discard-box" id="discard-box"></div>
-      <button class="s-end af" id="btn-end" type="button"><span data-i18n="btn.end">chiudi lo<br>sguardo<br><small>[spazio]</small></span></button>
+      <button class="s-end" id="btn-end" type="button" title="chiudi lo sguardo (spazio)">
+        <span class="end-eye" aria-hidden="true"><span class="ee-o">(&#9673;)</span><span class="ee-c">(&#8255;)</span></span>
+        <span class="end-txt" data-i18n="btn.end2">chiudi lo sguardo</span>
+        <kbd data-i18n="btn.space">spazio</kbd>
+        <span class="end-z" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span>
+      </button>
     </div>
   </footer>
 
@@ -90,15 +91,17 @@
   <pre id="font-probe" aria-hidden="true">MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM</pre>
 
   <script src="ascii-engine.js?v=5"></script>
-  <script src="scenes.js?v=3"></script>
+  <script src="scenes.js?v=5"></script>
   <script src="synth-audio.js?v=3"></script>
-  <script src="eye-expressive.js?v=4"></script>
+  <script src="eye-expressive.js?v=8"></script>
   <script src="export-tools.js?v=1"></script>
-  <script src="sguardo-lang.js?v=31"></script>
+  <script src="sguardo-lang.js?v=34"></script>
   <script src="sguardo-frasi.js?v=2"></script>
   <script src="classifica-config.js?v=3"></script>
   <script src="game-music.js?v=1"></script>
-  <script src="sguardo.js?v=74"></script>
+  <script src="sguardo-regole.js?v=11"></script>
+  <script src="carte-arte.js?v=5"></script>
+  <script src="sguardo.js?v=106"></script>
   <script src="trailer-director.js?v=15"></script>
   <div id="crt" aria-hidden="true"></div>
 </body>

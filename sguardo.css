@@ -317,7 +317,8 @@ b.k-c, b.k-a, b.k-v, b.k-o, b.k-r { text-shadow: 0 0 8px currentColor; }
 #eye-out.punch { animation: punch 0.65s cubic-bezier(.2,.8,.3,1); }
 @keyframes punch { 0% { transform: scale(1); } 22% { transform: scale(1.13); } 100% { transform: scale(1); } }
 #eye-out.glow .p10, #eye-out.glow .p11, #eye-out.glow .p12 { filter: brightness(1.45); text-shadow: 0 0 14px currentColor; }
-.ascii-art .p15 { color: #e0485e; text-shadow: 0 0 6px rgba(224, 72, 94, 0.45); }
+/* angolo interno dell'occhio (caruncola): rosa spento, senza bagliore */
+.ascii-art .p15 { color: #6e4750; text-shadow: none; }
 
 /* ---------- Classifica ---------- */
 .board { text-align: left; display: inline-block; line-height: 1.45; margin: 0.4em 0; color: var(--ink); }
@@ -512,7 +513,7 @@ body.title-screen .gaze-mark, body.title-screen .speech, body.title-screen .s-tu
 .keys { margin-top: 1em; }
 /* Mano su una sola riga: con tante carte si sovrappongono invece di andare a capo */
 .s-hand { flex-wrap: nowrap; }
-.s-hand .card { margin: 0 var(--ov, 0px); }
+.s-hand .card { margin: 0; zoom: var(--hz, 1); }
 .s-hand .card:hover:not(.dim) { z-index: 5; }
 
 /* ---------- Sconfitta: sparisce l'interfaccia, la camera si avvicina all'occhio ---------- */
@@ -1101,3 +1102,606 @@ body.setup-screen .speech { position: fixed; top: 7vh; left: 52vw; z-index: 30; 
   body.setup-screen .speech { top: auto; bottom: 30vh; left: 4vw; font-size: 12px; }
   .su-keys { display: none; }
 }
+
+/* ==========================================================================
+   LE EMOZIONI DELL'OCCHIO: tre barre, i segni, le carte giocate
+   ========================================================================== */
+:root { --k-t: #6fa8ff; }
+.k-t { color: var(--k-t); }
+b.k-t { text-shadow: 0 0 8px currentColor; }
+.s-bar { display: flex; flex-direction: column; align-items: stretch; gap: 0; background: rgba(5, 6, 10, 0.82); padding: 2px 1.5ch; }
+.s-bar:empty { display: none; }
+.s-bar .emo { display: grid; grid-template-columns: 11ch auto 22ch; align-items: center; gap: 1ch; line-height: 1.25; }
+.s-bar .emo pre { margin: 0; font-size: 13px; }
+.s-bar .emo-n { font-weight: 700; text-align: right; }
+.s-bar .emo-s { font-size: 11.5px; color: var(--dim); white-space: nowrap; }
+.s-bar .emo-s i { font-style: normal; }
+.s-bar .emo-t pre { font-size: 15px; }
+.s-bar .half { color: var(--dim); }
+.s-bar s.gone { color: #6a7385; text-decoration: none; opacity: 0.6; animation: blinkt 0.9s steps(2) infinite; }
+.s-bar .warn { animation: blinkt 0.5s steps(2) infinite; }
+.s-marks { display: flex; gap: 2.5ch; justify-content: center; min-height: 1.4em; margin-top: 2px; }
+.s-marks:empty { display: none; }
+.s-marks .mark { background: rgba(5, 6, 10, 0.82); padding: 0 1ch; border: 1px dashed #2b3240; color: var(--dim); font-size: 13px; cursor: help; }
+.s-marks .mark.on { border-color: currentColor; }
+.mark-nos, .s-marks .mark-nos.on { color: var(--k-c); }
+.mark-fer, .s-marks .mark-fer.on { color: var(--k-r); }
+.mark-inq, .s-marks .mark-inq.on { color: var(--k-v); }
+.s-marks .mark-p { letter-spacing: 0.2em; font-weight: 700; }
+.s-marks .mark-p .ghost { color: #ffd27a; animation: blinkt 0.9s steps(2) infinite; }
+.s-marks .mark-p s.gone { text-decoration: line-through; opacity: 0.5; }
+.slot.staged { cursor: default; }
+.slot.staged:hover pre { background: rgba(5, 6, 10, 0.82); text-decoration: none; }
+.s-row { min-height: 5.6em; align-items: flex-end; }
+.bb-looks { letter-spacing: 0.4em; color: var(--k-c); font-weight: 700; }
+.big-dmg.tears { color: var(--k-t); letter-spacing: 0.1em; }
+body.cinema .s-marks { visibility: hidden; }
+
+/* ==========================================================================
+   LO SGUARDO TI LEGGE: carta fissata, combo, attacco, lucidita'
+   ========================================================================== */
+.s-hand .card.eyed { opacity: 0.55; cursor: not-allowed; }
+.s-hand .card.eyed pre { border-radius: 2px; box-shadow: 0 0 0 1px var(--k-r), 0 0 18px -4px var(--k-r); filter: saturate(0.4); }
+.s-hand .card.eyed .pv { color: var(--k-r); }
+.s-hand .card .pv .eye-on { color: var(--k-r); text-shadow: 0 0 10px var(--k-r); animation: blinkt 1.2s steps(2) infinite; }
+.s-hand .card.combo pre { box-shadow: 0 0 0 1px var(--k-a), 0 0 22px -2px var(--k-a); animation: comboGlow 1.1s ease-in-out infinite alternate; }
+@keyframes comboGlow { from { filter: brightness(1); } to { filter: brightness(1.35); } }
+.s-marks .attack { background: rgba(5, 6, 10, 0.82); padding: 0 1.2ch; border: 1px dashed #4a2a30; font-size: 13px; cursor: help; }
+.s-marks .attack b { color: #ff8a8a; letter-spacing: 0.08em; }
+.s-marks .attack.fulmina { border-color: var(--k-r); }
+.s-marks .attack.fulmina b { color: var(--k-r); text-shadow: 0 0 10px var(--k-r); }
+.s-marks .attack.nascosto { border-color: var(--k-v); }
+.s-marks .attack.nascosto b { color: var(--k-v); }
+.s-marks .attack.changed { animation: blinkt 0.6s steps(2) infinite; }
+.s-rules .combo-h { color: var(--dim); }
+.s-rules .combo-chip { display: inline-block; padding: 0 0.8ch; border: 1px dashed #2b3240; color: var(--dim); font-size: 11.5px; cursor: help; margin: 1px 0; }
+.s-rules .combo-chip.done { color: var(--k-a); border-color: var(--k-a); text-shadow: 0 0 8px currentColor; }
+.bb-luc { margin: 0 0 4px; font-size: 13px; color: var(--k-a); }
+pre.bb-luc, span.bb-luc { white-space: pre; }
+.beats-big.last .bb-luc { animation: blinkt 0.8s steps(2) infinite; }
+.lens.rest pre { margin: 6px 0; }
+
+/* ---- Carte a tarocco disegnate a blocchi ---- */
+/* Carte in stile "ASCII a colori" */
+.card pre.tarot {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  font-family: 'DejaVu Sans Mono', 'Cascadia Mono', 'Consolas', var(--mono);
+  font-size: 12px; line-height: 1.15; letter-spacing: 0; color: #e8ecf5;
+  padding: 8px 6px 7px; margin: 0; border-radius: 10px; width: 160px; box-sizing: border-box;
+  border: 1px solid #2a3140; background: linear-gradient(#0b0d14, #05060a) !important;
+  box-shadow: 0 6px 18px -10px #000; transition: border-color 0.15s, box-shadow 0.15s;
+}
+.card pre.tarot .hd { font-size: 10.5px; letter-spacing: 0.22em; font-weight: 700; opacity: 0.9; }
+.card pre.tarot .pic { display: block; font-size: 5.1px; line-height: 5.4px; font-weight: 700; white-space: pre; min-height: 162px; }
+.card pre.tarot .pic i { font-style: normal; }
+.card pre.tarot .nm { color: #fff; font-weight: 700; font-size: 12px; letter-spacing: 0.08em; max-width: 170px; text-align: center; white-space: normal; }
+.card pre.tarot .sg { font-size: 12px; min-height: 1.15em; }
+.card pre.tarot .sg b { text-shadow: 0 0 6px currentColor; }
+.card pre.tarot.back { color: #b8914a; border-color: #5a4524; }
+.card.k-c pre.tarot { border-color: rgba(95, 212, 239, 0.35); }
+.card.k-r pre.tarot { border-color: rgba(255, 92, 108, 0.35); }
+.card.k-a pre.tarot { border-color: rgba(242, 184, 75, 0.35); }
+.card.k-v pre.tarot { border-color: rgba(180, 140, 255, 0.35); }
+.s-hand .card:hover:not(.dim) pre.tarot { border-color: currentColor; box-shadow: 0 0 16px -4px currentColor; text-shadow: none; }
+.s-hand .card:hover:not(.dim) pre { text-shadow: none; }
+.s-hand .card.combo pre.tarot { border-color: #ffd27a; box-shadow: 0 0 16px -3px #ffd27a; }
+.s-hand .card.eyed pre.tarot { border-color: #8a3a42; filter: saturate(0.55) brightness(0.8); }
+.cat-item .card pre.tarot .pic { font-size: 4.6px; line-height: 4.9px; min-height: 147px; }
+.cat-item .card pre.tarot { width: 150px; }
+.cat-item .card pre.tarot .nm { font-size: 11px; }
+@media (max-width: 1100px), (max-height: 860px) {
+  .card pre.tarot .pic { font-size: 4.6px; line-height: 4.9px; min-height: 147px; }
+  .card pre.tarot { width: 150px; }
+  .card pre.tarot .nm, .card pre.tarot .sg { font-size: 11px; }
+}
+
+/* ---- Animazioni dell'occhio ---- */
+#eye-out { transition: scale 0.45s cubic-bezier(.2,.8,.3,1), filter 0.45s; }
+#eye-out.windup { scale: 1.07; filter: drop-shadow(0 0 18px rgba(255, 60, 80, 0.55)) saturate(1.4); transition-duration: 0.5s; }
+#eye-out.lock { animation: eyelock 0.5s cubic-bezier(.2,.8,.3,1); }
+@keyframes eyelock { 0% { scale: 1; } 35% { scale: 1.035; } 100% { scale: 1; } }
+#eye-out.zoom { animation: eyezoom 1s cubic-bezier(.2,.8,.3,1); }
+@keyframes eyezoom { 0% { scale: 1; } 25% { scale: 1.08; } 100% { scale: 1; } }
+#eye-out.shrink { animation: eyeshrink 0.7s ease; }
+@keyframes eyeshrink { 0% { scale: 1; } 30% { scale: 0.94; } 100% { scale: 1; } }
+#eye-out.rage { animation: eyerage 1.5s ease; }
+@keyframes eyerage { 0%, 100% { filter: none; } 10%, 30%, 50% { filter: sepia(1) saturate(6) hue-rotate(-40deg) brightness(1.2); } 20%, 40% { filter: none; } }
+#eye-out.glowpulse { animation: eyeglow 1s ease; }
+@keyframes eyeglow { 0%, 100% { filter: none; } 40% { filter: brightness(1.5) drop-shadow(0 0 16px rgba(242, 184, 75, 0.6)); } }
+body.low-luc .s-eye-wrap { animation: lowluc 1.1s ease-in-out infinite; }
+@keyframes lowluc { 0%, 100% { scale: 1; } 12% { scale: 1.025; } 24% { scale: 1; } 36% { scale: 1.018; } }
+body.low-luc .s-eye-stage::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px rgba(255, 40, 60, 0.18); animation: blinkt 1.1s ease-in-out infinite alternate; }
+body.calm-fx #eye-out, body.calm-fx.low-luc .s-eye-wrap { animation: none !important; }
+/* Carte orizzontali: riposo, rimescola, dimentica */
+.card.land pre.tarot.land { flex-direction: row; align-items: center; gap: 10px; width: 300px; padding: 8px 10px; }
+.card.land pre.tarot.land .pic { font-size: 5px; line-height: 5.3px; min-height: 106px; }
+.card.land .txt { display: flex; flex-direction: column; gap: 5px; white-space: normal; min-width: 0; }
+.card.land .hd { color: currentColor; }
+.card.land .nm { text-align: left; }
+.card.land .ds { font-size: 11px; color: #aab3c5; line-height: 1.3; }
+.card.land.k-x pre.tarot { border-color: rgba(200, 205, 222, 0.3); }
+.shop-services { margin-top: 10px; }
+/* Lucidita' al centro, sotto le carte */
+.luc-bar { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; }
+.luc-bar:empty { display: none; }
+.luc-bar .lb-label { font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--k-a); opacity: 0.85; }
+.luc-bar .lb-bar { margin: 0; font-size: 17px; font-weight: 700; line-height: 1; color: var(--k-a); text-shadow: 0 0 8px rgba(242, 184, 75, 0.45); background: none !important; }
+.luc-bar.last .lb-bar { animation: lowluc 1.1s ease-in-out infinite; color: var(--k-r); }
+
+/* ---- Parte alta centrata e pulita (dic 2026) ---- */
+.s-mood:empty, .s-marks:empty, .s-rules:empty, .s-intent:empty { display: none; }
+.s-progress { padding-top: 8px; }
+/* nome a destra, barra al centro, avviso a sinistra: colonne uguali cosi' la barra sta in mezzo */
+.s-bar .emo { grid-template-columns: 16ch auto 16ch; }
+.s-bar .emo-s { text-align: left; overflow: visible; }
+.s-bar .emo pre, .s-bar .emo-t pre { font-size: 14px; }
+
+/* Lucidita': le tacche che l'occhio ti togliera' a fine turno lampeggiano in rosso */
+.luc-bar .lb-bar b.hit { color: var(--k-r); text-shadow: 0 0 10px rgba(255, 92, 108, 0.7); animation: hitblink 1s ease-in-out infinite; }
+@keyframes hitblink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+.luc-bar .lb-bar { cursor: help; }
+
+/* Riga piccola sulla carta: legame / aura / segno */
+.card pre.tarot .inf { font-size: 9.5px; line-height: 1.2; color: #9aa3b5; letter-spacing: 0.02em; text-align: center; white-space: normal; max-width: 146px; min-height: 1.2em; }
+.card.k-c pre.tarot .inf { color: rgba(95, 212, 239, 0.75); }
+.card.k-r pre.tarot .inf { color: rgba(255, 92, 108, 0.75); }
+.card.k-a pre.tarot .inf { color: rgba(242, 184, 75, 0.8); }
+.card.k-v pre.tarot .inf { color: rgba(180, 140, 255, 0.8); }
+.cat-item .card pre.tarot .inf { max-width: 136px; }
+
+/* Carte che si influenzano: legame pronto (il compagno e' in mano) e aura attiva */
+.s-hand .card.bond pre.tarot { border-color: rgba(255, 210, 122, 0.75); box-shadow: 0 0 12px -4px #ffd27a; }
+.s-hand .card.aura pre.tarot { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 0 18px -4px currentColor; }
+.s-hand .card.aura pre.tarot .pic { filter: brightness(1.18); }
+.bond-threads { position: fixed; inset: 0; pointer-events: none; z-index: 2; overflow: visible; }
+.bond-threads path { fill: none; stroke: #ffd27a; stroke-width: 1.6; stroke-dasharray: 3 6; opacity: 0.75; filter: drop-shadow(0 0 4px #ffd27a); animation: threadflow 1.4s linear infinite; }
+.bond-threads path.live { stroke-width: 2.4; opacity: 1; stroke-dasharray: 6 4; }
+@keyframes threadflow { to { stroke-dashoffset: -18; } }
+
+/* Segni sugli occhi: si vedono sugli occhi, senza scritte */
+.s-eye-stage .mark-fx { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 1; overflow: visible; }
+.s-eye-stage .mark-fx g { opacity: 0; transition: opacity 0.8s ease; }
+.s-eye-stage.mark-crepa .mark-fx .m-crepa,
+.s-eye-stage.mark-calma .mark-fx .m-calma,
+.s-eye-stage.mark-fiducia .mark-fx .m-fiducia { opacity: 1; }
+.s-eye-stage .mark-fx .m-crepa path { fill: none; stroke: #ff5c6c; stroke-width: 1; opacity: 0.7; stroke-linecap: round; filter: drop-shadow(0 0 3px #ff2a40); }
+.s-eye-stage.mark-calma .mark-fx .m-calma { animation: calmbreath 4s ease-in-out infinite; }
+@keyframes calmbreath { 0%, 100% { opacity: 0.5; } 50% { opacity: 1; } }
+body.cinema .bond-threads, body.defeat .bond-threads, body.fatal .bond-threads, body.title-screen .bond-threads, body.setup-screen .bond-threads { display: none; }
+/* le tre barre in un'unica griglia: la colonna delle barre sta esattamente al centro */
+.s-bar { display: grid; grid-template-columns: 1fr auto 1fr; column-gap: 1ch; width: min(100%, 110ch); margin: 0 auto; background: none; padding: 2px 0; }
+.s-bar .emo { display: contents; }
+.s-bar .emo > * { line-height: 1.3; }
+.s-progress { background: linear-gradient(to bottom, rgba(5, 6, 10, 0.85), rgba(5, 6, 10, 0) 85%); }
+
+/* Negozio in una sola schermata: niente scroll, si adatta */
+.s-modal-scroll.no-scroll { overflow: hidden; }
+.s-modal-box:has(.no-scroll) { max-width: min(1180px, 96vw); }
+.s-modal-scroll .fit h2 { margin-bottom: 0.3em; }
+.s-modal-scroll .fit > p { margin-bottom: 0.4em; }
+.s-modal-scroll .fit .row-c { margin: 0.4em 0; }
+.s-modal-scroll .fit .btn-row { margin-top: 0.5em; }
+.shop-services .card.land pre.tarot.land { width: 272px; gap: 8px; }
+.shop-services .card.land pre.tarot.land .pic { font-size: 4.4px; line-height: 4.7px; min-height: 94px; }
+/* l'intro della seduta copre subito lo schermo: il tavolo non si vede prima che le palpebre si riaprano */
+@keyframes lidtop { 0%, 78% { transform: translateY(0); } 100% { transform: translateY(-100%); } }
+@keyframes lidbot { 0%, 78% { transform: translateY(0); } 100% { transform: translateY(100%); } }
+.fit .shop-item .note { max-width: 21ch; font-size: 12px; line-height: 1.35; }
+
+/* Cinematiche con due occhi: la camera punta su un occhio e lo porta al centro */
+@keyframes stare {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(var(--cam-x, 0px), var(--cam-y, 0px)) scale(2.35); }
+}
+@keyframes fatalcam {
+  0%   { transform: translate(0, 0) scale(1); }
+  9%   { transform: translate(var(--cam-x, 0px), var(--cam-y, 0px)) scale(1.85); }
+  11%  { transform: translate(calc(var(--cam-x, 0px) - 8px), calc(var(--cam-y, 0px) + 4px)) scale(1.8); }
+  13%  { transform: translate(calc(var(--cam-x, 0px) + 7px), calc(var(--cam-y, 0px) - 5px)) scale(1.82); }
+  15%  { transform: translate(calc(var(--cam-x, 0px) - 5px), calc(var(--cam-y, 0px) - 3px)) scale(1.78); }
+  30%  { transform: translate(var(--cam-x, 0px), var(--cam-y, 0px)) scale(1.75); }
+  100% { transform: translate(calc(var(--cam-x, 0px) * 0.6), calc(var(--cam-y, 0px) * 0.6)) scale(1.3); }
+}
+
+/* ---- Scena della carta vincente ---- */
+.card-scene { position: fixed; inset: 0; z-index: 85; display: grid; place-items: center; cursor: pointer;
+  background: radial-gradient(ellipse at 50% 45%, rgba(8, 9, 14, 0.9), rgba(3, 3, 6, 0.97) 70%);
+  animation: csFade 0.5s ease both; color: var(--fg, #e8ecf5); }
+.card-scene.out { animation: csOut 0.7s ease forwards; }
+.card-scene .cs-in { display: flex; flex-direction: column; align-items: center; gap: 10px; animation: csGrow 0.9s cubic-bezier(.2,.8,.2,1) both; }
+.card-scene .cs-art { margin: 0; font-family: 'DejaVu Sans Mono', 'Cascadia Mono', 'Consolas', var(--mono); font-weight: 700;
+  font-size: min(1vw, 1.15vh); line-height: 1.06; white-space: pre; filter: drop-shadow(0 0 18px rgba(0, 0, 0, 0.9)); }
+.card-scene .cs-art i { font-style: normal; }
+.card-scene .cs-name { font-size: 18px; letter-spacing: 0.35em; font-weight: 700; color: #fff; text-shadow: 0 0 14px currentColor; }
+.card-scene .cs-line { min-height: 1.4em; font-size: 15px; letter-spacing: 0.06em; color: currentColor; text-shadow: 0 0 10px currentColor; }
+.card-scene .cs-skip { position: absolute; bottom: 14px; right: 18px; font-size: 11px; color: var(--dim); letter-spacing: 0.12em; opacity: 0.7; }
+.card-scene.out .cs-in .cs-art { animation: csMelt 0.7s ease-in forwards; }
+@keyframes csFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes csOut { to { opacity: 0; } }
+@keyframes csGrow { 0% { transform: translateY(26vh) scale(0.25) rotate(-6deg); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; } }
+@keyframes csMelt { to { transform: translateY(6vh) scaleY(1.25); filter: blur(4px); opacity: 0; } }
+/* ogni famiglia ha il suo modo di muoversi */
+.card-scene.fam-ricordi .cs-art { animation: csSepia 4.6s ease both; }
+@keyframes csSepia { 0% { filter: sepia(0.7) brightness(0.7); transform: scale(0.96); } 100% { filter: sepia(0) brightness(1.1); transform: scale(1.04); } }
+.card-scene.fam-ferite .cs-in { animation: csGrow 0.6s cubic-bezier(.2,.8,.2,1) both, csJolt 0.3s steps(2) 0.7s 3; }
+@keyframes csJolt { 0% { transform: translate(-6px, 2px); } 50% { transform: translate(5px, -3px); } 100% { transform: none; } }
+.card-scene.fam-ferite::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: rgba(255, 60, 80, 0.18); animation: csFlash 0.9s ease-out 0.6s 2 both; }
+@keyframes csFlash { 0% { opacity: 1; } 100% { opacity: 0; } }
+.card-scene.fam-conforti .cs-art { animation: csWarm 2.2s ease-in-out infinite alternate; }
+@keyframes csWarm { from { filter: brightness(0.9) drop-shadow(0 0 0 rgba(242, 184, 75, 0)); } to { filter: brightness(1.2) drop-shadow(0 0 26px rgba(242, 184, 75, 0.45)); } }
+.card-scene.fam-ombre .cs-art { animation: csFlicker 3s steps(1) infinite; }
+@keyframes csFlicker { 0%, 100% { opacity: 1; } 31% { opacity: 0.35; } 33% { opacity: 1; } 61% { opacity: 0.6; transform: translateX(3px); } 62% { opacity: 1; transform: none; } 84% { opacity: 0.2; } 86% { opacity: 1; } }
+body.calm-fx .card-scene .cs-art, body.calm-fx .card-scene .cs-in, body.calm-fx .card-scene::after { animation: csFade 0.5s ease both !important; }
+
+/* Il disegno animato si ridisegna molte volte al secondo: se il clic finisse su un suo carattere,
+   quel carattere sparirebbe prima del rilascio e il clic andrebbe perso. Il clic lo prende la carta. */
+.card pre.tarot > *, .card pre.tarot .pic *, .card.land .txt * { pointer-events: none; }
+
+/* Lo sguardo che si posa sulla carta: effetto breve, solo sulla carta */
+.card pre.tarot { position: relative; }
+.gaze-hit { position: absolute; inset: 0; pointer-events: none; overflow: hidden; border-radius: 10px; }
+.gaze-hit i { position: absolute; left: 50%; top: 42%; width: 140px; height: 70px; margin: -35px 0 0 -70px; border: 2px solid #ff5c6c; border-radius: 50%;
+  opacity: 0; animation: gzRing 1.2s ease-out forwards; box-shadow: 0 0 12px #ff5c6c; }
+.gaze-hit i:nth-child(2) { animation-delay: 0.25s; }
+.gaze-hit i:nth-child(3) { animation-delay: 0.5s; }
+@keyframes gzRing { 0% { opacity: 1; transform: scale(0.2); } 100% { opacity: 0; transform: scale(1.4); } }
+.s-hand .card.gaze-land pre.tarot { animation: gzLand 1.6s ease-out; }
+@keyframes gzLand { 0% { box-shadow: 0 0 0 2px #ff5c6c, 0 0 40px 4px #ff5c6c; filter: brightness(1.6); } 100% { box-shadow: 0 0 10px -4px #ff5c6c; filter: saturate(0.55) brightness(0.8); } }
+.s-hand .card.eyed pre.tarot { animation: eyedThrob 1.8s ease-in-out infinite; }
+@keyframes eyedThrob { 0%, 100% { box-shadow: 0 0 10px -4px #ff5c6c; } 50% { box-shadow: 0 0 26px -2px #ff5c6c; } }
+
+/* Mano: carte dritte; al passaggio del mouse la carta si ingrandisce e le vicine si scostano, in modo fluido */
+.s-hand .card { transform: none; transform-origin: 50% 100%; transition: transform 0.28s cubic-bezier(.2,.8,.2,1), opacity 0.2s; will-change: transform; }
+.s-hand .card:hover, .s-hand .card:hover:not(.dim) { transform: translateY(-16px) scale(1.14); z-index: 6; }
+.s-hand .card:hover ~ .card { transform: translateX(22px); }
+.s-hand .card:has(~ .card:hover) { transform: translateX(-22px); }
+.s-hand .card:hover + .card { transform: translateX(30px); }
+.s-hand .card:has(+ .card:hover) { transform: translateX(-30px); }
+body.calm-fx .s-hand .card { transition-duration: 0.12s; }
+
+/* Tutte le carte alte uguali (la riga sotto il nome ha sempre posto per due righe),
+   e sopra la mano c'e' lo spazio per la carta ingrandita: non copre piu' testi e linea */
+.card pre.tarot .inf { min-height: 2.4em; display: flex; align-items: flex-start; justify-content: center; }
+.s-hand { padding-top: 44px; }
+.s-hand .card:hover, .s-hand .card:hover:not(.dim) { transform: translateY(-6px) scale(1.1); }
+
+/* Occhio piu' grande: le barre vanno nell'angolo in alto a sinistra, le carte giocate e l'aiuto
+   nell'angolo in basso a sinistra; l'occhio usa tutto lo spazio in mezzo */
+.s-main { position: relative; }
+.s-progress { position: absolute; top: 6px; left: 2ch; z-index: 3; align-items: flex-start; padding: 6px 1.2ch 6px 0.6ch; background: radial-gradient(ellipse at 20% 40%, rgba(5, 6, 10, 0.85), rgba(5, 6, 10, 0) 75%); }
+.s-progress .s-bar { width: auto; margin: 0; grid-template-columns: auto auto auto; }
+.s-progress .s-bar .emo-n { text-align: left; }
+.s-row-wrap { position: absolute; left: 2ch; bottom: 4px; z-index: 3; align-items: flex-start; max-width: 40%; }
+.s-row-wrap .s-row { flex-wrap: wrap; }
+.s-row-info { text-align: left; font-size: 11px; opacity: 0.85; }
+
+/* ======================================================================
+   Layout a tutto schermo (dic 2026): l'occhio occupa tutto lo schermo,
+   le carte ci stanno sopra con un'ombra nera in basso.
+   In alto: menu compatto a sinistra, occhiate al centro, Lucidita' a destra.
+   ====================================================================== */
+body { display: block; }
+.s-main { position: fixed; inset: 0; display: block; padding: 0; z-index: 1; pointer-events: none; }
+.s-main > * { pointer-events: auto; }
+.s-eye-stage { position: absolute; inset: 0; pointer-events: none; }
+
+/* menu compatto in alto a sinistra */
+.s-side {
+  position: fixed; top: 10px; left: 12px; bottom: auto; z-index: 6;
+  border: 0; background: radial-gradient(ellipse at 0% 0%, rgba(5, 6, 10, 0.9), rgba(5, 6, 10, 0.55) 55%, rgba(5, 6, 10, 0) 80%);
+  padding: 6px 2ch 10px 0.4ch; gap: 0.5em; overflow: visible; font-size: 12px;
+}
+.s-brand { font-size: 12px; line-height: 1.25; }
+.s-stats { flex-direction: row; flex-wrap: wrap; gap: 0 1.4ch; line-height: 1.5; max-width: 24ch; }
+.s-piles { font-size: 11px; line-height: 1.4; white-space: normal; max-width: 24ch; }
+.s-lenses:empty { display: none; }
+.s-actions { margin-top: 0.3em; display: grid; grid-template-columns: auto auto; gap: 0.15em 0.6ch; align-items: start; }
+.s-actions .ab { font-size: 12px; padding: 1px 0; text-align: left; }
+
+/* in alto al centro le occhiate, in alto a destra la Lucidita' */
+.s-top { position: fixed; top: 10px; left: 0; right: 0; height: 0; z-index: 4; pointer-events: none; }
+.s-top > * { pointer-events: auto; }
+.s-top .beats-big {
+  position: absolute; left: 50%; top: 0; transform: translateX(-50%);
+  flex-direction: column; border: 0; background: radial-gradient(ellipse at 50% 30%, rgba(5, 6, 10, 0.85), rgba(5, 6, 10, 0) 72%);
+  padding: 4px 4ch 10px; max-width: none; overflow: visible;
+}
+.beats-big .bb-label { font-size: 10.5px; letter-spacing: 0.3em; }
+.beats-big .bb-looks { display: flex; gap: 1.2ch; font-size: 17px; line-height: 1.2; white-space: nowrap; }
+.beats-big .bb-looks b { color: var(--k-c); text-shadow: 0 0 10px currentColor; font-weight: 700; }
+.beats-big .bb-looks i { color: #3a4252; }
+body[data-eyetheme] .beats-big .bb-looks b { color: var(--ui); }
+.beats-big.last { border: 0; box-shadow: none; }
+.beats-big.last .bb-looks b { color: var(--k-r); animation: lastpulse 0.9s ease-in-out infinite; }
+.s-top .luc-bar {
+  position: absolute; right: 18px; top: 0; margin: 0;
+  flex-direction: column; align-items: flex-end; gap: 3px;
+  padding: 4px 0 10px 4ch; background: radial-gradient(ellipse at 100% 20%, rgba(5, 6, 10, 0.9), rgba(5, 6, 10, 0) 75%);
+}
+.luc-bar .lb-label { font-size: 10.5px; letter-spacing: 0.3em; }
+.luc-bar .lb-bar { font-size: 15px; letter-spacing: 0; }
+.luc-bar .lb-bar i, .s-bar i { color: #232a36; }
+.luc-bar .lb-bar s.gone, .s-bar s.gone { text-decoration: none; }
+
+/* le carte sopra l'occhio, con un'ombra nera che sale dal basso */
+.s-bottom {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 2;
+  display: grid; grid-template-columns: 1fr minmax(0, auto) 1fr; align-items: end;
+  border: 0; padding: 70px 2ch 18px;
+  background: linear-gradient(to top, #05060a 0%, rgba(5, 6, 10, 0.94) 38%, rgba(5, 6, 10, 0.55) 72%, rgba(5, 6, 10, 0) 100%);
+  pointer-events: none;
+}
+.s-bottom > * { pointer-events: auto; }
+.s-hand-col { grid-column: 2; align-self: end; gap: 0; }
+.s-right { grid-column: 3; justify-self: end; margin: 0 0 6px; }
+
+/* barre di Tristezza, Rabbia e Paura: una riga sopra le carte, a blocchi */
+.s-hand-col .s-progress {
+  position: static; padding: 0; background: none; align-items: center; z-index: auto;
+}
+.s-hand-col .s-bar {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3em 3.5ch;
+  width: auto; margin: 0; padding: 0; background: none;
+}
+.s-hand-col .s-bar .emo { display: flex; align-items: center; gap: 1ch; position: relative; cursor: help; }
+.s-hand-col .s-bar .emo-n { text-align: right; font-size: 12px; letter-spacing: 0.08em; }
+.s-hand-col .s-bar .emo pre, .s-hand-col .s-bar .emo-t pre { font-size: 13px; letter-spacing: 0; line-height: 1; }
+.s-hand-col .s-bar .emo-s { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 11.5px; }
+.s-hand-col .s-bar .emo-s:empty { display: none; }
+.s-hand-col .s-rules:empty, .s-hand-col .s-mood:empty, .s-hand-col .s-marks:empty { display: none; }
+.s-hand-col .s-hand { padding-top: 40px; }
+
+/* carte gia' giocate: in basso a sinistra, accanto alla mano */
+.s-row-wrap { position: fixed; left: 2ch; right: auto; bottom: 22px; top: auto; z-index: 3; max-width: max(22ch, calc(50vw - 46ch)); }
+.s-row-info { background: none; }
+
+/* "chiudi lo sguardo": un occhietto che si chiude e si addormenta */
+.s-end {
+  position: relative; display: flex; align-items: center; gap: 1.2ch;
+  padding: 10px 2.2ch 10px 1.6ch; margin: 0;
+  border: 1px solid rgba(95, 212, 239, 0.55); border-radius: 999px;
+  background: rgba(5, 6, 10, 0.75); color: var(--k-c);
+  font: inherit; font-size: 13px; letter-spacing: 0.04em;
+  box-shadow: 0 0 0 0 rgba(95, 212, 239, 0); transition: transform 0.2s ease, box-shadow 0.25s ease, background 0.25s ease;
+  overflow: visible;
+}
+.s-end::before, .s-end::after { content: none; }
+.s-end .end-eye { position: relative; font-weight: 700; font-size: 15px; width: 3ch; text-align: center; }
+.s-end .end-eye > span { transition: opacity 0.18s ease; }
+.s-end .ee-c { position: absolute; left: 0; right: 0; top: 0; opacity: 0; }
+.s-end .end-txt { white-space: nowrap; }
+.s-end kbd { font: inherit; font-size: 10.5px; color: var(--dim); border: 1px solid #2b3240; border-radius: 4px; padding: 0 0.6ch; }
+.s-end .end-z { position: absolute; left: 1.8ch; top: -2px; pointer-events: none; }
+.s-end .end-z i { position: absolute; color: var(--k-c); opacity: 0; font-size: 11px; font-style: normal; }
+.s-end:hover:not(:disabled) { background: rgba(95, 212, 239, 0.12); transform: translateY(-2px); box-shadow: 0 0 18px -2px rgba(95, 212, 239, 0.45); }
+.s-end:hover:not(:disabled) .ee-o { opacity: 0; }
+.s-end:hover:not(:disabled) .ee-c { opacity: 1; }
+.s-end:hover:not(:disabled) .end-z i { animation: endz 1.5s ease-out infinite; }
+.s-end:hover:not(:disabled) .end-z i:nth-child(2) { animation-delay: 0.45s; }
+.s-end:hover:not(:disabled) .end-z i:nth-child(3) { animation-delay: 0.9s; }
+@keyframes endz { 0% { opacity: 0; transform: translate(0, 0) scale(0.7); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(14px, -22px) scale(1.15); } }
+/* occhiate finite: il pulsante sbadiglia per farsi notare */
+.s-end.ready:not(:disabled) { animation: endready 1.6s ease-in-out infinite; }
+.s-end.ready:not(:disabled) .ee-o { animation: endblink 1.6s steps(1) infinite; }
+@keyframes endready { 0%, 100% { box-shadow: 0 0 0 0 rgba(95, 212, 239, 0); } 50% { box-shadow: 0 0 22px 2px rgba(95, 212, 239, 0.45); } }
+@keyframes endblink { 0%, 86%, 100% { opacity: 1; } 88%, 96% { opacity: 0.15; } }
+.s-end:disabled { color: var(--dim); border-color: #2b3240; }
+.s-end:disabled .end-eye { opacity: 0.5; }
+body[data-eyetheme] .s-end { border-color: var(--ui-dim); }
+body.calm-fx .s-end .end-z i, body.calm-fx .s-end.ready { animation: none !important; }
+
+/* la scheda Impostazioni: audio */
+.set-vol { display: flex; align-items: center; gap: 1ch; flex-wrap: wrap; }
+.s-modal.see .s-modal-box { margin: 0 0 14px 2ch; max-height: calc(100vh - 28px); }
+
+@media (max-height: 760px) {
+  .s-bottom { padding: 56px 1.5ch 10px; }
+  .s-hand-col .s-hand { padding-top: 34px; }
+  .s-side .s-piles { display: none; }
+}
+@media (max-width: 1250px) {
+  .s-end .end-txt { white-space: normal; max-width: 9ch; line-height: 1.15; }
+  .s-end kbd { display: none; }
+}
+.s-hand-col .s-bar { flex-direction: row; align-items: center; }
+.s-hand-col .s-bar .emo { flex-direction: row; }
+.s-hand-col .s-bar .emo pre > *, .luc-bar .lb-bar > * { margin-right: 2px; }
+.s-hand-col .s-bar i, .luc-bar .lb-bar i { color: #4a5468; text-shadow: none; }
+.vbar i { color: #4a5468; }
+.speech { top: 74px; }
+
+/* Impostazioni: una schermata a se', senza il gioco sotto, a tutto spazio e senza scroll */
+.s-modal.page { background: #05060a; }
+.s-modal.page .s-modal-box { width: min(1500px, 96vw); max-width: min(1500px, 96vw); max-height: 96vh; box-sizing: border-box; }
+.s-modal.page .s-modal-scroll { max-height: calc(96vh - 2 * var(--lh)); }
+.set-page .set-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5ch; align-items: start; }
+.set-page .set-grid { grid-template-columns: 12ch 1fr; }
+.set-page .btn-row { justify-content: center; }
+@media (max-width: 1000px) { .set-page .set-cols { grid-template-columns: 1fr; } }
+.set-page .set-grid { text-align: left; gap: 0.9em 1.5ch; font-size: 14px; }
+.set-page .set-grid .set-h { text-align: left; }
+.set-page h2 { text-align: center; margin-bottom: 0.9em; }
+/* scheda della carta in mano: a destra, sotto la Lucidita' */
+.card-tip.side { width: min(36ch, 26vw); max-width: none; text-align: left; }
+/* menu: una voce sotto l'altra */
+.s-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2em; }
+
+/* numeri e carte emozione */
+.s-hand-col .s-bar .emo-v { font-size: 12px; font-weight: 700; white-space: nowrap; min-width: 9ch; }
+.s-hand-col .s-bar .emo-v i { color: var(--dim); font-weight: 400; }
+.s-hand-col .s-bar .emo-v .ghost { color: #ffd27a; }
+.beats-big .bb-emo { color: #3a4252; font-size: 15px; margin-left: 0.6ch; cursor: help; }
+.beats-big .bb-emo.on { color: var(--k-a); text-shadow: 0 0 10px currentColor; }
+.s-hand .card.covered pre { filter: saturate(0.4) brightness(0.8); }
+.cat-item.cat-nums .cat-row { display: flex; gap: 6px; }
+.cat-item.cat-nums .card pre.tarot { width: 96px; }
+.cat-item.cat-nums .card pre.tarot .pic { font-size: 3px; line-height: 3.2px; min-height: 96px; }
+.s-modal.wide .s-modal-box { width: min(1180px, 94vw); max-width: min(1180px, 94vw); box-sizing: border-box; }
+.s-modal.wide .guide { column-count: 2; column-gap: 6ch; max-width: none; margin: 0 1ch; }
+.s-modal.wide .guide h3 { break-after: avoid; }
+.s-modal.wide .guide p { break-inside: avoid; }
+@media (max-width: 1000px) { .s-modal.wide .guide { column-count: 1; } }
+/* mano: carte affiancate con uno spazio fisso, mai sovrapposte (se non ci stanno si rimpiccioliscono) */
+.s-hand-col .s-hand { flex-wrap: nowrap; gap: 14px; }
+.s-hand-col .s-bar { gap: 0.3em 3.5ch; flex-wrap: nowrap; }
+.s-hand-col .s-bar .emo-v { margin-left: 0.5ch; }
+.s-hand-col .s-bar .emo-r .emo-v { font-weight: 400; font-size: 11.5px; }
+.s-hand-col .s-bar .emo-v.warn { font-weight: 700; animation: blinkt 0.6s ease-in-out infinite alternate; }
+/* cronologia delle carte giocate, in basso a sinistra */
+.s-row-wrap { flex-direction: column-reverse; align-items: flex-start; gap: 4px; max-width: min(46ch, calc(50vw - 40ch)); }
+.s-row-wrap .s-row { display: block; }
+.lg { display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 1.35; background: rgba(5, 6, 10, 0.72); padding: 6px 1.2ch; border-left: 1px solid rgba(255, 255, 255, 0.12); }
+.lg-row { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #c9ced8; }
+.lg-row:not(.now) { opacity: 0.72; }
+.lg-row.now { opacity: 1; }
+.lg-row b { font-weight: 700; }
+.lg-row .lg-emo { font-weight: 400; font-style: italic; }
+.lg-n { color: var(--dim); display: inline-block; min-width: 8ch; }
+.lg-sep { color: var(--dim); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; margin-top: 3px; border-top: 1px dashed rgba(255, 255, 255, 0.12); padding-top: 2px; }
+.lg-h { color: var(--dim); font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase; }
+.s-row-info { background: none; }
+.news-gift { display: flex; gap: 14px; justify-content: center; margin: 0.6em 0 0.4em; }
+.news-gift .card pre.tarot { width: 130px; }
+.news-gift .card pre.tarot .pic { font-size: 4px; line-height: 4.3px; min-height: 128px; }
+.s-bottom > .s-row-wrap { position: static; grid-column: 1; grid-row: 1; justify-self: start; align-self: end; margin: 0 0 4px; max-width: 100%; z-index: auto; }
+.lg-take { font: inherit; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 3px; color: inherit; padding: 0 0.4ch; cursor: pointer; }
+.lg-take i { font-style: normal; color: var(--dim); margin-left: 0.4ch; }
+.lg-take:hover { border-color: #ff6b6b; }
+.lg-take:hover i { color: #ff6b6b; }
+.lg-row.now { white-space: normal; }
+.s-hand-col .s-bar .emo-v.dimv { color: var(--dim); font-weight: 400; font-size: 11px; }
+.shop-info { font-size: 11px; color: var(--dim); margin-top: 2px; }
+.shop-info b { color: #ffd27a; font-weight: 400; }
+
+/* ---------- Sconfitta "Ti ha visto" ---------- */
+/* il canvas sta sotto l'occhio: le lettere cadono intorno, poi il buio */
+.seen-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; cursor: pointer; }
+body.seen .s-side, body.seen .s-progress, body.seen .s-row-wrap, body.seen .s-bottom,
+body.seen .gaze-mark, body.seen .speech, body.seen .s-float, body.seen .s-tut-layer,
+body.seen #mood-bg, body.seen .card-tip, body.seen .banner, body.seen .float-fixed { opacity: 0 !important; pointer-events: none; transition: none; }
+body.seen .s-main { pointer-events: none; }
+#eye-out { transition: opacity 0.5s ease; }
+body.seen-dark #eye-out { opacity: 0; transition: opacity 0.6s ease; }
+body.seen-big #eye-out { transform: translate(var(--cam-x, 0px), var(--cam-y, 0px)) scale(2.7); transition: transform 0.14s cubic-bezier(.2,.9,.2,1); opacity: 1; }
+.seen-skip { position: fixed; right: 22px; bottom: 16px; z-index: 19; font-size: 12px; letter-spacing: 0.12em; color: rgba(160, 150, 140, 0.45); cursor: pointer; }
+/* la pupilla che inghiotte lo schermo */
+.seen-pupil { position: fixed; z-index: 19; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: #000; transform: scale(0); pointer-events: none; }
+.seen-pupil.go { transition: transform 0.7s cubic-bezier(.7,0,.9,.4); transform: scale(120); }
+.seen-pupil.full { transition: none; transform: scale(120); }
+/* il conto, su nero, scritto come graffiato */
+body.seen-end .s-modal { background: #000; animation: none; }
+body.seen-end .s-modal-box { animation: scratch-in 1.1s steps(9) both; }
+body.seen-end .s-modal h2 { text-shadow: 1px 0 rgba(224, 72, 94, 0.55), -1px 0 rgba(95, 212, 239, 0.35); }
+@keyframes scratch-in {
+  0% { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateX(-3px); }
+  30% { opacity: 1; clip-path: inset(0 0 62% 0); transform: translateX(2px); }
+  60% { clip-path: inset(0 0 25% 0); transform: translateX(-1px); }
+  100% { opacity: 1; clip-path: inset(0 0 0 0); transform: none; }
+}
+body.calm-fx.seen-end .s-modal-box { animation: fadein-modal 0.8s ease both; }
+/* un po' d'aria tra le tre barre: i numeri non toccano il nome della barra dopo */
+.s-hand-col .s-bar { column-gap: 5ch; }
+.s-hand-col .s-bar .emo { flex-shrink: 0; }
+.s-hand-col .s-bar .emo-v { margin-right: 0.5ch; }
+
+/* "chiudi lo sguardo" piccolo: lascia spazio alle carte (la colonna di destra e quella di sinistra sono larghe uguali) */
+.s-end { gap: 0.8ch; padding: 6px 1.4ch 6px 1ch; font-size: 11.5px; letter-spacing: 0.02em; }
+.s-end .end-eye { font-size: 14px; width: 2.6ch; }
+.s-end .end-txt { white-space: normal; max-width: 7ch; line-height: 1.12; text-align: left; }
+.s-end kbd { display: none; }
+.s-right { margin: 0 0 10px; }
+
+/* ======================================================================
+   Versione definitiva (dic 2026): la FILA da 5 posti sopra la mano,
+   in alto al centro lo Sguardo dell'occhio e la Rabbia
+   ====================================================================== */
+.s-top .beats-big.sg-box { gap: 5px; padding: 4px 4ch 12px; align-items: stretch; }
+.sg-line, .rg-line { display: flex; align-items: center; gap: 1.2ch; white-space: nowrap; cursor: help; }
+.sg-line .bb-label, .rg-line .bb-label { width: 8ch; text-align: right; font-weight: 700; }
+.sg-bar, .rg-bar { margin: 0; line-height: 1; letter-spacing: 0; background: none !important; }
+.sg-bar { font-size: 16px; color: var(--k-t); text-shadow: 0 0 8px rgba(111, 168, 255, 0.5); }
+.rg-bar { font-size: 14px; }
+.sg-bar i, .rg-bar i { color: #232a36; font-style: normal; }
+.sg-bar b.cut { color: #ffd27a; text-shadow: none; animation: blinkt 0.9s steps(2) infinite; }
+.rg-bar .ghost { color: #ffd27a; opacity: 0.75; animation: blinkt 0.9s steps(2) infinite; }
+.rg-bar s.gone { color: #6a7385; text-decoration: none; animation: blinkt 0.9s steps(2) infinite; }
+.sg-v { min-width: 10ch; font-weight: 700; font-size: 14px; }
+.sg-v .ghost { color: #ffd27a; }
+.rg-line .emo-v { min-width: 10ch; font-size: 12px; }
+.sg-line .warn, .rg-line .warn { animation: blinkt 0.5s steps(2) infinite; }
+body.calm-fx .sg-bar b.cut, body.calm-fx .rg-bar .ghost { animation: none; }
+
+.s-hand-col .s-progress { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.s-slots { display: flex; gap: 12px; justify-content: center; align-items: flex-end; }
+.s-slots:empty { display: none; }
+.s-slots .slot { position: relative; display: flex; flex-direction: column; align-items: center; }
+.s-slots .card { zoom: var(--sz, 0.6); margin: 0; }
+.s-slots .card .pv { font-size: 21px; min-height: 1.4em; color: var(--ink); white-space: nowrap; }
+.s-slots .card .pv b { color: #fff; }
+.s-slots .card.in-row { cursor: pointer; }
+.s-slots .card.in-row:hover pre { box-shadow: 0 0 0 2px rgba(255, 92, 108, 0.55); }
+.s-slots .card.locked { cursor: default; }
+.s-slots .card.locked pre { box-shadow: 0 0 0 2px rgba(242, 184, 75, 0.6); }
+.s-slots .card.turned.k-turn-r pre { box-shadow: 0 0 0 3px var(--k-r); }
+.s-slots .card.turned.k-turn-c pre { box-shadow: 0 0 0 3px var(--k-c); }
+.s-slots .slot-ph { cursor: default; position: relative; }
+.s-slots .slot-ph pre { visibility: hidden; }
+.s-slots .slot-ph::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; top: 1.4em; margin-top: 21px;
+  border: 2px dashed rgba(200, 205, 222, 0.22); border-radius: 10px; background: rgba(5, 6, 10, 0.55);
+}
+.s-slots .slot-ph .slot-n { position: absolute; left: 0; right: 0; bottom: 0; top: 1.4em; display: flex; align-items: center; justify-content: center; font-size: 64px; color: #2b3240; z-index: 1; margin-top: 21px; }
+.s-slots .slot-ph .pv .ghost { color: #ffd27a; animation: blinkt 0.9s steps(2) infinite; }
+.s-slots .slot.drop-on .card pre, .s-slots .slot.drop-on .slot-ph::after { box-shadow: 0 0 0 3px var(--k-a), 0 0 22px rgba(242, 184, 75, 0.5); border-color: var(--k-a); }
+.s-slots .slot.fire .card { animation: fire 0.4s ease-out; }
+.s-slots .slot.fire .card pre { box-shadow: 0 0 26px rgba(255, 255, 255, 0.55); }
+.s-slots.nope { animation: nope 0.35s ease-out; }
+@keyframes nope { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.s-hand-col .s-bar { display: block; margin-top: 2px; }
+.row-total { font-size: 13px; text-align: center; white-space: nowrap; }
+.row-total .rt { font-size: 16px; }
+.row-total .warn { animation: blinkt 0.5s steps(2) infinite; }
+.s-hand-col .s-hand { padding-top: 26px; }
+.s-hand .card.row-full { opacity: 0.75; }
+body.is-dragging .s-slots .slot-ph::after { border-color: rgba(242, 184, 75, 0.45); }
+.s-slots .slot-ph::after { background: rgba(5, 6, 10, 0.86); }
+.s-top .beats-big.sg-box { background: radial-gradient(ellipse at 50% 40%, rgba(5, 6, 10, 0.95) 0%, rgba(5, 6, 10, 0.85) 55%, rgba(5, 6, 10, 0) 80%); }
+.s-slots .card { zoom: var(--sz, 0.54); }
+@media (max-height: 820px) { .s-slots .card { zoom: 0.48; } .s-slots .card .pv { font-size: 23px; } }
+
+/* Ritocchi (12/12 sera): Rabbia a tacche con le parentesi, scritte della fila, conteggio animato */
+.rg-bar { font-size: 14px; letter-spacing: 0; }
+.rg-bar i { color: #3a4354; }
+.rg-bar .rg-end { color: #8a93a6; font-weight: 700; padding: 0 0.3ch; }
+.s-slots .card .hd, .s-slots .card .inf { visibility: hidden; }
+.s-slots .card:not(.k-a) .nm { visibility: hidden; }
+.s-slots .card.k-a .nm { font-size: 20px; line-height: 1.1; white-space: normal; }
+.s-slots .card .pv { font-size: 26px; min-height: 1.7em; display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
+.sl-tag { display: inline-flex; align-items: baseline; gap: 0.5ch; padding: 1px 0.9ch; border: 2px solid currentColor; border-radius: 999px; background: rgba(5, 6, 10, 0.92); font-weight: 700; letter-spacing: 0.02em; }
+.sl-tag .sl-m { opacity: 0.85; font-size: 0.85em; }
+.sl-tag .sl-p { color: #fff; }
+.sl-tag.sl-j { font-size: 0.8em; padding: 2px 0.8ch; }
+.sl-tag.sl-ghost { color: #ffd27a; border-style: dashed; animation: blinkt 0.9s steps(2) infinite; }
+.s-slots .slot-ph .slot-n { font-size: 40px; font-weight: 700; color: #343c4c; }
+.s-slots .slot-ph .pv .ghost { animation: none; }
+.row-total .rt { display: inline-block; min-width: 3ch; }
+.row-total .rt.bump { animation: rtbump 0.3s ease-out; }
+@keyframes rtbump { 40% { transform: scale(1.35); color: #fff; } }
+.count-pop {
+  position: fixed; z-index: 60; transform: translate(-50%, -110%); pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 0;
+  padding: 4px 1.2ch; border: 1px solid currentColor; border-radius: 8px; background: rgba(5, 6, 10, 0.94);
+  font-weight: 700; font-size: 15px; line-height: 1.2; white-space: nowrap; box-shadow: 0 0 18px -4px currentColor;
+  animation: cpin 0.22s ease-out;
+}
+.count-pop .cp-a.dim { opacity: 0.6; font-size: 12px; }
+.count-pop .cp-b { font-size: 24px; color: #fff; text-shadow: 0 0 10px currentColor; animation: cpin 0.2s ease-out; }
+.count-pop.jolly { font-size: 13px; }
+.count-pop.big { font-size: 20px; }
+.count-pop.out { opacity: 0; transform: translate(-50%, -150%); transition: opacity 0.45s ease, transform 0.45s ease; }
+@keyframes cpin { 0% { opacity: 0; transform: translate(-50%, -80%) scale(0.7); } 100% { opacity: 1; transform: translate(-50%, -110%) scale(1); } }
+.count-pop .cp-b { animation-name: cpb; }
+@keyframes cpb { 0% { transform: scale(1.6); } 100% { transform: none; } }
+.count-fly { position: fixed; z-index: 61; pointer-events: none; font-weight: 800; font-size: 26px; color: var(--k-t); text-shadow: 0 0 14px rgba(111, 168, 255, 0.8); transform: translate(-50%, 0); }
+.s-slots .slot.fire .card { animation: fire 0.4s ease-out; }
+.s-slots .card.k-a .nm { font-size: 16px; white-space: nowrap; }

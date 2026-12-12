@@ -1521,3 +1521,5 @@ body.calm-fx .s-end .end-z i, body.calm-fx .s-end.ready { animation: none !impor
 .set-page .set-grid { text-align: left; gap: 0.9em 1.5ch; font-size: 14px; }
 .set-page .set-grid .set-h { text-align: left; }
 .set-page h2 { text-align: center; margin-bottom: 0.9em; }
+/* scheda della carta in mano: a destra, sotto la Lucidita' */
+.card-tip.side { width: min(36ch, 26vw); max-width: none; text-align: left; }

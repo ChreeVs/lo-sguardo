@@ -1117,6 +1117,20 @@
     if (!tip || !c) return;
     tip.innerHTML = cardTipHtml(c, inHand);
     tip.classList.remove('hidden');
+    // carta in mano: la scheda sta a destra, tra la Lucidita' e "chiudi lo sguardo", cosi' non copre le barre
+    const inRow = inHand && node.parentElement === el.hand;
+    tip.classList.toggle('side', !!inRow);
+    if (inRow) {
+      const lb = $('luc-bar').getBoundingClientRect();
+      const eb = el.end.getBoundingClientRect();
+      const top = (lb.height ? lb.bottom : 60) + 14;
+      tip.style.left = `${window.innerWidth - tip.offsetWidth - 18}px`;
+      const th = tip.offsetHeight;
+      // centrata nello spazio libero, ma mai sopra la Lucidita' o sotto il pulsante
+      const free = (eb.top || window.innerHeight - 80) - 14 - top;
+      tip.style.top = `${Math.round(top + Math.max(0, (free - th) / 2))}px`;
+      return;
+    }
     const r = node.getBoundingClientRect();
     const tw = tip.offsetWidth;
     const th = tip.offsetHeight;

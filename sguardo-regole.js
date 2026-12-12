@@ -37,9 +37,19 @@
   const FEAR_MAX = 6;
   const EXPLODE_DMG = 3;
   const MAX_LEVEL = 1;
+  // Manopole del bilanciamento (provate con strumenti/bilanciamento.js)
+  const TUNE = {
+    atkDiv: 3, // attacco = 1 + Rabbia / atkDiv
+    impatient: 7, // dal turno 7 di una seduta l'occhio perde la pazienza: +1 al colpo per ogni turno in piu'
+    hideOnce: true, // si nasconde al massimo una volta per seduta
+    base: 1, // colpo minimo a fine turno
+    winHeal: 2, // Lucidita' che recuperi quando l'occhio piange
+    tBase: 8, // Tristezza da riempire alla prima seduta
+    tStep: 3 // quanta Tristezza in piu' a ogni seduta
+  };
 
   // Tacche di Tristezza per farlo piangere: crescono a ogni seduta
-  function targetFor(n) { return 8 + 2 * (n - 1) + Math.floor(Math.max(0, n - 6) ** 1.5); }
+  function targetFor(n) { return TUNE.tBase + TUNE.tStep * (n - 1) + Math.floor(Math.max(0, n - 6) ** 1.5); }
 
   const EMO = {
     t: { name: 'Tristezza', sym: '~', k: 't' },
@@ -94,15 +104,15 @@
     album: { bond: 'ritrovarsi', hint: 'Legame: Vecchia foto', fam: 'ricordi', name: 'Album di famiglia', t: 3, r: 1, price: 5,
       desc: 'Fa piangere tanto, ma lo irrita un po\'.',
       pix: [['...............', '.#####...#####.', '.#....#.#....#.', '.#.##.#.#.##.#.', '.#.##.#.#.##.#.', '.#....#.#....#.', '.#.##.#.#.##.#.', '.######.######.', '.......#.......', '...............'], ['...........#...', '.#####....##...', '.#....#..#.#...', '.#.##.#.#..#...', '.#.##.#.#..#...', '.#....#.#..#...', '.#.##.#.#.#....', '.######.###....', '.......#.......', '...............']] },
-    diario: { aura: { fam: 'ricordi', t: 1 }, hint: 'Aura: Ricordi piu\' forti', fam: 'ricordi', name: 'Diario segreto', t: 1, draw: 1, price: 4,
-      desc: 'Fa piangere un po\' e peschi una carta. Finche\' resta in mano, i Ricordi fanno piangere di piu\'.',
+    diario: { aura: { fam: 'ricordi', t: 1 }, hint: 'Aura: Ricordi piu\' forti', fam: 'ricordi', name: 'Diario segreto', t: 1, price: 5,
+      desc: 'Fa piangere un po\'. Finche\' resta in mano, i Ricordi fanno piangere di piu\'.',
       pix: [['...........##..', '..########.##..', '..#......#.##..', '..#.####.#.##..', '..#......#.##..', '..#.###.##.##..', '..#.....##..#..', '..#.....##.....', '..########.....', '...............'], ['..........##...', '.########.##...', '.#......#.##...', '.#.####.#.##...', '.#......#.##...', '.#.###.##.##...', '.#.....##..#...', '..#.....##.....', '..########.....', '...............']] },
     // FERITE
     frecciata: { bond: 'malignita', hint: 'Legame: Sussurro', fam: 'ferite', name: 'Frecciata', t: 1, r: 1, price: 2, starter: true,
       desc: 'Fa piangere un po\' e lo fa arrabbiare.',
       pix: [['...............', '...............', '..#............', '...##..........', '########.......', '...##..........', '..#............', '...............', '...............', '...............'], ['...............', '...............', '......#........', '.......##......', '############...', '.......##......', '......#........', '...............', '...............', '...............'], ['...............', '...............', '.#.......#.....', '..#.......##...', '.##############', '..#.......##...', '.#.......#.....', '...............', '...............', '...............']] },
-    insulto: { bond: 'scuse', hint: 'Legame: Carezza', fam: 'ferite', name: 'Insulto', t: 2, r: 2, price: 3,
-      desc: 'Fa piangere, ma lo fa arrabbiare molto.',
+    insulto: { bond: 'scuse', hint: 'Legame: Carezza', fam: 'ferite', name: 'Insulto', t: 3, r: 2, price: 3,
+      desc: 'Fa piangere tanto, ma lo fa arrabbiare molto.',
       pix: [['...#######.....', '..#.......#....', '.#..#...#..#...', '.#...#.#...#...', '.#.........#...', '.#..#####..#...', '.#..#...#..#...', '..#.#####.#....', '...#######.....', '...............'], ['...#######..#..', '..#.......#.#..', '.#..#...#..#...', '.#...#.#...#.#.', '.#..#####..#.#.', '.#..#...#..#...', '.#..#...#..#.#.', '..#.#####.#....', '...#######.....', '...............']] },
     verita: { mark: 'crepa', bond: 'smascherato', hint: 'Segno: Crepa', fam: 'ferite', name: 'Verita\' scomoda', t: 3, r: 2, price: 5,
       desc: 'Fa piangere tanto, ma lo fa arrabbiare molto. Lascia il segno Crepa: ogni Ferita fa piangere di piu\'.',
@@ -111,8 +121,8 @@
     pacca: { aura: { attack: -1 }, hint: 'Aura: colpi piu\' deboli', fam: 'conforti', name: 'Pacca sulla spalla', r: -1, price: 2, starter: true,
       desc: 'Lo calma un po\'. Finche\' resta in mano, l\'attacco dell\'occhio fa meno male.',
       pix: [['......###......', '.#########.....', '.#########.....', '..#######......', '..###########..', '.#############.', '.#############.', '.##.........##.', '...............', '...............'], ['......###......', '.....#####.....', '.....#####.....', '.####.###......', '.############..', '.#############.', '.#############.', '.##.........##.', '...............', '...............']] },
-    carezza: { bond: 'scuse', hint: 'Legame: Insulto', fam: 'conforti', name: 'Carezza', r: -2, price: 3,
-      desc: 'Lo calma molto.',
+    carezza: { bond: 'scuse', hint: 'Legame: Insulto', fam: 'conforti', name: 'Carezza', r: -2, luc: 1, price: 3,
+      desc: 'Lo calma molto, e calma anche te.',
       pix: [['..######.......', '....######.....', '....#######....', '...#########...', '...#.......#...', '...#########...', '...#.#####.#...', '....#.....#....', '.....#####.....', '...............'], ['.......######..', '.....########..', '....#######....', '...#########...', '...#.......#...', '...#########...', '...#.#####.#...', '....#.....#....', '.....#####.....', '...............']] },
     ninna: { bond: 'cameretta', hint: 'Legame: Ricordo d\'infanzia', fam: 'conforti', name: 'Ninna nanna', t: 1, r: -1, price: 4,
       desc: 'Lo calma e lo fa piangere un po\'.',
@@ -124,30 +134,30 @@
     ombra: { aura: { shield: true }, hint: 'Aura: protegge le vicine', fam: 'ombre', name: 'Ombra sul muro', p: 1, price: 2, starter: true,
       desc: 'Lo spaventa un po\'. Finche\' resta in mano, l\'occhio non puo\' bloccare le carte accanto a lei.',
       pix: [['#.....#........', '#....###.......', '#.....#........', '#....###.......', '#...#.#.#......', '#.....#........', '#....#.#.......', '#...#...#......', '###############', '...............'], ['#.#............', '####...........', '#.#............', '####...........', '#.#.#..........', '#.#............', '#.##...........', '##..#..........', '###############', '...............']] },
-    sussurro: { bond: 'malignita', hint: 'Legame: Frecciata', fam: 'ombre', name: 'Sussurro', p: 2, price: 3,
-      desc: 'Lo spaventa molto.',
+    sussurro: { bond: 'malignita', hint: 'Legame: Frecciata', fam: 'ombre', name: 'Sussurro', t: 1, p: 2, price: 3,
+      desc: 'Lo spaventa molto e lo fa piangere un po\'.',
       pix: [['...............', '........#......', '..###....#.....', '.#####...#.....', '.#...#...#.....', '.#####...#.....', '..###....#.....', '........#......', '...............', '...............'], ['...........#...', '........#...#..', '..###....#..#..', '.#####...#...#.', '.#...#...#...#.', '.#####...#...#.', '..###....#..#..', '........#...#..', '...........#...', '...............']] },
-    bugia: { bond: 'smascherato', hint: 'Legame: Verita\' scomoda', fam: 'ombre', name: 'Bugia', price: 5, special: 'bugia', rule: '! -> ?',
-      desc: 'Tutta la sua Rabbia diventa Paura.',
+    bugia: { bond: 'smascherato', hint: 'Legame: Verita\' scomoda', fam: 'ombre', name: 'Bugia', t: 1, price: 5, special: 'bugia', rule: '! -> ?',
+      desc: 'Fa piangere un po\' e tutta la sua Rabbia diventa Paura.',
       pix: [['....#####......', '...#######.....', '..#.#...#.#....', '..#.......#....', '..#......###...', '..#.......#....', '..#.#####.#....', '...#######.....', '...............', '...............'], ['....#####......', '...#######.....', '..#.#...#.#....', '..#.......#....', '..#......######', '..#.......#....', '..#.#####.#....', '...#######.....', '...............', '...............']] },
-    distrazione: { hint: 'Sposta lo sguardo', fam: 'ombre', name: 'Distrazione', p: 1, price: 4, special: 'gaze', rule: '(o) ->',
-      desc: 'Lo spaventa un po\' e sposta il suo sguardo su un\'altra carta.',
+    distrazione: { hint: 'Sposta lo sguardo', fam: 'ombre', name: 'Distrazione', t: 1, p: 1, price: 4, special: 'gaze', rule: '(o) ->',
+      desc: 'Lo fa piangere e spaventare un po\' e sposta il suo sguardo su un\'altra carta.',
       pix: null },
     // CARTE NUOVE: ognuna e' costruita intorno al suo influsso
     lettera: { fam: 'ricordi', name: 'Lettera mai spedita', t: 1, keep: true, price: 4, hint: 'Resta in mano e cresce',
       desc: 'Resta in mano a fine turno e ogni turno diventa piu\' forte. Quando la giochi fa piangere molto.',
       pix: null },
-    urlo: { fam: 'ferite', name: 'Urlo', t: 2, r: 2, aura: { fam: 'ferite', t: 1, r: 1 }, price: 4, hint: 'Aura: Ferite piu\' forti',
-      desc: 'Fa piangere e arrabbiare. Finche\' resta in mano, ogni Ferita fa piangere di piu\' ma fa anche arrabbiare di piu\'.',
+    urlo: { fam: 'ferite', name: 'Urlo', t: 3, r: 2, aura: { fam: 'ferite', t: 1 }, price: 4, hint: 'Aura: Ferite piu\' forti',
+      desc: 'Fa piangere e arrabbiare. Finche\' resta in mano, ogni Ferita fa piangere di piu\'.',
       pix: null },
     promessa: { fam: 'conforti', name: 'Promessa', r: -1, mark: 'fiducia', price: 5, hint: 'Segno: Fiducia',
       desc: 'Lo calma un po\'. Lascia il segno Fiducia: quando l\'occhio blocca una carta, recuperi un po\' di Lucidita\'.',
       pix: null },
-    silenzio: { fam: 'conforti', name: 'Silenzio', special: 'silenzio', price: 4, hint: 'Cancella il segno',
-      desc: 'Cancella il segno sull\'occhio e calma molto la Rabbia.',
+    silenzio: { fam: 'conforti', name: 'Silenzio', special: 'silenzio', luc: 1, price: 4, hint: 'Cancella il segno',
+      desc: 'Cancella il segno sull\'occhio, calma molto la Rabbia e ti fa respirare.',
       pix: null },
-    specchio: { fam: 'ombre', name: 'Specchio', special: 'specchio', price: 5, hint: 'Copia la carta bloccata',
-      desc: 'Copia la carta che l\'occhio sta bloccando: e\' come giocarla.',
+    specchio: { fam: 'ombre', name: 'Specchio', special: 'specchio', bonus: 1, price: 5, hint: 'Copia la carta bloccata',
+      desc: 'Copia la carta che l\'occhio sta bloccando, e lo fa piangere un po\' di piu\'.',
       pix: null },
     eco: { fam: 'ombre', name: 'Eco', special: 'eco', price: 5, hint: 'Ripete una carta giocata',
       desc: 'Ripete la carta giocata in questo turno che lo fa piangere di piu\'.',
@@ -204,6 +214,7 @@
       G.discard = [];
       G.played = [];
       G.mark = null;
+      G.hidOnce = false;
       G.mode = 'play';
       R.startTurn(G);
     },
@@ -300,6 +311,7 @@
       const dp = base.p || 0;
       const dl = base.luc || 0;
       if (d.keep) dt += Math.min(3, card.grow || 0);
+      if (copy && d.bonus) dt += d.bonus;
       const au = R.auraOn(G, card);
       dt += au.t;
       dr += au.r;
@@ -330,7 +342,7 @@
       e.mark = d.special === 'silenzio' ? null : (d.mark || (copy && def(copy).mark) || G.mark);
       e.win = e.t >= G.target;
       e.explode = !e.win && e.r >= RAGE_MAX;
-      e.hide = !e.win && e.p >= FEAR_MAX;
+      e.hide = !e.win && e.p >= FEAR_MAX && !(TUNE.hideOnce && G.hidOnce) && !G.hidden;
       return e;
     },
 
@@ -383,6 +395,7 @@
     // Paura piena: si nasconde, questo turno non attacca
     hide(G) {
       G.hidden = true;
+      G.hidOnce = true;
       G.emo.p = 0;
       G.stats.hides++;
       R.fx('hide');
@@ -392,10 +405,13 @@
     attackOf(G) {
       if (G.hidden) return { id: 'nascosto', dmg: 0 };
       // la Pacca sulla spalla in mano attutisce il colpo
+      // (ma non sotto un colpo: lo sguardo pesa sempre un po')
       const soft = (G.hand || []).some((c) => def(c).aura && def(c).aura.attack) ? 1 : 0;
-      const dmg = Math.max(0, 1 + Math.floor(G.emo.r / 2) - soft);
-      if (!dmg) return { id: 'osserva', dmg: 0 };
-      return { id: dmg <= 1 ? 'osserva' : dmg === 2 ? 'fissa' : 'fulmina', dmg };
+      // dopo qualche turno perde la pazienza: ogni turno in piu' fa piu' male
+      const late = Math.max(0, (G.turno || 1) - TUNE.impatient + 1);
+      const raw = TUNE.base + Math.floor(G.emo.r / TUNE.atkDiv) + late;
+      const dmg = Math.max(Math.min(1, raw), raw - soft);
+      return { id: dmg <= 1 ? 'osserva' : dmg === 2 ? 'fissa' : 'fulmina', dmg, late };
     },
 
     endTurn(G) {
@@ -428,7 +444,7 @@
       G.hand = [];
       G.reward = 4 + Math.floor(G.seduta / 2) + (G.turno <= 2 ? 2 : 0);
       G.lacrime += G.reward;
-      G.healed = 0;
+      G.healed = Math.min(TUNE.winHeal, LUC_MAX - G.luc);
       G.luc += G.healed;
       R.fx('crollo');
     },
@@ -571,7 +587,7 @@
 
   const API = {
     R, CARDS, FAM, FAM_KEYS, EMO, COMBOS, COMBO_KEYS, MARKS, ATTACKS, LENSES, LENS_LOCK, EYES, EYE_ORDER, FEATURES,
-    HAND, OCCHIATE, LUC_MAX, RAGE_MAX, FEAR_MAX, EXPLODE_DMG, MAX_LEVEL, STARTER,
+    HAND, OCCHIATE, LUC_MAX, RAGE_MAX, FEAR_MAX, EXPLODE_DMG, MAX_LEVEL, STARTER, TUNE,
     targetFor, mk, def, pick, shuffle, clamp, simulate, setRandom(f) { rnd = f; }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

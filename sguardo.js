@@ -352,7 +352,7 @@
   /* ---- Animazioni dell'occhio legate al gioco ---- */
   const anim = { scan: null, look: null, jitterUntil: 0, jitterAmp: 0, idleAt: 0, follow: 0, wink: null, hoverAt: 0, micro: { at: 0, dx: 0, dy: 0 } };
   // occhiolino: un occhio solo si chiude e si riapre
-  function eyeWink(side = 'L', dur = 0.5) { anim.wink = { side, dur, until: simTime + dur }; }
+  function eyeWink(side = 'L', dur = 0.5) { anim.wink = { side: twin ? side : 'C', dur, until: simTime + dur }; }
   // direzione dello sguardo verso un elemento dello schermo
   function dirOf(node) {
     if (!node) return null;
@@ -966,7 +966,7 @@
       lb.className = 'luc-bar' + (low ? ' last' : '');
       // le tacche rosse che lampeggiano sono quelle che l'occhio ti togliera' a fine turno
       const dmg = nextAttack(pv).dmg;
-      const tip = dmg ? t('v3.hitTip', null, 'Le tacche rosse sono quelle che l\'occhio ti togliera\' a fine turno. Piu\' Rabbia = piu\' tacche.') : t('v3.safeTip', null, 'A fine turno l\'occhio non ti colpira\'.');
+      const tip = dmg ? t('v3.hitTip2', null, 'Le tacche rosse sono quelle che l\'occhio ti togliera\' a fine turno. Piu\' Rabbia = piu\' tacche. Dal settimo turno della seduta perde la pazienza e colpisce sempre piu\' forte.') : t('v3.safeTip', null, 'A fine turno l\'occhio non ti colpira\'.');
       lb.innerHTML = `<span class="lb-label">${t('v3.luc', null, 'la tua lucidit&agrave;')}</span><pre class="lb-bar" tabindex="0" data-tip="${esc(tip)}">${lucBarHtml(G.luc, pv ? pv.luc - G.luc : 0, dmg)}</pre>`;
     }
   }
@@ -1057,7 +1057,7 @@
     el.bar.innerHTML = `
       <div class="emo emo-t" tabindex="0" data-tip="${esc(t('v3.t.tip', null, 'Piena: l\'occhio piange e vinci la seduta.'))}"><span class="emo-n k-t">${esc(EMO_NAME.t())}</span><pre>${barHtml(G.emo.t, G.target, g('t'), 'k-t')}</pre><span class="emo-s">${note('t')}</span></div>
       <div class="emo emo-r" tabindex="0" data-tip="${esc(t('v3.r.tip', null, 'Piena: l\'occhio esplode e ti colpisce forte.'))}"><span class="emo-n k-r">${esc(EMO_NAME.r())}</span><pre>${barHtml(G.emo.r, RAGE_MAX, g('r'), 'k-r')}</pre><span class="emo-s">${note('r')}</span></div>
-      <div class="emo emo-p" tabindex="0" data-tip="${esc(t('v3.p.tip', null, 'Piena: l\'occhio si nasconde e salta l\'attacco.'))}"><span class="emo-n k-v">${esc(EMO_NAME.p())}</span><pre>${barHtml(G.emo.p, FEAR_MAX, g('p'), 'k-v')}</pre><span class="emo-s">${note('p')}</span></div>`;
+      <div class="emo emo-p" tabindex="0" data-tip="${esc(t('v3.p.tip2', null, 'Piena: l\'occhio si nasconde e salta l\'attacco (una volta per seduta).'))}"><span class="emo-n k-v">${esc(EMO_NAME.p())}</span><pre>${barHtml(G.emo.p, FEAR_MAX, g('p'), 'k-v')}</pre><span class="emo-s">${note('p')}</span></div>`;
     el.rules.innerHTML = '';
   }
   const EMO_NAME = { t: () => t('emo.t', null, 'Tristezza'), r: () => t('emo.r', null, 'Rabbia'), p: () => t('emo.p', null, 'Paura') };
@@ -1560,7 +1560,7 @@
         <div class="btn-row">${btn('close-news', t('news.ok'), true)}${btn('help-off', t('news.hide'))}</div>`;
     } else if (kind === 'won') {
       b.innerHTML = `<h2>${t('won.title')}</h2>
-        <p>${t('v3.won', { n: G.seduta, r: G.reward, k: G.turno }, `L'occhio ha pianto alla seduta <b>${G.seduta}</b>, al turno ${G.turno}. Prendi <b class="k-c">~${G.reward}</b> lacrime.`)}</p>
+        <p>${t('v3.won2', { n: G.seduta, r: G.reward, k: G.turno, h: G.healed }, `L'occhio ha pianto alla seduta <b>${G.seduta}</b>, al turno ${G.turno}. Prendi <b class="k-c">~${G.reward}</b> lacrime${G.healed ? ` e recuperi <b class="k-a">${heartsTxt(G.healed)}</b> di Lucidit&agrave;` : ''}.`)}</p>
         <div class="btn-row">${btn('continue', G.seduta + 1 >= FEATURES.shop ? t('won.shop') : t('common.next'), true)}</div>`;
     } else if (kind === 'shop') {
       // carte da gioco in una riga, i servizi (Riposo, Rimescola, Dimentica) in un'altra: tutto in una schermata
@@ -1743,7 +1743,7 @@
         <h3>&gt; ${t('v3.g.turn.h', null, 'Il turno')}</h3>
         <p>${t('v3.g.turn', null, 'Peschi 5 carte e ne giochi fino a <b>3</b>. L\'occhio <b>fissa una carta</b> della tua mano (ha l\'occhietto <b>(o)</b> sopra): quella in questo turno non la puoi giocare. Quando hai finito, o premi <b>chiudi lo sguardo</b> (spazio), l\'occhio <b>ti attacca</b>: piu\' e\' arrabbiato, piu\' Lucidit&agrave; perdi.')}</p>
         <h3>&gt; ${t('v3.g.bars.h', null, 'Le barre piene')}</h3>
-        <p>${t('v3.g.bars', null, '<b class="k-t">Tristezza</b> piena: piange, vinci la seduta.<br><b class="k-r">Rabbia</b> piena: esplode, perdi tre tacche di Lucidit&agrave; e la Rabbia torna vuota.<br><b class="k-v">Paura</b> piena: si nasconde, in questo turno non ti attacca.')}</p>
+        <p>${t('v3.g.bars2', null, '<b class="k-t">Tristezza</b> piena: piange, vinci la seduta.<br><b class="k-r">Rabbia</b> piena: esplode, perdi tre tacche di Lucidit&agrave; e la Rabbia torna vuota.<br><b class="k-v">Paura</b> piena: si nasconde, in questo turno non ti attacca (una volta per seduta).<br>Non tirarla per le lunghe: dal settimo turno l\'occhio perde la pazienza e ogni colpo fa piu\' male. Quando piange recuperi un po\' di Lucidit&agrave;.')}</p>
         <h3>&gt; ${t('v3.g.combo.h2', null, 'Come le carte si influenzano')}</h3>
         <p>${t('v3.g.combo2', null, 'Ogni carta influenza le altre in un modo, scritto sotto il suo nome.<br><b>Aura</b>: finch&eacute; la tieni in mano rafforza altre carte (le carte rafforzate brillano).<br><b>Legame</b>: due carte precise giocate nello stesso turno, in qualsiasi ordine, fanno qualcosa di speciale (le carte legate sono unite da un filo).<br><b>Segno</b>: resta sugli occhi fino a fine seduta e cambia le carte giocate dopo. Uno solo alla volta. Attento: lo sguardo dell\'occhio ti puo\' bloccare proprio la carta che ti serviva.')}</p>
         <h3>&gt; ${t('guide.h.shop')}</h3><p>${NEWS.shop.text}</p>
@@ -1951,7 +1951,7 @@
     const o = el.eyeOut;
     if (!side) { o.style.transformOrigin = ''; o.style.removeProperty('--cam-x'); o.style.removeProperty('--cam-y'); return; }
     const r = o.getBoundingClientRect();
-    const ex = freeRect.cx + (side === 'R' ? eyeSep : -eyeSep);
+    const ex = freeRect.cx + (twin ? (side === 'R' ? eyeSep : -eyeSep) : 0);
     const ey = freeRect.cy;
     o.style.transformOrigin = `${(ex - r.left).toFixed(1)}px ${(ey - r.top).toFixed(1)}px`;
     o.style.setProperty('--cam-x', `${(window.innerWidth / 2 - ex).toFixed(1)}px`);
@@ -2043,6 +2043,8 @@
         if (eye) eye.addBurst(1);
         eyeTremble(1.4, 0.55);
         eyeClass('rage', 1500);
+        // colpo di scena: si apre un secondo occhio, furioso
+        setTimeout(() => openTwin(8), 450);
         setTimeout(() => { if (eye) eye.addBurst(0.8); }, 350);
       } else if (kind === 'hide') {
         banner(t('v3.hide', null, 'SI NASCONDE'), t('v3.hideSub', null, 'in questo turno non ti attacca'), 'event', 3);
@@ -2281,6 +2283,7 @@
     return t('skip.r.discard');
   }
   function onSedutaStart() {
+    closeTwin();
     sessionVeil();
     chat.last = simTime; // le chiacchiere ripartono dall'inizio della seduta
     lastClosed = false;
@@ -2341,6 +2344,7 @@
   }
 
   function startGame(withTut) {
+    closeTwin();
     boardAutoSave();
     endDefeat();
     endFatal();
@@ -3216,7 +3220,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     const padL = setup ? (narrow ? 0 : vw * 0.46) : full ? 0 : side.right;
     const padT = setup && narrow ? vh * 0.52 : full ? 0 : prog.bottom;
     const padB = full ? 0 : Math.max(0, vh - rowTop);
-    const key = [vw, vh, padL, padT, padB, eyeSet.zoom * 10].map((v) => Math.round(+v || 0)).join('|') + eyeSet.detail + cinema + defeat + !!fatal + setup + document.body.classList.contains('title-screen');
+    const key = [vw, vh, padL, padT, padB, eyeSet.zoom * 10].map((v) => Math.round(+v || 0)).join('|') + eyeSet.detail + cinema + defeat + !!fatal + setup + twin + document.body.classList.contains('title-screen');
     if (key === lastLayoutKey && !force) return;
     lastLayoutKey = key;
     el.eyeWrap.style.padding = `${padT}px 0 ${padB}px ${padL}px`;
@@ -3232,10 +3236,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     const rows = clamp(Math.round((cols * metrics.cellAspect) / aspect), 18, 150);
     const fs = Math.max(3, Math.min(W / (cols * metrics.charW), H / (rows * metrics.lineH)));
     el.eyeOut.style.fontSize = fs.toFixed(2) + 'px';
-    // due occhi vicini come in un volto: margine ai lati, poco spazio in mezzo
-    const gap = Math.max(2, Math.round(cols * EYE_GAP));
-    const sidePad = Math.max(0, Math.round(cols * EYE_SIDE));
-    const half = Math.max(30, Math.floor((cols - gap - 2 * sidePad) / 2));
+    // un occhio solo, grande, al centro. Il secondo occhio si apre solo come colpo di scena (twin)
+    const gap = twin ? Math.max(2, Math.round(cols * EYE_GAP)) : 0;
+    const sidePad = twin ? Math.max(0, Math.round(cols * EYE_SIDE)) : 0;
+    const half = twin ? Math.max(30, Math.floor((cols - gap - 2 * sidePad) / 2)) : cols;
     engine.resize(half, rows, metrics.cellAspect);
     engineL.resize(half, rows, metrics.cellAspect);
     // occhi grandi: riempiono la loro meta' (larghezza e altezza), lo zoom aggiunge solo l'ultimo pezzo
@@ -3248,7 +3252,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     eyeGapStr = ' '.repeat(gap);
     eyeSideStr = ' '.repeat(sidePad);
     // distanza (in px) di ogni occhio dal centro: serve per farli convergere su cio' che guardano
-    eyeSep = Math.abs(((sidePad + half / 2) / (2 * sidePad + 2 * half + gap) - 0.5) * W);
+    eyeSep = twin ? Math.abs(((sidePad + half / 2) / (2 * sidePad + 2 * half + gap) - 0.5) * W) : 0;
     drawMarkFx(W, H);
     renderTut();
   }
@@ -3264,9 +3268,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
       stage.appendChild(svg);
     }
     svg.setAttribute('viewBox', `0 0 ${window.innerWidth} ${window.innerHeight}`);
-    const rx = Math.min(eyeSep * 0.6, W * 0.2);
+    const rx = twin ? Math.min(eyeSep * 0.6, W * 0.2) : Math.min(W * 0.32, H * 0.9);
     const ry = Math.min(rx * 0.42, H * 0.4);
-    const eyes = [freeRect.cx - eyeSep, freeRect.cx + eyeSep];
+    const eyes = twin ? [freeRect.cx - eyeSep, freeRect.cx + eyeSep] : [freeRect.cx];
     let seed = 7;
     const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
     let cracks = '';
@@ -3293,6 +3297,25 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     const halos = (id) => eyes.map((cx) => `<ellipse cx="${cx.toFixed(1)}" cy="${freeRect.cy.toFixed(1)}" rx="${(rx * 1.25).toFixed(1)}" ry="${(ry * 1.5).toFixed(1)}" fill="url(#g-${id})"/>`).join('');
     svg.innerHTML = `<defs>${glow('crepa', '#ff3c50')}${glow('calma', '#5fd4ef')}${glow('fiducia', '#f2b84b')}</defs>
       <g class="m-crepa">${halos('crepa')}${cracks}</g><g class="m-calma">${halos('calma')}</g><g class="m-fiducia">${halos('fiducia')}</g>`;
+  }
+
+  // Colpo di scena: l'occhio sbatte e quando si riapre sono due. Dopo un po' torna uno solo.
+  let twin = false;
+  let twinTimer = 0;
+  function openTwin(sec = 7) {
+    if (!eye) return;
+    clearTimeout(twinTimer);
+    if (!twin) {
+      eye.triggerBlink(false, true);
+      setTimeout(() => { twin = true; layoutEye(true); }, 130);
+    }
+    twinTimer = setTimeout(closeTwin, sec * 1000);
+  }
+  function closeTwin() {
+    clearTimeout(twinTimer);
+    if (!twin) return;
+    if (eye) eye.triggerBlink(false, true);
+    setTimeout(() => { twin = false; layoutEye(true); }, 130);
   }
 
   let eyeGapStr = '   ';
@@ -3549,15 +3572,21 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
       eye.update(dt, simTime, pointer, eyeConfig);
       if (ex === 'piange' && Math.random() < dt * 0.5) eye.triggerTear();
       // ogni occhio guarda il punto dal suo posto: su cio' che e' vicino convergono un po'
-      const verge = clamp(eyeSep / (window.innerWidth * 0.45) * 0.56 * 0.42, 0, 0.2);
-      renderOneEye(engine, 'R', eye.gx - verge);
-      renderOneEye(engineL, 'L', eye.gx + verge);
       const colored = eyeSet.theme === 'iride';
       const ropt = { charset: eyeSet.charset, contrast: 1.05, edges: eyeSet.edges, dither: eyeSet.dither, ditherStrength: 9, invert: false, colored };
-      const outL = engineL.render(ropt);
-      const out = engine.render(ropt);
-      const both = (x, y) => { const la = x.split('\n'); const lb = y.split('\n'); return la.map((l, i) => eyeSideStr + l + eyeGapStr + (lb[i] || '') + eyeSideStr).join('\n'); };
-      if (colored) el.eyeOut.innerHTML = both(outL.html, out.html); else el.eyeOut.textContent = both(outL.plain, out.plain);
+      if (twin) {
+        const verge = clamp(eyeSep / (window.innerWidth * 0.45) * 0.56 * 0.42, 0, 0.2);
+        renderOneEye(engine, 'R', eye.gx - verge);
+        renderOneEye(engineL, 'L', eye.gx + verge);
+        const outL = engineL.render(ropt);
+        const out = engine.render(ropt);
+        const both = (x, y) => { const la = x.split('\n'); const lb = y.split('\n'); return la.map((l, i) => eyeSideStr + l + eyeGapStr + (lb[i] || '') + eyeSideStr).join('\n'); };
+        if (colored) el.eyeOut.innerHTML = both(outL.html, out.html); else el.eyeOut.textContent = both(outL.plain, out.plain);
+      } else {
+        renderOneEye(engine, 'C', eye.gx);
+        const out = engine.render(ropt);
+        if (colored) el.eyeOut.innerHTML = out.html; else el.eyeOut.textContent = out.plain;
+      }
       if (synth && synth.enabled) synth.updateFromEye(eye.getAudioState(eyeConfig));
       eye.damage = !G || cinema ? 0 : G.mode === 'won' ? 1 : G.mode === 'play' || G.mode === 'lost' ? R.progress(G) : 0;
       eye.crackSeed = G ? G.seduta * 7 + 3 : 1;

@@ -1481,7 +1481,8 @@
     document.body.classList.toggle('title-screen', kind === 'title' && !G);
     document.body.classList.toggle('setup-screen', kind === 'setup' && !G);
     el.modal.classList.toggle('hidden', !kind);
-    el.modal.classList.toggle('see', kind === 'settings');
+    el.modal.classList.toggle('see', kind === 'settings' && cinema);
+    el.modal.classList.toggle('page', kind === 'settings' && !cinema);
     el.modal.classList.toggle('start', kind === 'title');
     el.modal.classList.toggle('setup', kind === 'setup');
     if (!kind) return;
@@ -1642,7 +1643,8 @@
       const head = (k) => `<h3 class="set-h">${t(k)}</h3>`;
       const musicOn = !!(music && music.enabled);
       const vol = (act, v, on) => `<button class="vb" type="button" data-act="${act}" data-val="-0.17">-</button>${volBar(v, on)}<button class="vb" type="button" data-act="${act}" data-val="0.17">+</button>`;
-      b.innerHTML = `<h2>${t('set.title')}</h2><div class="set-grid">
+      // schermata a se': due colonne (audio, gioco, schermo | occhio, carte), tutto in una pagina senza scroll
+      b.innerHTML = `<div class="fit set-page"><h2>${t('set.title')}</h2><div class="set-cols"><div class="set-grid">
         ${head('set.h.audio')}
         <span>${t('side.sfx')}</span><div class="set-vol"><button class="ab ${sfx.on ? 'primary' : ''}" type="button" data-act="sfx-toggle">${sfx.on ? '[x]' : '[ ]'} ${t('set.on', null, 'attivi')}</button> ${vol('sfx-vol', sfx.volume, sfx.on)}</div>
         <span>${t('side.music')}</span><div class="set-vol"><button class="ab ${musicOn ? 'primary' : ''}" type="button" data-act="music-toggle">${musicOn ? '[x]' : '[ ]'} ${t('set.on', null, 'attivi')} [m]</button> ${vol('music-vol', musicVol, musicOn)}</div>
@@ -1655,6 +1657,7 @@
         ${head('set.h.screen')}
         <span>${t('set.screen')}</span><div>${tog('crt', t('set.crt'))} ${tog('calm', t('set.calm'))}</div>
         <span>${t('set.detail')}</span><div>${opt('detail', EYE_OPTS.detail)}</div>
+      </div><div class="set-grid">
         ${head('set.h.eye')}
         <span>${t('set.size')}</span><div><button class="ab" type="button" data-set="zoom" data-val="-0.1">-</button> <b>${eyeSet.zoom.toFixed(1)}x</b> <button class="ab" type="button" data-set="zoom" data-val="0.1">+</button></div>
         <span>${t('set.chars')}</span><div>${opt('charset', EYE_OPTS.charset)}</div>
@@ -1667,8 +1670,8 @@
         <span>${t('set.gaze')}</span><div>${opt('gaze', EYE_OPTS.gaze)}</div>` : ''}
         ${head('set.h.cards')}
         <span>${t('set.cards')}</span><div>${opt('cards', EYE_OPTS.cards)}</div>
-      </div>
-      <div class="btn-row"><button class="ab" type="button" data-set="reset">${t('set.reset')}</button>${cinema ? btn('snap', t('set.snap')) : ''}${btn('back', t('common.close'), true)}</div>`;
+      </div></div>
+      <div class="btn-row"><button class="ab" type="button" data-set="reset">${t('set.reset')}</button>${cinema ? btn('snap', t('set.snap')) : ''}${btn('back', t('common.close'), true)}</div></div>`;
     } else if (kind === 'wallpaper') {
       b.innerHTML = `<h2>${t('wall.title')}</h2><div class="guide"><p>${t('wall.text')}</p>
         <p>${t('wall.link')}</p>

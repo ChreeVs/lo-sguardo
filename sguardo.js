@@ -1051,9 +1051,9 @@
     const slots = [];
     for (let i = 0; i < S.JOLLY_MAX; i++) {
       const id = G.jolly[i];
-      if (!id) { slots.push(`<div class="jb-slot empty">${t('v8.jfree', null, 'jolly')}</div>`); continue; }
-      const d = CARDS[id];
-      slots.push(`<div class="jb-slot k-a${on.has(id) ? ' on' : ''}" tabindex="0" data-jolly="${id}"><b>${esc(KINDS[d.kind].sym)} ${esc(d.name)}</b><span>${esc(d.hint)}</span></div>`);
+      if (!id) { slots.push(`<div class="jb-slot jb-card empty"><span>${t('v8.jfree', null, 'jolly')}</span></div>`); continue; }
+      // la carta vera del jolly, in piccolo (passa sopra per leggere cosa fa)
+      slots.push(`<div class="jb-slot jb-card${on.has(id) ? ' on' : ''}" tabindex="0" data-jolly="${id}">${cardHtml({ id, uid: 'jolly-' + id }, { cls: 'static' })}</div>`);
     }
     lb.innerHTML = `<span class="lb-label">${t('v8.jolly.h', null, 'jolly attivi')}</span><div class="jb-row">${slots.join('')}</div>`;
   }

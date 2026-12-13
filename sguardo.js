@@ -347,12 +347,9 @@
     if (!G) return 'neutro';
     if (G.mode === 'won' || G.mode === 'victory') return 'crollo';
     if (G.mode !== 'play') return 'neutro';
-    // l'espressione segue lo Sguardo che gli resta e la Rabbia
+    // l'espressione segue lo Sguardo che gli resta
     const sad = R.progress(G);
-    const rage = G.emo.r / RAGE_MAX;
-    if (rage >= 0.8) return 'furia';
     if (sad >= 0.75) return 'piange';
-    if (rage >= 0.5) return 'arrabbiato';
     if (sad >= 0.45) return 'nervoso';
     // la fila che stai preparando lo preoccupa
     if (G.row && G.row.length && R.attackOf(G).pts >= R.left(G) * 0.5) return 'nervoso';
@@ -382,7 +379,7 @@
   }
   // ultimo battito e la vittoria non e' in vista: lo sguardo si fa fisso e minaccioso
   function lastStand() {
-    return !!G && G.mode === 'play' && G.luc <= 3 && !cinema && !fearOn && R.progress(G) < 0.85;
+    return !!G && G.mode === 'play' && G.fila === S.FILE && !cinema && !fearOn && R.progress(G) < 0.4;
   }
   function react(expr, secs) { reaction = { expr, until: simTime + secs }; }
 
@@ -1725,7 +1722,7 @@
       const rec = store.get('record', 0);
       const nextGift = GIFTS.find((g) => g.need > rec);
       b.innerHTML = `${G.newRecord ? `<div class="tag-new">${t('lost.record')}</div>` : ''}<h2>${t('lost.title')}</h2>
-        <p>${t('lost.text', { s: G.seduta, m: Math.max(0, G.target - G.emo.t), r: rec })}<br>
+        <p>${t('v8.lost', { s: G.seduta, p: G.emo.t, m: Math.max(0, G.target - G.emo.t), r: rec }, `Alla seduta <b>${G.seduta}</b> hai fatto <b class="k-t">${G.emo.t}</b> punti: ne mancavano <b>${Math.max(0, G.target - G.emo.t)}</b> alla soglia. Record: <b>${rec}</b>.`)}<br>
         ${(G.newGifts || []).map((g) => `<span class="k-a">${t('lost.gift', { name: g.name, desc: g.desc })}</span><br>`).join('')}
         ${G.newEye ? `<span class="k-v">${t('eyes.unlocked', { n: esc(EYES[G.newEye].name) })} :: ${esc(EYES[G.newEye].desc)}</span><br>` : ''}
         ${G.newLevel ? `<span class="k-r">${t('lvl.unlocked', { n: G.newLevel })} :: ${t('lvl.' + G.newLevel)}</span><br>` : ''}

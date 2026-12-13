@@ -2,15 +2,16 @@
    LO SGUARDO — Regole: DUE FILE PER UNA LACRIMA
    Regole pure su G, senza interfaccia (le usa sguardo.js e la simulazione in node).
 
-   - Fai piangere l'occhio: in ogni seduta hai DUE FILE da cinque carte per arrivare alla soglia
-     (250, 320, 390, 460). Quattro sedute per vincere; se manchi una soglia la partita finisce.
-   - Il mazzo e' sempre lo stesso: 12 carte (blu 2 3 3 4 4 5 6, rossi 4 5 6 7 8), rimescolate a ogni seduta.
-   - 7 carte in mano, 5 scoperte "in attesa" (servono solo alla seconda fila).
-   - Fila 1: ordini 5 carte della mano e chiudi lo sguardo. Fila 2: le 2 rimaste + le 5 in attesa, ne usi 5.
+   - Fai piangere l'occhio: in ogni seduta hai DUE FILE da quattro carte per arrivare alla soglia
+     (180, 225, 265, 305). Quattro sedute per vincere; se manchi una soglia la partita finisce.
+   - Il mazzo e' sempre lo stesso: 9 carte (blu 3 4 4 5 6, rossi 4 5 6 7), rimescolate a ogni seduta.
+   - 6 carte in mano, 3 scoperte "in attesa" (servono solo alla seconda fila).
+   - Fila 1: ordini 4 carte della mano e chiudi lo sguardo. Fila 2: le 2 rimaste + le 3 in attesa, ne usi 4.
    - Punti di una fila = SOMMA delle carte x MOLTIPLICATORE. Il moltiplicatore parte da x1 e cresce con
      gli incastri fra carte vicine: PASSO +1 (stesso colore, differenza 1), COPPIA +2 (stesso numero).
    - Dopo ogni lacrima l'Ottico offre tre jolly (uno per famiglia): ne scegli uno, resta attivo accanto
      all'occhio (massimo 3, tutti diversi). I jolly non occupano posti nella fila.
+   - All'inizio l'Ottico conosce solo 6 jolly; gli altri si sbloccano con piccole imprese (QUESTS).
    ========================================================================== */
 (function (root) {
   'use strict';
@@ -29,13 +30,13 @@
   /* ========================================================================
      DATI
      ======================================================================== */
-  const HAND = 7; // carte in mano
-  const WAIT = 5; // carte in attesa (scoperte, solo per la seconda fila)
-  const ROW_MAX = 5; // posti nella fila
+  const HAND = 6; // carte in mano
+  const WAIT = 3; // carte in attesa (scoperte, solo per la seconda fila)
+  const ROW_MAX = 4; // posti nella fila
   const FILE = 2; // file per seduta
   const SEDUTE = 4; // sedute per vincere
   const JOLLY_MAX = 3; // jolly attivi al massimo
-  const THRESHOLDS = [250, 320, 390, 460];
+  const THRESHOLDS = [180, 225, 265, 305]; // dal risolutore: seduta 1 sempre vincibile, poi il 3% piu' difficile con i jolly
   const TUNE = {
     solvable: true, // distribuisci solo mani che si possono vincere
     tries: 60 // quante volte rimescolare per trovarne una
@@ -74,11 +75,11 @@
     infanzia: { kind: 'somma', name: 'Ricordo d\'infanzia', hint: '+5 per ogni 2 o 3', desc: 'Aggiungi 5 per ogni 2 o 3.' },
     diario: { kind: 'somma', name: 'Diario segreto', hint: 'fila 1: + le 2 che tieni', desc: 'Solo nella prima fila: somma anche le due carte che tieni.' },
     // MOLTIPLICATORE
-    eco: { kind: 'molt', name: 'Eco', hint: 'ripete l\'ultimo spazio', desc: 'Ripete il bonus dello spazio fra la quarta e la quinta carta.' },
+    eco: { kind: 'molt', name: 'Eco', hint: 'ripete l\'ultimo spazio', desc: 'Ripete il bonus dell\'ultimo spazio, fra la terza e la quarta carta.' },
     insulto: { kind: 'molt', name: 'Insulto', hint: '+2 se prima e ultima rosse', desc: '+2 se la prima e l\'ultima carta sono rosse.' },
     urlo: { kind: 'molt', name: 'Urlo', hint: '+2 con 3 rossi', desc: '+2 se ci sono almeno tre rossi.' },
     ninna: { kind: 'molt', name: 'Ninna nanna', hint: '+2 con 3 blu', desc: '+2 se ci sono almeno tre blu.' },
-    silenzio: { kind: 'molt', name: 'Silenzio', hint: '+2 se 4 incastri', desc: '+2 se tutti e quattro gli spazi danno un bonus.' },
+    silenzio: { kind: 'molt', name: 'Silenzio', hint: '+2 se 3 incastri', desc: '+2 se tutti e tre gli spazi danno un bonus.' },
     respiro: { kind: 'molt', name: 'Respiro profondo', hint: '+2 nella fila 2', desc: '+2 nella seconda fila.' },
     promessa: { kind: 'molt', name: 'Promessa', hint: '+4 se le file iniziano uguali', desc: '+4 nella seconda fila se le due file iniziano con lo stesso numero.' },
     // INCASTRI E CARTE
@@ -87,10 +88,31 @@
     lettera: { kind: 'incastri', name: 'Lettera mai spedita', hint: '+1 per ogni 5', desc: '+1 per ogni 5 giocato.' },
     specchio: { kind: 'incastri', name: 'Specchio', hint: '+1 per ogni Coppia', desc: '+1 per ogni Coppia.' },
     sussurro: { kind: 'incastri', name: 'Sussurro', hint: '+3 se prima e ultima si incastrano', desc: '+3 se la prima e l\'ultima carta, accostate, formerebbero un incastro.' },
-    ombra: { kind: 'incastri', name: 'Ombra sul muro', hint: 'un 9 rosso al posto del 2 blu', desc: 'Il 9 rosso sostituisce il 2 blu. Quando lo giochi, somma 9 in piu\'.' },
+    ombra: { kind: 'incastri', name: 'Ombra sul muro', hint: 'un 9 rosso al posto del 3 blu', desc: 'Il 9 rosso sostituisce il 3 blu. Quando lo giochi, somma 9 in piu\'.' },
     distrazione: { kind: 'incastri', name: 'Distrazione', hint: 'stesso colore a distanza 2: +2', desc: 'Due numeri dello stesso colore distanti di 2 danno +2 nello spazio.' }
   };
   const JOLLY_KEYS = Object.keys(JOLLY);
+  // I jolly si sbloccano giocando: 6 subito (due per famiglia), gli altri con piccole imprese che restano tra le partite.
+  // test(sc, G, ev): sc = i punti di una fila appena chiusa (o null), ev = 'row' | 'win' | 'lost'
+  const START_JOLLY = ['foto', 'album', 'insulto', 'respiro', 'pacca', 'lettera'];
+  const all = (sc, f) => sc && sc.ids.length === ROW_MAX && sc.cols.every(f);
+  const QUESTS = {
+    verita: { text: 'Metti 3 rossi nella stessa fila.', test: (sc) => sc && sc.cols.filter((c) => c === 'rosso').length >= 3 },
+    ninna: { text: 'Fai una fila tutta blu.', test: (sc) => all(sc, (c) => c === 'blu') },
+    urlo: { text: 'Fai una fila tutta rossa.', test: (sc) => all(sc, (c) => c === 'rosso') },
+    specchio: { text: 'Fai 2 coppie nella stessa fila.', test: (sc) => sc && sc.spaces.filter((x) => x && x.k === 'coppia').length >= 2 },
+    silenzio: { text: 'Fai un incastro in tutti gli spazi di una fila.', test: (sc) => sc && sc.ids.length === ROW_MAX && sc.spaces.every(Boolean) },
+    frecciata: { text: 'Inizia e finisci una fila con lo stesso numero.', test: (sc) => sc && sc.ids.length === ROW_MAX && sc.nums[0] === sc.nums[ROW_MAX - 1] },
+    carezza: { text: 'Metti un blu fra due rossi.', test: (sc) => sc && sc.cols.some((c, i) => c === 'blu' && sc.cols[i - 1] === 'rosso' && sc.cols[i + 1] === 'rosso') },
+    bugia: { text: 'Metti accanto due numeri consecutivi di colori diversi.', test: (sc) => sc && sc.ids.some((id, i) => i > 0 && colOf(id) !== colOf(sc.ids[i - 1]) && Math.abs(numOf(id) - numOf(sc.ids[i - 1])) === 1) },
+    eco: { text: 'Chiudi una fila con una coppia in fondo.', test: (sc) => sc && sc.ids.length === ROW_MAX && sc.spaces[ROW_MAX - 2] && sc.spaces[ROW_MAX - 2].k === 'coppia' },
+    sussurro: { text: 'Fai una fila che vale almeno 100.', test: (sc) => sc && sc.total >= 100 },
+    infanzia: { text: 'Fai una fila con il moltiplicatore almeno x5.', test: (sc) => sc && sc.mult >= 5 },
+    diario: { text: 'Vinci la seconda seduta.', test: (sc, G, ev) => ev === 'win' && G.seduta >= 2 },
+    promessa: { text: 'Vinci la terza seduta.', test: (sc, G, ev) => ev === 'win' && G.seduta >= 3 },
+    distrazione: { text: 'Vinci la partita.', test: (sc, G, ev) => ev === 'win' && G.seduta >= SEDUTE },
+    ombra: { text: 'Fatti vedere dall\'occhio: perdi una partita.', test: (sc, G, ev) => ev === 'lost' }
+  };
   const CARDS = {};
   for (const [id, j] of Object.entries(JOLLY)) CARDS[id] = Object.assign({ fam: 'jolly', emo: true }, j);
   const NUM_NAMES = ['', '', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', 'Otto', 'Nove'];
@@ -99,7 +121,8 @@
     for (let n = 2; n <= 9; n++) CARDS[k + n] = { num: n, fam, name: NUM_NAMES[n], hint: '', desc: `Vale ${n}.` };
   }
 
-  const STARTER = ['c2', 'c3', 'c3', 'c4', 'c4', 'c5', 'c6', 'r4', 'r5', 'r6', 'r7', 'r8'];
+  const STARTER = ['c3', 'c4', 'c4', 'c5', 'c6', 'r4', 'r5', 'r6', 'r7'];
+  // (blu 3 4 4 5 6, rossi 4 5 6 7)
 
   // Gli incastri
   const LINKS = {
@@ -167,7 +190,7 @@
       if (J.infanzia) { const k = nums.filter((v) => v === 2 || v === 3).length; if (k) adds.push({ id: 'infanzia', v: 5 * k }); }
       if (J.diario && ctx.fila === 1 && ctx.kept && ctx.kept.length) adds.push({ id: 'diario', v: ctx.kept.reduce((a, id) => a + numOf(id), 0) });
       // moltiplicatore
-      if (J.eco && n === ROW_MAX && spaces[3]) mults.push({ id: 'eco', v: spaces[3].v });
+      if (J.eco && n === ROW_MAX && spaces[n - 2]) mults.push({ id: 'eco', v: spaces[n - 2].v });
       if (J.insulto && n >= 2 && cols[0] === 'rosso' && cols[n - 1] === 'rosso') mults.push({ id: 'insulto', v: 2 });
       if (J.urlo && rossi >= 3) mults.push({ id: 'urlo', v: 2 });
       if (J.ninna && blu >= 3) mults.push({ id: 'ninna', v: 2 });
@@ -278,19 +301,20 @@
     jset,
     bondsIn() { return []; },
 
-    newRun() {
+    newRun(opts = {}) {
       const G = {
         seduta: 0, target: 0, deck: [], hand: [], wait: [], row: [], played: [], discard: [], drawPile: [],
         emo: { t: 0, r: 0, p: 0 }, luc: 0, lacrime: 0, mode: 'play', shop: null, jolly: [],
         stats: { cards: 0, combos: 0, explosions: 0, hides: 0, turns: 0, damage: 0, best: 0, links: 0 },
-        level: 1, eye: 'occhio', lenses: [], v: 6, log: [], fams: [], news: null
+        level: 1, eye: 'occhio', lenses: [], v: 7, log: [], fams: [], news: null,
+        open: (opts.open || START_JOLLY).filter((id) => JOLLY[id]), unlocked: []
       };
       R.startSeduta(G, 1);
       return G;
     },
 
     // il mazzo di questa seduta (con l'Ombra il 2 blu diventa un 9 rosso)
-    deckIds(G) { return STARTER.map((id) => ((G.jolly || []).includes('ombra') && id === 'c2' ? 'r9' : id)); },
+    deckIds(G) { return STARTER.map((id) => ((G.jolly || []).includes('ombra') && id === 'c3' ? 'r9' : id)); },
 
     startSeduta(G, n) {
       G.seduta = n;
@@ -402,6 +426,9 @@
       R.fx('fire', sc);
       const win = G.emo.t >= G.target;
       R.logTurn(G, sc, win ? 'win' : G.fila === FILE ? 'lost' : null);
+      R.checkQuests(G, sc, 'row');
+      if (win) R.checkQuests(G, null, 'win');
+      else if (G.fila >= FILE) R.checkQuests(G, null, 'lost');
       if (win) { R.win(G, sc); return; }
       if (G.fila >= FILE) { R.lose(G); return; }
       // seconda fila
@@ -439,15 +466,16 @@
     afterWin(G) {
       if (G.seduta >= SEDUTE) { G.mode = 'victory'; R.fx('victory'); return; }
       if (G.jolly.length >= JOLLY_MAX) { R.startSeduta(G, G.seduta + 1); return; }
-      G.mode = 'shop';
       R.openShop(G);
+      if (!G.shop.length) { R.startSeduta(G, G.seduta + 1); return; }
+      G.mode = 'shop';
     },
 
     /* ---- L'Ottico: tre jolly, uno per famiglia. Ne scegli uno ---- */
     makeShop(G) {
       const items = [];
       for (const k of KIND_KEYS) {
-        const open = JOLLY_KEYS.filter((id) => JOLLY[id].kind === k && !G.jolly.includes(id));
+        const open = (G.open || JOLLY_KEYS).filter((id) => JOLLY[id].kind === k && !G.jolly.includes(id));
         if (open.length) items.push({ type: 'card', card: mk(pick(open)), price: 0 });
       }
       G.shop = items;
@@ -471,8 +499,18 @@
       R.startSeduta(G, G.seduta + 1);
     },
 
+    // le imprese: sblocca i jolly nuovi (G.open li fa comparire dall'Ottico; G.unlocked li annuncia)
+    checkQuests(G, sc, ev) {
+      const got = [];
+      for (const [id, q] of Object.entries(QUESTS)) {
+        if (G.open.includes(id)) continue;
+        if (q.test(sc, G, ev)) { G.open.push(id); G.unlocked.push(id); got.push(id); }
+      }
+      if (got.length) R.fx('unlock', got);
+      return got;
+    },
     // compatibilita' con parti dell'interfaccia della versione precedente
-    jollyOpen() { return JOLLY_KEYS.slice(); },
+    jollyOpen(G) { return G ? G.open.slice() : JOLLY_KEYS.slice(); },
     unlockFor() { return null; },
     startTurn() {},
     drawTo() {},
@@ -525,7 +563,7 @@
       G.shop.forEach((it, i) => {
         const J = G.jolly.concat([it.card.id]);
         const v = trial.reduce((a, [h, w]) => {
-          const ids = it.card.id === 'ombra' ? [h.map((x) => (x === 'c2' ? 'r9' : x)), w.map((x) => (x === 'c2' ? 'r9' : x))] : [h, w];
+          const ids = it.card.id === 'ombra' ? [h.map((x) => (x === 'c3' ? 'r9' : x)), w.map((x) => (x === 'c3' ? 'r9' : x))] : [h, w];
           return a + solve(ids[0], ids[1], J).total;
         }, 0);
         if (v > bestV) { bestV = v; idx = i; }
@@ -558,7 +596,7 @@
   const API = {
     R, CARDS, FAM, FAM_KEYS, COLORS, KINDS, KIND_KEYS, EMO, COMBOS, COMBO_KEYS, MARKS, ATTACKS, LENSES, LENS_LOCK, EYES, EYE_ORDER, FEATURES, LINKS,
     HAND, WAIT, FILE, SEDUTE, JOLLY_MAX, THRESHOLDS, HAND_CAP, ROW_MAX, OCCHIATE, EMO_SLOTS, EMO_MAX, LUC_MAX, RAGE_MAX, FEAR_MAX, EXPLODE_DMG, MAX_LEVEL,
-    STARTER, TUNE, UNLOCKS, START_FAMS, targetFor, mk, def, isNum, isEmo, JOLLY, JOLLY_KEYS, NUM_FAM, pick, shuffle, clamp,
+    STARTER, TUNE, UNLOCKS, START_FAMS, START_JOLLY, QUESTS, targetFor, mk, def, isNum, isEmo, JOLLY, JOLLY_KEYS, NUM_FAM, pick, shuffle, clamp,
     simulate, score, scoreIds, solve, botPlay, botShop, setRandom(f) { rnd = f; }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

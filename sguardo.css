@@ -1810,3 +1810,4 @@ body.is-dragging .s-slots .slot-ph::after { border-color: rgba(242, 184, 75, 0.4
 .jb-slot.jb-card:hover .card { transform: translateY(-4px); }
 .jb-slot.jb-card.on .card { box-shadow: 0 0 18px -2px rgba(242, 184, 75, 0.85); }
 .jb-slot.jb-card.empty { width: 96px; height: 150px; border: 1px dashed #2b3240; display: flex; align-items: center; justify-content: center; }
+.catalog .cat-line.locked { opacity: 0.55; }

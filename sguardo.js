@@ -1035,7 +1035,7 @@
     box.innerHTML = `<div class="sg-line" tabindex="0" data-tip="${esc(t('v8.sg.tip', { n: G.target }, 'Lo Sguardo dell\'occhio: la soglia della seduta (' + G.target + '). I punti delle due file lo fanno scendere: a zero piange e vinci la seduta.'))}">
         <span class="bb-label k-t">${esc(EMO_NAME.t())}</span><pre class="sg-bar">${sguardoBarHtml(left, cut, G.target, 30)}</pre>
         <span class="sg-v k-t">${left}${cut ? ` <b class="ghost">-${cut}</b>` : ''}</span></div>
-      <div class="rg-line fl-line" tabindex="0" data-tip="${esc(t('v8.fila.tip', null, 'Due file per seduta: la prima con le carte della mano, la seconda con le due che tieni e le cinque in attesa.'))}">
+      <div class="rg-line fl-line" tabindex="0" data-tip="${esc(t('v8.fila.tip', null, 'Due file per seduta: la prima con le carte della mano, la seconda con le due che tieni e le tre in attesa.'))}">
         <span class="bb-label">${t('v8.fila', null, 'fila')}</span><span class="fl-dots">${dots(G.fila, S.FILE, 'k-t')}</span>
         <span class="bb-label">${t('v8.seduta', null, 'seduta')}</span><span class="fl-dots">${dots(G.seduta, S.SEDUTE, 'k-a')}</span>${state}</div>`;
     renderJollyBox();
@@ -1160,7 +1160,7 @@
       if (G.fila === 2) parts.push(`<span class="muted">${t('v8.tot', null, 'seduta')}</span> <b class="k-t">${G.emo.t + sc.total}</b><span class="muted">/${G.target}</span>`);
       if (a.win) parts.push(`<b class="k-t warn">${t('v3.t.win', null, 'piange!')}</b>`);
     } else {
-      parts.push(`<span class="muted">${G.fila === 1 ? t('v8.hint1', null, 'fila 1: metti 5 carte della mano') : t('v8.hint2', { n: G.emo.t }, 'fila 2: hai gi&agrave; ' + G.emo.t + ' punti. Usa le due che hai tenuto e le cinque in attesa')}</span>`);
+      parts.push(`<span class="muted">${G.fila === 1 ? t('v8.hint1', null, 'fila 1: metti 4 carte della mano') : t('v8.hint2', { n: G.emo.t }, 'fila 2: hai gi&agrave; ' + G.emo.t + ' punti. Usa le due che hai tenuto e le tre in attesa')}</span>`);
     }
     el.bar.innerHTML = `<div class="row-total">${parts.join(' &middot; ')}</div>`;
     el.rules.innerHTML = '';
@@ -1286,7 +1286,7 @@
     });
     const first = el.hand.firstElementChild;
     if (first) {
-      // sempre la stessa grandezza: le 7 carte (mano + fila) e le 5 in attesa, un po' piu' piccole
+      // sempre la stessa grandezza: le carte della mano e quelle in attesa, un po' piu' piccole
       const n = S.HAND + S.WAIT * 0.85 + 1.2;
       // niente sovrapposizioni: se non ci stanno, le carte si rimpiccioliscono tutte insieme
       el.hand.style.setProperty('--hz', '1');
@@ -1842,33 +1842,36 @@
         <div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'catalog') {
       const numRow = (ids) => ids.map((id) => cardHtml(mk(id), { cls: 'static' })).join('');
-      const nums = `<h3>&gt; ${t('v8.cat.deck', null, 'Il mazzo (sempre le stesse 12 carte)')}</h3>
-        <div class="cat-item cat-nums"><div class="cat-row">${numRow(['c2', 'c3', 'c4', 'c5', 'c6'])}</div><div class="cat-text"><b class="k-c">${esc(FAM.blu.name)}</b>: 2 3 3 4 4 5 6</div></div>
-        <div class="cat-item cat-nums"><div class="cat-row">${numRow(['r4', 'r5', 'r6', 'r7', 'r8'])}</div><div class="cat-text"><b class="k-r">${esc(FAM.rosso.name)}</b>: 4 5 6 7 8</div></div>`;
+      const nums = `<h3>&gt; ${t('v8.cat.deck', null, 'Il mazzo (sempre le stesse 9 carte)')}</h3>
+        <div class="cat-item cat-nums"><div class="cat-row">${numRow(['c3', 'c4', 'c4', 'c5', 'c6'])}</div><div class="cat-text"><b class="k-c">${esc(FAM.blu.name)}</b>: 3 4 4 5 6</div></div>
+        <div class="cat-item cat-nums"><div class="cat-row">${numRow(['r4', 'r5', 'r6', 'r7'])}</div><div class="cat-text"><b class="k-r">${esc(FAM.rosso.name)}</b>: 4 5 6 7</div></div>`;
+      const openNow = G ? G.open : (store.get('jollyOpen', null) || S.START_JOLLY);
       const jolly = S.KIND_KEYS.map((kd) => {
         const ids = S.JOLLY_KEYS.filter((id) => CARDS[id].kind === kd);
         return `<h3>&gt; ${esc(KINDS[kd].sym)} ${esc(KINDS[kd].name)}</h3><div class="cat-list">` + ids.map((id) => {
           const d = CARDS[id];
-          return `<div class="cat-line"><b class="k-a">${esc(d.name)}</b> <span>${esc(d.desc)}</span></div>`;
+          const lock = !openNow.includes(id) && S.QUESTS[id];
+          return lock ? `<div class="cat-line locked"><b>${esc(d.name)}</b> <span class="muted">${esc(t('v8.locked', null, 'da sbloccare'))}: ${esc(S.QUESTS[id].text)}</span></div>`
+            : `<div class="cat-line"><b class="k-a">${esc(d.name)}</b> <span>${esc(d.desc)}</span></div>`;
         }).join('') + '</div>';
       }).join('');
       b.innerHTML = `<h2>${t('cat.title')}</h2><div class="catalog">
-        <p>${t('v8.catIntro', null, 'Le carte fanno la <b>somma</b>; gli incastri fra vicine fanno il <b>moltiplicatore</b>. I jolly li scegli dall\'Ottico: restano accanto all\'occhio e si attivano da soli (al massimo 3, tutti diversi).')}</p>
+        <p>${t('v8.catIntro', null, 'Le carte fanno la <b>somma</b>; gli incastri fra vicine fanno il <b>moltiplicatore</b>. I jolly li scegli dall\'Ottico: restano accanto all\'occhio e si attivano da soli (al massimo 3, tutti diversi). Quelli grigi si sbloccano con un\'impresa e restano sbloccati per sempre.')}</p>
         ${nums}${jolly}
       </div><div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'guide') {
       b.innerHTML = `<h2>${t('guide.title')}</h2><div class="guide">
         <h3>&gt; ${t('v4.g.goal.h', null, 'Lo scopo')}</h3>
-        <p>${t('v8.g.goal', null, 'Fai <b class="k-t">piangere</b> l\'occhio: in ogni seduta hai <b>due file</b> da cinque carte per arrivare alla soglia (<b>250, 320, 390, 460</b>). Quattro sedute per vincere; se manchi una soglia, la partita finisce.')}</p>
+        <p>${t('v8.g.goal', null, 'Fai <b class="k-t">piangere</b> l\'occhio: in ogni seduta hai <b>due file</b> da quattro carte per arrivare alla soglia (<b>180, 225, 265, 305</b>). Quattro sedute per vincere; se manchi una soglia, la partita finisce.')}</p>
         <h3>&gt; ${t('v8.g.turn.h', null, 'Le due file')}</h3>
-        <p>${t('v8.g.turn', null, 'Hai <b>7 carte</b> in mano; altre <b>5</b> sono scoperte <b>in attesa</b>.<br><b>Fila 1</b>: metti 5 carte della mano nei posti, in ordine, e premi <b>chiudi lo sguardo</b>.<br><b>Fila 2</b>: le 2 che hai tenuto e le 5 in attesa: ne usi 5. Le due escluse non contano.')}</p>
+        <p>${t('v8.g.turn', null, 'Hai <b>6 carte</b> in mano; altre <b>3</b> sono scoperte <b>in attesa</b>.<br><b>Fila 1</b>: metti 4 carte della mano nei posti, in ordine, e premi <b>chiudi lo sguardo</b>.<br><b>Fila 2</b>: le 2 che hai tenuto e le 3 in attesa: ne usi 4. Quella esclusa non conta.')}</p>
         <h3>&gt; ${t('v8.g.pts.h', null, 'I punti')}</h3>
-        <p>${t('v8.g.pts', null, '<b>somma delle carte &times; moltiplicatore</b>. Il moltiplicatore parte da &times;1 e cresce con gli incastri fra carte vicine:<br><b class="k-a">+1 passo</b>: stesso colore, differenza di 1 (su o gi&ugrave;).<br><b class="k-a">+2 coppia</b>: stesso numero, anche di colori diversi.<br>Esempio: <b class="k-c">4 5</b> <b class="k-r">5 6</b> <b class="k-c">6</b> = 26 &times; 7 = <b>182</b>.')}</p>
+        <p>${t('v8.g.pts', null, '<b>somma delle carte &times; moltiplicatore</b>. Il moltiplicatore parte da &times;1 e cresce con gli incastri fra carte vicine:<br><b class="k-a">+1 passo</b>: stesso colore, differenza di 1 (su o gi&ugrave;).<br><b class="k-a">+2 coppia</b>: stesso numero, anche di colori diversi.<br>Esempio: <b class="k-c">5</b> <b class="k-r">5 6</b> <b class="k-c">6</b> = 22 &times; 6 = <b>132</b>.')}</p>
         <h3>&gt; ${t('v8.g.plan.h', null, 'Il trucco')}</h3>
-        <p>${t('v8.g.plan', null, 'Guarda le carte in attesa prima di chiudere la prima fila: a volte conviene tenere un 5 o un 6 per incastrarlo nella seconda.')}</p>
+        <p>${t('v8.g.plan', null, 'Guarda le carte in attesa prima di chiudere la prima fila: a volte conviene tenere due carte che fanno coppia con quelle in attesa.')}</p>
         <h3>&gt; ${t('v7.g.jolly.h', null, 'I jolly')}</h3>
-        <p>${t('v8.g.jolly', null, 'Dopo ogni lacrima l\'Ottico ti offre tre jolly, uno per famiglia (somma, moltiplicatore, incastri): ne scegli uno. Resta attivo in alto a destra e si attiva da solo. Al massimo 3.')}</p>
-        <p class="muted">${t('v4.save', null, 'La partita si salva da sola tra una seduta e l\'altra.')}<br>${t('v8.keys', null, 'Tasti: 1-7 mette una carta nella fila, Backspace la riprende, spazio chiude lo sguardo, m suono.')}</p>
+        <p>${t('v8.g.jolly', null, 'Dopo ogni lacrima l\'Ottico ti offre tre jolly, uno per famiglia (somma, moltiplicatore, incastri): ne scegli uno. Resta attivo in alto a destra e si attiva da solo. Al massimo 3. All\'inizio l\'Ottico ne conosce solo 6: gli altri si <b>sbloccano giocando</b> (le imprese sono nel catalogo delle carte).')}</p>
+        <p class="muted">${t('v4.save', null, 'La partita si salva da sola tra una seduta e l\'altra.')}<br>${t('v8.keys', null, 'Tasti: 1-6 mette una carta nella fila, Backspace la riprende, spazio chiude lo sguardo, m suono.')}</p>
       </div><div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     }
     fitModal();
@@ -1896,17 +1899,16 @@
     active: false,
     step: 0,
     steps: [
-      { text: 'Questo occhio ti giudica. Devi <b>farlo piangere</b>: in ogni seduta hai <b>due file</b> da cinque carte per svuotare il suo <b class="k-t">Sguardo</b> (la barra in alto). Qui la soglia &egrave; <b>250</b>.', target: '#beats-big', button: true, say: 'first' },
-      { text: 'Hai <b>7 carte</b> in mano. Le <b>5 a destra</b> sono <b>in attesa</b>: le userai solo nella seconda fila, insieme alle due carte che terrai.', target: '#hand', button: true },
-      { text: 'Una fila vale <b>somma delle carte &times; moltiplicatore</b>. Il moltiplicatore cresce con gli <b>incastri</b> fra carte vicine. Metti un <b class="k-c">4 blu</b>.', target: '#slots', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c4').slice(0, 1).map((c) => c.uid) },
-      { text: 'Ora l\'altro <b class="k-c">4</b>: stesso numero = <b class="k-a">coppia, +2</b>. Guarda lo spazio fra le due carte.', target: '#slots', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c4').slice(0, 1).map((c) => c.uid) },
-      { text: 'Un <b class="k-c">3 blu</b>: stesso colore e differenza di 1 = <b class="k-a">passo, +1</b>.', target: '#slots', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c3').slice(0, 1).map((c) => c.uid) },
-      { text: 'L\'altro <b class="k-c">3</b>: un\'altra coppia, +2.', target: '#slots', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c3').slice(0, 1).map((c) => c.uid) },
-      { text: 'Il 5 e il 6 rossi conviene <b>tenerli</b>: in attesa ci sono un 5 e un 6 blu, che faranno coppia con loro. Metti il <b class="k-r">7 rosso</b> (non incastra: lo spazio vale 0).', target: '#slots', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'r7').slice(0, 1).map((c) => c.uid) },
-      { text: 'Somma 21 &times; 6 = 126. Puoi spostare le carte trascinandole, o riprenderle con un clic. Ora premi <b>Chiudi lo sguardo</b>.', target: '#btn-end', wait: 'beat' },
-      { text: 'Seconda fila: ora hai il 5 e il 6 rossi e le cinque carte in attesa. Forma <b class="k-r">4 5</b> <b class="k-c">5 6</b> <b class="k-r">6</b>: passo, coppia, passo, coppia.', target: '#slots', wait: 'full',
-        cards: (g) => { const want = ['r4', 'r5', 'c5', 'c6', 'r6'][g.row.length]; return g.hand.filter((c) => c.id === want).slice(0, 1).map((c) => c.uid); } },
-      { text: '26 &times; 7 = 182: con la prima fila fanno 308, sopra la soglia. Chiudi lo sguardo. Dopo ogni lacrima l\'<b>Ottico</b> ti fa scegliere un <b class="k-a">jolly</b>, che resta attivo accanto all\'occhio.', target: '#btn-end', wait: 'beat' }
+      { text: 'Questo occhio ti giudica. Devi <b>farlo piangere</b>: in ogni seduta hai <b>due file</b> da quattro carte per svuotare il suo <b class="k-t">Sguardo</b> (la barra in alto). Qui la soglia &egrave; <b>180</b>.', target: '#beats-big', button: true, say: 'first' },
+      { text: 'Hai <b>6 carte</b> in mano. Le <b>3 a destra</b> sono <b>in attesa</b>: le userai solo nella seconda fila, insieme alle due carte che terrai.', target: '#hand', button: true },
+      { text: 'Una fila vale <b>somma delle carte &times; moltiplicatore</b>. Il moltiplicatore cresce con gli <b>incastri</b> fra carte vicine. Metti il <b class="k-c">3 blu</b>.', target: '#slots', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c3').slice(0, 1).map((c) => c.uid) },
+      { text: 'Ora il <b class="k-c">4 blu</b>: stesso colore e differenza di 1 = <b class="k-a">passo, +1</b>. Guarda lo spazio fra le due carte.', target: '#slots', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c4').slice(0, 1).map((c) => c.uid) },
+      { text: 'Il <b class="k-r">4 rosso</b>: stesso numero, anche se il colore &egrave; diverso = <b class="k-a">coppia, +2</b>.', target: '#slots', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'r4').slice(0, 1).map((c) => c.uid) },
+      { text: 'Il 5 e il 6 blu conviene <b>tenerli</b>: in attesa ci sono il 5 e il 6 rossi, che faranno coppia con loro. Metti il <b class="k-r">7 rosso</b> (non incastra: lo spazio vale 0).', target: '#slots', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'r7').slice(0, 1).map((c) => c.uid) },
+      { text: 'Somma 18 &times; 4 = 72. Sembra poco, ma la seconda fila far&agrave; molto di pi&ugrave;. Puoi spostare le carte trascinandole, o riprenderle con un clic. Ora premi <b>Chiudi lo sguardo</b>.', target: '#btn-end', wait: 'beat' },
+      { text: 'Seconda fila: il 5 e il 6 blu che hai tenuto, pi&ugrave; quelli in attesa. Forma <b class="k-c">5</b> <b class="k-r">5 6</b> <b class="k-c">6</b>: coppia, passo, coppia.', target: '#slots', wait: 'full',
+        cards: (g) => { const want = ['c5', 'r5', 'r6', 'c6'][g.row.length]; return g.hand.filter((c) => c.id === want).slice(0, 1).map((c) => c.uid); } },
+      { text: '22 &times; 6 = 132: con la prima fila fanno 204, sopra la soglia. Se avessi giocato subito 4 5 6 blu e il 4 rosso, ti saresti fermato a 161. Chiudi lo sguardo. Dopo ogni lacrima l\'<b>Ottico</b> ti fa scegliere un <b class="k-a">jolly</b>.', target: '#btn-end', wait: 'beat' }
     ],
     start() { this.active = true; this.step = 0; },
     cur() { return this.steps[this.step]; },
@@ -2482,8 +2484,14 @@
         eyeScan(0.2);
         // con le cinematiche: la pelle si crepa e si apre il secondo occhio, che resta per tutta la fila
         if (cine) { const ripMs = cine.secondEye(freeRect); if (ripMs) setTimeout(() => { if (G && G.mode === 'play' && G.fila === S.FILE) openTwin(3600); }, ripMs); }
-        banner(t('v8.fila2', null, 'SECONDA FILA'), t('v8.fila2sub', { n: R.left(G) }, 'le due che hai tenuto e le cinque in attesa · mancano ' + R.left(G)), 'event', 2.2);
+        banner(t('v8.fila2', null, 'SECONDA FILA'), t('v8.fila2sub', { n: R.left(G) }, 'le due che hai tenuto e le tre in attesa · mancano ' + R.left(G)), 'event', 2.2);
         if (Math.random() < 0.6) say('beat');
+      } else if (kind === 'unlock') {
+        // jolly sbloccati: restano per sempre
+        const open = new Set(store.get('jollyOpen', null) || S.START_JOLLY);
+        for (const id of args[0]) open.add(id);
+        store.set('jollyOpen', [...open]);
+        args[0].forEach((id, i) => setTimeout(() => { toast(t('v8.unlock', null, 'JOLLY SBLOCCATO'), `${CARDS[id].name} :: ${S.QUESTS[id].text}`); sfx.coin(); }, 900 + i * 1600));
       } else if (kind === 'victory') {
         // con le cinematiche: chiude gli occhi... per ora. La finestra aspetta la fine della scena
         const fin = cine ? cine.finale(() => { holdModal = false; busy = false; update(); }) : 0;
@@ -2531,7 +2539,7 @@
   }
   function savedRun() {
     const r = store.get('run', null);
-    return r && r.v === 6 && Array.isArray(r.deck) && r.deck.every((c) => c.id && CARDS[c.id]) && r.emo && Array.isArray(r.jolly) && r.seduta >= 1 && r.mode !== 'lost' && r.mode !== 'victory' ? r : null;
+    return r && r.v === 7 && Array.isArray(r.open) && Array.isArray(r.deck) && r.deck.every((c) => c.id && CARDS[c.id]) && r.emo && Array.isArray(r.jolly) && r.seduta >= 1 && r.mode !== 'lost' && r.mode !== 'victory' ? r : null;
   }
   function continueRun() {
     const r = savedRun();
@@ -2739,15 +2747,15 @@
     marked = [];
     busy = false;
     const lvl = withTut ? 1 : clamp(store.get('level', 1), 1, store.get('maxLevel', 1));
-    G = R.newRun();
+    G = R.newRun({ open: store.get('jollyOpen', null) || undefined });
     track('inizio');
     modal = null;
     reaction = null;
     if (withTut) {
-      // La mano della guida (quella di pagina 2 del regolamento): conviene tenere il 5 e il 6 rossi
+      // La mano della guida: il massimo subito sulla prima fila farebbe perdere la seduta
       const pick = (ids) => ids.map((id) => { const k = G.deck.find((x) => x.id === id && !x.tk); k.tk = true; return k; });
-      G.hand = pick(['c3', 'c3', 'c4', 'c4', 'r5', 'r6', 'r7']);
-      G.wait = pick(['c2', 'c5', 'c6', 'r4', 'r8']);
+      G.hand = pick(['c3', 'c4', 'c5', 'c6', 'r4', 'r7']);
+      G.wait = pick(['c4', 'r5', 'r6']);
       for (const k of G.deck) delete k.tk;
       tut.start();
     } else {

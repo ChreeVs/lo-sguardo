@@ -325,7 +325,10 @@
     return dx * dy > 0 ? '\\' : '/';
   }
   function rage(fr) {
-    if (!on() || !fr || !fr.w) return 0;
+    if (!on() || !fr) return 0;
+    // se la misura dello spazio dell'occhio non e' valida (puo' succedere mentre la mano cambia), si usa lo schermo
+    const ok = (v) => Number.isFinite(v) && v > 0;
+    if (!ok(fr.w) || !ok(fr.h) || !ok(fr.cx) || !ok(fr.cy)) fr = { cx: innerWidth / 2, cy: innerHeight * 0.4, w: innerWidth, h: innerHeight * 0.7 };
     const { cv, ctx, W, H } = canvas('cine-rage', 3);
     // dove si aprira' il secondo occhio: la meta' sinistra (il primo scivola a destra)
     const cx = fr.cx - fr.w * 0.235;

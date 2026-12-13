@@ -1862,7 +1862,7 @@
     } else if (kind === 'guide') {
       b.innerHTML = `<h2>${t('guide.title')}</h2><div class="guide">
         <h3>&gt; ${t('v4.g.goal.h', null, 'Lo scopo')}</h3>
-        <p>${t('v8.g.goal', null, 'Fai <b class="k-t">piangere</b> l\'occhio: in ogni seduta hai <b>due file</b> da quattro carte per arrivare alla soglia (<b>180, 225, 265, 305</b>). Quattro sedute per vincere; se manchi una soglia, la partita finisce.')}</p>
+        <p>${t('v8.g.goal', null, 'Fai <b class="k-t">piangere</b> l\'occhio: in ogni seduta hai <b>due file</b> da quattro carte per arrivare alla soglia (<b>160, 190, 220, 250</b>). Quattro sedute per vincere; se manchi una soglia, la partita finisce.')}</p>
         <h3>&gt; ${t('v8.g.turn.h', null, 'Le due file')}</h3>
         <p>${t('v8.g.turn', null, 'Hai <b>6 carte</b> in mano; altre <b>3</b> sono scoperte <b>in attesa</b>.<br><b>Fila 1</b>: metti 4 carte della mano nei posti, in ordine, e premi <b>chiudi lo sguardo</b>.<br><b>Fila 2</b>: le 2 che hai tenuto e le 3 in attesa: ne usi 4. Quella esclusa non conta.')}</p>
         <h3>&gt; ${t('v8.g.pts.h', null, 'I punti')}</h3>
@@ -1899,7 +1899,7 @@
     active: false,
     step: 0,
     steps: [
-      { text: 'Questo occhio ti giudica. Devi <b>farlo piangere</b>: in ogni seduta hai <b>due file</b> da quattro carte per svuotare il suo <b class="k-t">Sguardo</b> (la barra in alto). Qui la soglia &egrave; <b>180</b>.', target: '#beats-big', button: true, say: 'first' },
+      { text: 'Questo occhio ti giudica. Devi <b>farlo piangere</b>: in ogni seduta hai <b>due file</b> da quattro carte per svuotare il suo <b class="k-t">Sguardo</b> (la barra in alto). Qui la soglia &egrave; <b>160</b>.', target: '#beats-big', button: true, say: 'first' },
       { text: 'Hai <b>6 carte</b> in mano. Le <b>3 a destra</b> sono <b>in attesa</b>: le userai solo nella seconda fila, insieme alle due carte che terrai.', target: '#hand', button: true },
       { text: 'Una fila vale <b>somma delle carte &times; moltiplicatore</b>. Il moltiplicatore cresce con gli <b>incastri</b> fra carte vicine. Metti il <b class="k-c">3 blu</b>.', target: '#slots', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c3').slice(0, 1).map((c) => c.uid) },
       { text: 'Ora il <b class="k-c">4 blu</b>: stesso colore e differenza di 1 = <b class="k-a">passo, +1</b>. Guarda lo spazio fra le due carte.', target: '#slots', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c4').slice(0, 1).map((c) => c.uid) },
@@ -1908,7 +1908,7 @@
       { text: 'Somma 18 &times; 4 = 72. Sembra poco, ma la seconda fila far&agrave; molto di pi&ugrave;. Puoi spostare le carte trascinandole, o riprenderle con un clic. Ora premi <b>Chiudi lo sguardo</b>.', target: '#btn-end', wait: 'beat' },
       { text: 'Seconda fila: il 5 e il 6 blu che hai tenuto, pi&ugrave; quelli in attesa. Forma <b class="k-c">5</b> <b class="k-r">5 6</b> <b class="k-c">6</b>: coppia, passo, coppia.', target: '#slots', wait: 'full',
         cards: (g) => { const want = ['c5', 'r5', 'r6', 'c6'][g.row.length]; return g.hand.filter((c) => c.id === want).slice(0, 1).map((c) => c.uid); } },
-      { text: '22 &times; 6 = 132: con la prima fila fanno 204, sopra la soglia. Se avessi giocato subito 4 5 6 blu e il 4 rosso, ti saresti fermato a 161. Chiudi lo sguardo. Dopo ogni lacrima l\'<b>Ottico</b> ti fa scegliere un <b class="k-a">jolly</b>.', target: '#btn-end', wait: 'beat' }
+      { text: '22 &times; 6 = 132: con la prima fila fanno 204, sopra la soglia. Se avessi giocato subito 4 5 6 blu e il 4 rosso, ti saresti fermato a 161, appena sopra: pianificare le due file conta. Chiudi lo sguardo. Dopo ogni lacrima l\'<b>Ottico</b> ti fa scegliere un <b class="k-a">jolly</b>.', target: '#btn-end', wait: 'beat' }
     ],
     start() { this.active = true; this.step = 0; },
     cur() { return this.steps[this.step]; },

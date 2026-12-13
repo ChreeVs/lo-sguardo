@@ -36,7 +36,7 @@
   const FILE = 2; // file per seduta
   const SEDUTE = 4; // sedute per vincere
   const JOLLY_MAX = 3; // jolly attivi al massimo
-  const THRESHOLDS = [180, 225, 265, 305]; // dal risolutore: seduta 1 sempre vincibile, poi il 3% piu' difficile con i jolly
+  const THRESHOLDS = [160, 190, 220, 250]; // alla portata di un giocatore umano (~80% del massimo nelle mani peggiori)
   const TUNE = {
     solvable: true, // distribuisci solo mani che si possono vincere
     tries: 60 // quante volte rimescolare per trovarne una

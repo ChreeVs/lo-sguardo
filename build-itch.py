@@ -11,14 +11,20 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(ROOT, 'itch')
 OUT = os.path.join(OUT_DIR, 'lo-sguardo-itch.zip')
 
-# file del gioco (sguardo.html diventa index.html)
-FILES = [
-    'style.css', 'sguardo.css',
-    'ascii-engine.js', 'scenes.js', 'synth-audio.js', 'eye-expressive.js', 'export-tools.js', 'game-music.js',
-    'sguardo-lang.js', 'sguardo-frasi.js', 'classifica-config.js', 'sguardo.js', 'trailer-director.js',
-    # servono all'export dello sfondo animato (Wallpaper Engine)
-    'wallpaper.html', 'wallpaper.js',
-]
+# file del gioco: letti da sguardo.html (che diventa index.html), cosi' non se ne dimentica nessuno
+import re
+_html = io.open(os.path.join(ROOT, 'sguardo.html'), encoding='utf-8').read()
+FILES = []
+for m in re.findall(r'(?:src|href)="([^"?#:]+\.(?:js|css))(?:\?[^"]*)?"', _html):
+    if m not in FILES:
+        FILES.append(m)
+# servono all'export dello sfondo animato (Wallpaper Engine)
+for f in ('wallpaper.html', 'wallpaper.js'):
+    if f not in FILES:
+        FILES.append(f)
+missing = [f for f in FILES if not os.path.exists(os.path.join(ROOT, f))]
+if missing:
+    raise SystemExit('mancano: ' + ', '.join(missing))
 
 os.makedirs(OUT_DIR, exist_ok=True)
 with zipfile.ZipFile(OUT, 'w', zipfile.ZIP_DEFLATED) as z:

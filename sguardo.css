@@ -1803,3 +1803,10 @@ body.is-dragging .s-slots .slot-ph::after { border-color: rgba(242, 184, 75, 0.4
 .cine-finale .cf-b { font-size: 18px; min-height: 1.3em; margin-top: 14px; color: #c0394f; letter-spacing: 0.3em; }
 .cine-finale .cf-skip { position: absolute; right: 22px; bottom: 16px; font-size: 12px; letter-spacing: 0.12em; color: rgba(160, 150, 140, 0.45); }
 #s-bar .row-total { height: 24px; line-height: 24px; white-space: nowrap; }
+/* i jolly attivi come carte vere, in piccolo */
+.luc-bar.jolly-box .jb-row { align-items: flex-start; }
+.jb-slot.jb-card { min-width: 0; max-width: none; padding: 0; border: 0; background: none; border-radius: 8px; }
+.jb-slot.jb-card .card { zoom: 0.62; margin: 0; cursor: help; }
+.jb-slot.jb-card:hover .card { transform: translateY(-4px); }
+.jb-slot.jb-card.on .card { box-shadow: 0 0 18px -2px rgba(242, 184, 75, 0.85); }
+.jb-slot.jb-card.empty { width: 96px; height: 150px; border: 1px dashed #2b3240; display: flex; align-items: center; justify-content: center; }

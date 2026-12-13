@@ -1,13 +1,16 @@
 # Lo Sguardo
 
-Deckbuilder roguelite in ASCII: un occhio ti giudica e tu devi farlo crollare con catene di carte dello stesso colore. Il gioco non finisce: le soglie salgono a ogni seduta. Fin dove arrivi?
+Deckbuilder roguelite in ASCII: un occhio ti legge dentro e tu devi farlo piangere prima di perdere la testa. Il gioco non finisce: l'occhio diventa piu' duro a ogni seduta. Fin dove arrivi?
 
 **Gioca:** apri `sguardo.html` (online: la pagina GitHub Pages del repository).
 
 ## Come si gioca
-- Ogni carta ha un colore e un numero. Giocale in fila: ogni carta vale *numero x catena*, dove la catena conta le carte dello stesso colore di seguito.
-- Hai 4 battiti per seduta per riempire la barra e far crollare l'occhio.
-- Ogni seduta aggiunge una regola nuova (sguardo, Ottico, noia, lenti, rabbia, carte speciali, occhi speciali).
+- Tu hai la **Lucidita'**. L'occhio ha tre emozioni: **Tristezza**, **Rabbia** e **Paura**. Le carte non hanno numeri: ognuna e' una mossa con un disegno animato.
+- Peschi 5 carte e ne giochi fino a 3. L'occhio **fissa una carta** della tua mano: quella, in quel turno, non si puo' giocare.
+- Finite le occhiate l'occhio **ti attacca**: piu' e' arrabbiato, piu' Lucidita' perdi. A zero impazzisci e la partita finisce.
+- Barre piene: Tristezza = piange e vinci la seduta; Rabbia = esplode e ti colpisce forte; Paura = si nasconde e salta l'attacco.
+- Combo: due famiglie diverse nello stesso turno, in qualsiasi ordine (Ricordo + Ferita = Ferita aperta, Ricordo + Conforto = Nostalgia dolce, Ferita + Ombra = Incubo, Conforto + Ombra = Bugia pietosa), oppure tre della stessa famiglia (Crollo).
+- Regole e bilanciamento in `sguardo-regole.js`: `node -e "console.log(require('./sguardo-regole.js').simulate(300))"`.
 - Tasti: `1-5` gioca una carta, `spazio` chiude lo sguardo, `m` suono.
 
 ## Classifica online (Supabase, gratuita)
@@ -28,6 +31,7 @@ Nel gioco premi **C**: occhio a tutto schermo, personalizzabile. **J** scatta un
 
 ## File
 - `sguardo.html`, `sguardo.js`, `sguardo.css`: il gioco
+- `sguardo-regole.js`: regole, carte, lenti e simulazione (funziona anche in node)
 - `ascii-engine.js`, `scenes.js`, `eye-expressive.js`, `synth-audio.js`, `style.css`: motore ASCII, occhio animato ed espressivo, suono
 - `sguardo-lang.js`: testi in italiano e inglese
 - `export-tools.js`: GIF e ZIP senza librerie esterne

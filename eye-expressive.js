@@ -16,15 +16,18 @@
     neutro:     { open: 1.0,  droop: 0.0,   tilt: 0.0,   men: 0, raise: 0.0,   red: 0,    mood: 'alert',       pupil: 0.40, label: 'TI OSSERVA' },
     allegro:    { open: 0.88, droop: 0.04,  tilt: 0.03,  men: 0, raise: 0.21,  red: 0,    mood: 'alert',       pupil: 0.52, label: 'È ALLEGRO' },
     ride:       { open: 0.52, droop: 0.08,  tilt: 0.04,  men: 0.4, raise: 0.3, red: 0.05, mood: 'alert',       pupil: 0.55, label: 'RIDE DI TE' },
-    nervoso:    { open: 1.26, droop: -0.08, tilt: -0.04, men: 0, raise: 0.0,   red: 0.15, mood: 'alarmed',     pupil: 0.30, label: 'È NERVOSO' },
-    arrabbiato: { open: 0.74, droop: 0.14,  tilt: -0.2,  men: 0, raise: 0.08,  red: 0.45, mood: 'alarmed',     pupil: 0.22, label: 'È ARRABBIATO' },
-    furia:      { open: 0.62, droop: 0.17,  tilt: -0.25, men: 0, raise: 0.1,   red: 0.8,  mood: 'alarmed',     pupil: 0.17, label: 'È FURIOSO' },
-    piange:     { open: 0.82, droop: 0.09,  tilt: 0.18,  men: 1, raise: 0.04,  red: 0.4,  mood: 'melancholic', pupil: 0.48, label: 'PIANGE' },
-    paura:      { open: 1.32, droop: -0.1, tilt: 0.12,  men: 0.6, raise: 0.0, red: 0.2, mood: 'alarmed',     pupil: 0.16, label: 'HA PAURA' },
+    nervoso:    { open: 1.3,  droop: -0.08, tilt: -0.04, men: 0, raise: 0.0,   red: 0.15, mood: 'alarmed',     pupil: 0.30, label: 'È NERVOSO' },
+    arrabbiato: { open: 0.64, droop: 0.14,  tilt: -0.2,  men: 0, raise: 0.08,  red: 0.45, mood: 'alarmed',     pupil: 0.22, label: 'È ARRABBIATO' },
+    furia:      { open: 0.5,  droop: 0.17,  tilt: -0.25, men: 0, raise: 0.1,   red: 0.8,  mood: 'alarmed',     pupil: 0.17, label: 'È FURIOSO' },
+    piange:     { open: 0.78, droop: 0.12,  tilt: 0.24,  men: 1, raise: 0.04,  red: 0.4,  mood: 'melancholic', pupil: 0.48, label: 'PIANGE' },
+    paura:      { open: 1.45, droop: -0.1, tilt: 0.12,  men: 0.6, raise: 0.0, red: 0.2, mood: 'alarmed',     pupil: 0.16, label: 'HA PAURA' },
     minaccia:   { open: 0.96, droop: 0.12,  tilt: -0.17, men: 0, raise: 0.06,  red: 0.5,  mood: 'alert',       pupil: 0.15, label: 'TI FISSA, FURIOSO' },
     fissa:      { open: 1.08, droop: 0.04,  tilt: -0.06, men: 0.2, raise: 0.05, red: 0,  mood: 'alert',       pupil: 0.26, label: 'TI FISSA' },
     sbadiglio:  { open: 0.38, droop: 0.16,  tilt: 0.04,  men: 0.3, raise: 0.0, red: 0,    mood: 'sleepy',      pupil: 0.44, label: 'SBADIGLIA' },
-    crollo:     { open: 0.14, droop: 0.22,  tilt: 0.12,  men: 1, raise: 0.0,   red: 0.5,  mood: 'sleepy',      pupil: 0.50, label: 'È CROLLATO' }
+    crollo:     { open: 0.14, droop: 0.22,  tilt: 0.12,  men: 1, raise: 0.0,   red: 0.5,  mood: 'sleepy',      pupil: 0.50, label: 'È CROLLATO' },
+    nascosto:   { open: 0.2,  droop: 0.2,   tilt: 0.16,  men: 0.7, raise: 0.12, red: 0.15, mood: 'alarmed',    pupil: 0.12, label: 'SI NASCONDE' },
+    // solo per la sconfitta "Ti ha visto": spalancato, iniettato di sangue, pupilla enorme
+    visto:      { open: 1.55, droop: -0.12, tilt: 0.0,  men: 0.5, raise: 0.0, red: 1.0,  mood: 'alarmed',     pupil: 0.68, label: 'TI HA VISTO' }
   };
 
   // Sopracciglio per espressione: lift = altezza, arch = arco, tilt = + interno alto (triste) / − interno basso (rabbia),
@@ -44,7 +47,9 @@
     minaccia:   { lift: -0.1,  arch: -0.01, tilt: -0.17, tent: 0.0,  thick: 0.12, twitch: 0.003 },
     fissa:      { lift: -0.03, arch: 0.03,  tilt: -0.05, tent: 0.0,  thick: 0.09, twitch: 0 },
     sbadiglio:  { lift: 0.08,  arch: 0.08,  tilt: 0.02,  tent: 0.02, thick: 0.08, twitch: 0 },
-    crollo:     { lift: -0.12, arch: 0.02,  tilt: 0.06,  tent: 0.02, thick: 0.08, twitch: 0 }
+    crollo:     { lift: -0.12, arch: 0.02,  tilt: 0.06,  tent: 0.02, thick: 0.08, twitch: 0 },
+    nascosto:   { lift: 0.12,  arch: 0.0,   tilt: 0.14,  tent: 0.08, thick: 0.08, twitch: 0.03 },
+    visto:      { lift: 0.18,  arch: 0.0,   tilt: 0.04,  tent: 0.0,  thick: 0.09, twitch: 0.03 }
   };
 
   let ExpressiveEye = null;
@@ -55,6 +60,11 @@
         this.expr = 'neutro';
         this.mix = { open: 1, droop: 0, tilt: 0, men: 0, raise: 0, red: 0 };
         this.brow = Object.assign({}, BROW.neutro);
+      }
+      // lidHold (0-1): tiene la palpebra chiusa quanto si vuole, per chiuderla piano
+      getBlinkAmount() {
+        const b = super.getBlinkAmount();
+        return this.lidHold > 0 ? Math.max(b, Math.min(1, this.lidHold)) : b;
       }
       update(dt, t, pointer, config) {
         if (this.noBlink) this.nextBlinkAt = t + 60;
@@ -70,7 +80,12 @@
         // Il sopracciglio si muove un po' più svelto delle palpebre: è il primo a reagire
         const bt = BROW[this.expr] || BROW.neutro;
         const kb = 1 - Math.exp(-9 * dt);
-        for (const key of Object.keys(this.brow)) this.brow[key] += (bt[key] - this.brow[key]) * kb;
+        // sopracciglia piu' mobili: e' li' che si legge l'umore
+        const gain = this.browGain || 1;
+        for (const key of Object.keys(this.brow)) {
+          const target = key === 'lift' || key === 'tilt' || key === 'tent' ? bt[key] * gain : bt[key];
+          this.brow[key] += (target - this.brow[key]) * kb;
+        }
         this.browTime = t;
       }
       render(engine, t, pointer, config) {
@@ -104,7 +119,7 @@
         const cols = engine.cols;
         const rows = engine.rows;
         const worldHalfW = (cols * engine.cellAspect) / rows;
-        const fit = Math.min(1.0, worldHalfW / 1.24);
+        const fit = Math.min(1.0, worldHalfW / 1.24) * (this.fitMul || 1);
         return {
           col: (u) => Math.round((u * fit / (2 * worldHalfW) + 0.5) * cols - 0.5),
           row: (y) => Math.round((0.5 - (y * fit) / 2) * rows - 0.5)
@@ -250,7 +265,7 @@
         const cols = engine.cols;
         const rows = engine.rows;
         const worldHalfW = (cols * engine.cellAspect) / rows;
-        const fitScale = Math.min(1.0, worldHalfW / 1.24);
+        const fitScale = Math.min(1.0, worldHalfW / 1.24) * (this.fitMul || 1);
         const eyeHalfW = 0.96;
         const blink = this.getBlinkAmount();
         const twitch = br.twitch * Math.sin((this.browTime || 0) * 31);

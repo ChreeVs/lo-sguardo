@@ -43,11 +43,11 @@ window.SGUARDO_MORE_LINES = {
       ["Ecco. Adesso mi vedi. Era questo che volevi?", "Mi rompo in mille riflessi.", "Non ho piu' paura. Ho solo freddo."]
     ],
     beat: [
-      ["Il colore {c} e' il mio preferito. Oggi.", "Batto le palpebre. Tu perdi tempo.", "Un battito e torno come nuovo. Tu un po' meno."],
-      ["Il colore {c}. Mi aggrappo a quello.", "Un battito. Lo conto, come si contano le pecore.", "Dimmi che questo battito e' piu' leggero."],
-      ["Fisso il colore {c} come si fissa un punto per non cadere.", "Il cuore batte. Io batto le ciglia. Siamo d'accordo.", "Ancora un battito. Ancora una domanda."],
-      ["Il colore {c} si sta sbiadendo. O sono io.", "Ogni volta che sbatto le palpebre, perdo un pezzo.", "Riaprire gli occhi costa sempre di piu'."],
-      ["Il colore {c}... e' l'ultima cosa a cui mi tengo.", "Batto le ciglia. Forse per dirti addio.", "Non so quanti battiti mi restano. Tu si'."]
+      ["Seconda fila. La prima l'ho gia' dimenticata.", "Batto le palpebre. Tu perdi tempo.", "Le carte in attesa ti guardavano. Te ne sei accorto?"],
+      ["Una fila ancora. Mi aggrappo a quello.", "Due file. Le conto, come si contano le pecore.", "Dimmi che questa fila e' piu' leggera."],
+      ["Fisso le tue carte come si fissa un punto per non cadere.", "Il cuore batte. Io batto le ciglia. Siamo d'accordo.", "Ancora una fila. Ancora una domanda."],
+      ["La prima fila si sta sbiadendo. O sono io.", "Ogni volta che sbatto le palpebre, perdo un pezzo.", "Riaprire gli occhi costa sempre di piu'."],
+      ["Quest'ultima fila e' l'ultima cosa a cui mi tengo.", "Batto le ciglia. Forse per dirti addio.", "Non so quante file reggo ancora. Tu si'."]
     ],
     noia: [
       ["Sbadiglio. E' il massimo che riesci a ottenere.", "Mentre pensi, io invecchio. Di proposito."],
@@ -64,11 +64,11 @@ window.SGUARDO_MORE_LINES = {
       ["Sono a un passo dal buio. E il buio sembra casa.", "Non trattengo piu' niente. Nemmeno me."]
     ],
     fear: [
-      "Quella carta... la vedo. Mettila giu'.",
+      "Quella carta... no. Tienila in mano.",
       "Lo so cosa stai per fare.",
       "Non farlo. Ti ho sempre guardato con rispetto.",
       "Il cuore mi batte nella pupilla.",
-      "Un solo colpo. Basta un solo colpo, vero?",
+      "Una fila sola. Basta una fila sola, vero?",
       "Posso cambiare. Posso guardare altrove.",
       "Chiudo gli occhi. Non funziona. Non mi chiudo."
     ],
@@ -97,9 +97,9 @@ window.SGUARDO_MORE_LINES = {
       ["Mi hai portato sull'orlo. Ora non so piu' scendere.", "Ho vinto, ma sono io quello in pezzi."]
     ],
     shop: [
-      "Compra pure. Le lenti non cambiano chi sei.",
+      "Scegli pure. I jolly non cambiano chi sei.",
       "L'Ottico mi conosce. Non fidarti di lui.",
-      "Occhiali nuovi, stesso sguardo.",
+      "Un jolly nuovo, stesso sguardo.",
       "Prenditi il tuo tempo. Io mi ricompongo.",
       "Scegli bene. Io intanto mi asciugo."
     ]
@@ -144,11 +144,11 @@ window.SGUARDO_MORE_LINES = {
       ["There. Now you see me. Is this what you wanted?", "I break into a thousand reflections.", "I'm not afraid anymore. Just cold."]
     ],
     beat: [
-      ["{c} is my favourite colour. Today.", "I blink. You waste time.", "One blink and I'm good as new. You, less so."],
-      ["{c}. I hold on to that.", "A blink. I count it, the way you count sheep.", "Tell me this blink is lighter."],
-      ["I stare at {c} the way you stare at a point so you don't fall.", "The heart beats. I blink. We agree.", "One more blink. One more question."],
-      ["{c} is fading. Or I am.", "Every time I blink, I lose a piece.", "Opening my eye costs more each time."],
-      ["{c}... it's the last thing I'm holding on to.", "I blink. Maybe to say goodbye.", "I don't know how many blinks I have left. You do."]
+      ["Second row. I've already forgotten the first.", "I blink. You waste time.", "The waiting cards were watching you. Did you notice?"],
+      ["One more row. I hold on to that.", "Two rows. I count them, the way you count sheep.", "Tell me this row is lighter."],
+      ["I stare at your cards the way you stare at a point so you don't fall.", "The heart beats. I blink. We agree.", "One more row. One more question."],
+      ["The first row is fading. Or I am.", "Every time I blink, I lose a piece.", "Opening my eye costs more each time."],
+      ["This last row is the last thing I'm holding on to.", "I blink. Maybe to say goodbye.", "I don't know how many rows I can take. You do."]
     ],
     noia: [
       ["A yawn. That's the most you can get.", "While you think, I age. On purpose."],
@@ -165,11 +165,11 @@ window.SGUARDO_MORE_LINES = {
       ["I'm one step from the dark. And the dark feels like home.", "I hold nothing back anymore. Not even myself."]
     ],
     fear: [
-      "That card... I see it. Put it down.",
+      "That card... no. Keep it in your hand.",
       "I know what you're about to do.",
       "Don't. I always looked at you with respect.",
       "My heart is beating in my pupil.",
-      "One hit. Just one hit, right?",
+      "One row. Just one row, right?",
       "I can change. I can look elsewhere.",
       "I close my eye. It doesn't work. I don't close."
     ],
@@ -198,9 +198,9 @@ window.SGUARDO_MORE_LINES = {
       ["You took me to the edge. Now I don't know how to get down.", "I won, but I'm the one in pieces."]
     ],
     shop: [
-      "Go on, buy. Lenses don't change who you are.",
+      "Go on, choose. Jokers don't change who you are.",
       "The Optician knows me. Don't trust him.",
-      "New glasses, same gaze.",
+      "A new joker, same gaze.",
       "Take your time. I'll pull myself together.",
       "Choose well. Meanwhile I dry my eye."
     ]

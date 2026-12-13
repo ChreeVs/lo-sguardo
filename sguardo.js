@@ -1112,6 +1112,7 @@
     const adds = sc.adds.map((x) => ` <span class="k-a" title="${esc(CARDS[x.id].name)}">+${x.v}</span>`).join('');
     return `<span class="rm ${cls || ''}"><span class="muted">${t('v8.somma', null, 'somma')}</span> <b class="rm-s">${sc.base}</b>${adds} <span class="muted">&times;</span> <b class="rm-m k-a">${sc.mult}</b> <span class="muted">=</span> <b class="k-t rt">${sc.total}</b></span>`;
   }
+  const slotH = { w: 0, h: 0, px: 0 };
   // La fila: 5 posti sopra la mano, con l'incastro in ogni spazio e il totale sotto
   function renderProgress() {
     renderIntent();
@@ -1143,6 +1144,11 @@
     }
     if (sl) {
       sl.innerHTML = html;
+      // altezza fissa: la fila non deve saltare quando i posti si riempiono
+      if (slotH.w !== window.innerWidth || slotH.h !== window.innerHeight) Object.assign(slotH, { w: window.innerWidth, h: window.innerHeight, px: 0 });
+      sl.style.minHeight = '';
+      slotH.px = Math.max(slotH.px, sl.offsetHeight);
+      sl.style.minHeight = slotH.px + 'px';
       sl.classList.toggle('full', G.row.length >= ROW_MAX);
       sl.classList.toggle('tut-off', !!tutCards);
     }
@@ -1289,7 +1295,7 @@
       const gap = 14;
       const need = n * (w + gap);
       const eb = el.end.getBoundingClientRect();
-      const avail = Math.min((el.hand.parentElement || el.hand).clientWidth - 24, window.innerWidth - 2 * ((eb.width || 110) + 44));
+      const avail = Math.min((el.hand.closest('.s-bottom') || document.body).clientWidth - 24, window.innerWidth - 2 * ((eb.width || 110) + 44));
       // e in altezza la mano non prende piu' di un quarto dello schermo (la fila e l'occhio stanno sopra)
       const hz = Math.min(1, need > avail ? avail / need : 1, (window.innerHeight * 0.26) / Math.max(1, fr.height));
       el.hand.style.setProperty('--hz', hz.toFixed(3));

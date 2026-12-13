@@ -3,9 +3,10 @@
    Tutto si spegne con l'impostazione "cinematiche"; "effetti ridotti" toglie lampi e immagini di un fotogramma.
 
    - Inizio seduta: buio, un respiro, poi la palpebra si apre e l'occhio ti sta gia' guardando
-   - Lucidita' bassa: occhietti negli angoli, battito che accelera, qualche parola che cambia per un attimo
-   - Rabbia piena: la pelle accanto all'occhio si crepa a caratteri e il secondo occhio si apre strappandola
-   - Vittoria: nella scena della carta c'e' sempre un dettaglio storto, e una ninna nanna stonata
+   - Seconda fila: la pelle accanto all'occhio si crepa a caratteri e il secondo occhio si apre strappandola
+   - Seconda fila che rischia di non bastare: occhietti negli angoli, battito che accelera, parole che cambiano
+   - Lacrima: nella scena della carta c'e' sempre un dettaglio storto, e una ninna nanna stonata
+   - Vittoria finale: l'occhio chiude la palpebra per sempre... per ora
    - Titolo: ogni tanto, per un solo fotogramma, un volto fatto di caratteri */
 (function () {
   'use strict';
@@ -129,7 +130,16 @@
       sprEngine.resize(SPR_COLS, SPR_ROWS, 0.566);
       const css = getComputedStyle(document.body);
       sprPal = [];
-      for (let k = 0; k < 16; k++) sprPal.push(css.getPropertyValue('--p' + k).trim() || '#ddd');
+      // da piccolo i colori si impastano: un po' piu' vivi e chiari
+      const vivid = (col) => {
+        const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(col);
+        if (!m) return col;
+        const [r, g, b] = m.slice(1).map((h) => parseInt(h, 16));
+        const avg = (r + g + b) / 3;
+        const f = (v) => Math.round(clamp((avg + (v - avg) * 1.5) * 1.18, 0, 255));
+        return `rgb(${f(r)},${f(g)},${f(b)})`;
+      };
+      for (let k = 0; k < 16; k++) sprPal.push(vivid(css.getPropertyValue('--p' + k).trim() || '#dddddd'));
     }
     const en = sprEngine;
     const ex = XP.EXPR[expr] || {};
@@ -155,7 +165,6 @@
     const c = cv.getContext('2d');
     c.font = `500 ${F}px "JetBrains Mono", Consolas, monospace`;
     c.textBaseline = 'top';
-    c.filter = 'saturate(1.6) brightness(1.2)'; // da piccolo i colori si impastano: un po' piu' vivi
     for (let r = 0; r < SPR_ROWS; r++) {
       const line = plain[r] || '';
       for (let k = 0; k < SPR_COLS; k++) {
@@ -215,8 +224,8 @@
     return true;
   }
 
-  /* ================= Lucidita' bassa ================= */
-  // Con 3 tacche o meno: negli angoli si aprono occhietti che ti guardano e spariscono,
+  /* ================= La seconda fila rischia di non bastare ================= */
+  // Negli angoli si aprono occhietti che ti guardano e spariscono,
   // il battito accelera e ogni tanto una parola delle scritte cambia per un attimo.
   const low = { cv: null, ctx: null, W: 0, H: 0, eyes: [], nextEye: 0, nextBeat: 0, nextWord: 0, on: false };
   const CREEPY = {
@@ -227,10 +236,10 @@
     7: ['sveglio', 'ascolta', 'ricorda'],
     8: ['ti vedo.', 'non vai.']
   };
+  // quanto e' in pericolo la seduta: 0 niente, 3 un po', 1 tanto (lo decide sguardo.js)
   function lowActive() {
     if (!on() || api.defeat() || api.sceneBusy()) return false;
-    const G = api.G();
-    return !!G && G.mode === 'play' && G.luc > 0 && G.luc <= 3;
+    return api.danger() > 0;
   }
   function lowStop() {
     if (low.cv) low.cv.remove();
@@ -279,14 +288,13 @@
   function lowTick() {
     if (!lowActive()) { if (low.cv) lowStop(); return; }
     const t = now();
-    const G = api.G();
     if (!low.cv) {
       Object.assign(low, canvas('cine-low', 3));
       low.nextEye = t + 0.6;
       low.nextBeat = t + 0.2;
       low.nextWord = t + rnd(2.5, 4);
     }
-    const lv = clamp(G.luc, 1, 3); // 1 = l'ultima tacca
+    const lv = clamp(api.danger(), 1, 3); // 1 = il pericolo piu' grande
     if (t >= low.nextBeat) { snd('pulse', 0.5 + (3 - lv) * 0.2); low.nextBeat = t + [0, 0.95, 1.35, 1.8][lv]; }
     if (t >= low.nextEye && low.eyes.length < 4 - lv + 1) { lowSpawn(t); low.nextEye = t + rnd(1.2, 3.2) * (0.5 + lv * 0.25); }
     if (t >= low.nextWord) { lowWord(); low.nextWord = t + rnd(4, 8) * (0.6 + lv * 0.2); }
@@ -305,7 +313,7 @@
     }
   }
 
-  /* ================= Rabbia piena ================= */
+  /* ================= Seconda fila: si apre il secondo occhio ================= */
   // La pelle accanto all'occhio si crepa a caratteri, poi si strappa e il secondo occhio si apre.
   // Ritorna dopo quanti ms aprire il secondo occhio (0 = cinematiche spente: fa tutto il gioco).
   const RIP_AT = 1.15;
@@ -507,6 +515,85 @@
     }
   }
 
+  /* ================= Vittoria finale ================= */
+  // Le lacrime, poi la palpebra si chiude piano e tutto diventa buio. "Ha chiuso gli occhi."
+  // "Per ora." E in un angolo un occhio si apre, ti guarda, si richiude. done() alla fine (o se la salti).
+  let finaleHold = false;
+  function finale(done) {
+    if (!on()) return 0;
+    const v = document.createElement('div');
+    v.className = 'cine-finale';
+    v.innerHTML = '<canvas></canvas><div class="cf-text"><div class="cf-a"></div><div class="cf-b"></div></div><div class="cf-skip"></div>';
+    v.querySelector('.cf-skip').textContent = 'clic o spazio per saltare';
+    document.body.appendChild(v);
+    const cv = v.querySelector('canvas');
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = innerWidth;
+    const H = innerHeight;
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const A = v.querySelector('.cf-a');
+    const B = v.querySelector('.cf-b');
+    const L1 = 'Ha chiuso gli occhi.';
+    const L2 = 'Per ora.';
+    const peek = { x: W * (Math.random() < 0.5 ? 0.16 : 0.84), y: H * (Math.random() < 0.5 ? 0.2 : 0.8) };
+    const T = { close: 2.0, dark: 4.4, l1: 4.8, l2: 6.6, peek: 7.5, shut: 9.0, end: 9.6 };
+    if (api.react) api.react('piange', 2.2);
+    finaleHold = true;
+    const t0 = now();
+    let over = false;
+    let lidSnd = false;
+    let peeped = false;
+    const end = () => {
+      if (over) return;
+      over = true;
+      removeEventListener('keydown', onKey, true);
+      const e = eye();
+      if (e) e.lidHold = 1;
+      v.classList.add('out');
+      setTimeout(() => v.remove(), 600);
+      if (done) done();
+    };
+    const onKey = (e) => { if ([' ', 'Enter', 'Escape'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); end(); } };
+    v.addEventListener('click', end);
+    addEventListener('keydown', onKey, true);
+    const tick = () => {
+      if (over) return;
+      const t = now() - t0;
+      const e = eye();
+      if (t >= T.close) {
+        if (!lidSnd) { lidSnd = true; snd('breath'); }
+        if (e) { e.noBlink = true; e.lidHold = Math.max(0.001, clamp((t - T.close) / (T.dark - T.close - 0.3), 0, 1)); }
+      }
+      v.style.setProperty('--dark', clamp((t - T.close - 0.6) / (T.dark - T.close), 0, 1).toFixed(3));
+      A.textContent = t >= T.l1 ? L1.slice(0, Math.floor((t - T.l1) * 16)) : '';
+      B.textContent = t >= T.l2 ? L2.slice(0, Math.floor((t - T.l2) * 7)) : '';
+      ctx.clearRect(0, 0, W, H);
+      if (t >= T.peek && t < T.shut + 0.4) {
+        if (!peeped) { peeped = true; snd('wet'); }
+        let open = clamp((t - T.peek) / 0.45, 0, 1);
+        if (t >= T.shut) open = clamp(1 - (t - T.shut) / 0.3, 0, 1);
+        const [dx, dy] = lookAt(peek.x, peek.y);
+        if (!drawEye(ctx, peek.x, peek.y, Math.min(320, W * 0.2), open, dx, dy, 1, 'visto')) smallEye(ctx, peek.x, peek.y, 18, open, dx, dy, 1);
+      }
+      if (t >= T.end) return end();
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    return Math.round(T.end * 1000);
+  }
+  // finita la partita vinta, la palpebra torna libera
+  function finaleTick() {
+    if (!finaleHold) return;
+    const G = api.G();
+    if (G && G.mode === 'victory') return;
+    finaleHold = false;
+    const e = eye();
+    if (e) { e.lidHold = 0; e.noBlink = false; }
+  }
+
   /* ================= Titolo: un volto per un solo fotogramma ================= */
   const FACE = [
     '        .:-=+**++=-:.        ',
@@ -548,7 +635,7 @@
   }
 
   function loop() {
-    try { if (api) { lowTick(); titleTick(); } } catch (e) { /* una cinematica non deve mai fermare il gioco */ }
+    try { if (api) { lowTick(); titleTick(); finaleTick(); } } catch (e) { /* una cinematica non deve mai fermare il gioco */ }
     requestAnimationFrame(loop);
   }
 
@@ -563,6 +650,8 @@
     drawEye,
     sessionStart,
     rage,
+    secondEye: rage,
+    finale,
     cardTwist,
     stopLow: lowStop
   };

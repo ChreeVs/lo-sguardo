@@ -70,7 +70,7 @@
     },
     shop: {
       title: 'L\'Ottico',
-      text: 'Ogni seduta vinta ti da\' <b>lacrime</b> (di piu\' se lo fai piangere in fretta). Tra una seduta e l\'altra le spendi dall\'Ottico: <b>carte nuove</b>, un <b>riposo</b> che ti ridà Lucidit&agrave;, e una carta da dimenticare. Passa sopra una carta per leggere cosa fa.'
+      text: 'Tra una seduta e l\'altra l\'Ottico ti offre <b>tre jolly</b>, uno per famiglia: ne scegli uno. Resta attivo accanto all\'occhio, in alto a destra, e <b>non occupa posti</b> nella fila. Puoi averne fino a tre, tutti diversi. Passa sopra un jolly per leggere cosa fa.'
     }
   };
   // Nome della famiglia per le frasi ("i tuoi Ricordi")
@@ -493,11 +493,11 @@
       ['Ecco... e\' questo che c\'era dietro?', 'Mi rompo... e non e\' cosi\' terribile.', 'Fa male... e stavolta non ho voglia di fingere il contrario.']
     ],
     beat: [
-      ['Guardo il colore {c}. Lo scelgo io. Scelgo sempre io.', 'Sbatto le palpebre ogni tanto. Mi tiene umido.', 'Mi piace la mia iride. Mi ricorda che sono qualcuno.', 'Il colore {c}. Mi da\' sicurezza, non chiedermi perche\'.'],
-      ['Guardo il colore {c}. Almeno quello lo controllo.', 'Un graffio. Ho imparato a non farli vedere.', 'Ancora qui. Perche\' resti? Cosa cerchi?'],
-      ['Guardo il colore {c}. Era il colore di qualcosa, una volta.', 'Ogni battito pesa di piu\'. Non era cosi\' prima.', 'Mi chiedo da quanto tempo non chiudo gli occhi.'],
-      ['Il colore {c}... fisso il colore {c} per non pensare.', 'Respira, occhio. Ti hanno insegnato a respirare?', 'Se mi chiudo, mi dimentichi?'],
-      ['Non riesco a smettere di guardare il colore {c}. Ne\' te.', 'Un altro battito. Forse l\'ultimo. Forse va bene.', 'Ho sempre avuto paura di essere visto. Eccomi.']
+      ['La seconda fila. Fammi vedere cosa ti sei tenuto.', 'Due carte tenute da parte. Pensavi che non le avessi viste?', 'Cinque carte nuove. Le conosco gia\' tutte.', 'Seconda fila. Io non ho fretta.'],
+      ['Ultima fila. Ultima occasione di guardarmi bene.', 'Quelle due che hai tenuto... le ho contate anch\'io.', 'Ancora qui. Perche\' resti? Cosa cerchi?'],
+      ['Seconda fila. Non ce n\'e\' una terza.', 'Ogni fila pesa di piu\'. Non era cosi\' prima.', 'Mi chiedo da quanto tempo non chiudo gli occhi.'],
+      ['Ancora una fila e poi basta. Per tutti e due.', 'Respira, occhio. Ti hanno insegnato a respirare?', 'Se mi chiudo, mi dimentichi?'],
+      ['Un\'altra fila. Forse l\'ultima che sopporto.', 'Non riesco a smettere di guardarti. Neanche adesso.', 'Ho sempre avuto paura di essere visto. Eccomi.']
     ],
     noia: [
       ['Che noia. Pensavo saresti stato diverso.', 'Zzz... scusa, ero in un\'altra seduta.', 'Mi annoi. Ed e\' piu\' comodo cosi\'.'],
@@ -654,7 +654,7 @@
       'Avanti e indietro. Come i tuoi pensieri.',
       'Mettile in fila come vuoi. Io le leggo lo stesso.'
     ],
-    shop: ['L\'Ottico. Vai pure a comprarti occhi migliori.', 'Ti aspetto. Ho tempo. Ho sempre tempo per aspettare.']
+    shop: ['L\'Ottico. Scegli pure: ti guardo lo stesso.', 'Ti aspetto. Ho tempo. Ho sempre tempo per aspettare.']
   };
 
   function addLines(base, more) {
@@ -1670,9 +1670,9 @@
       b.innerHTML = `<h2>${t('won.title')}</h2>
         <p>${t('v8.won', { n: G.seduta, p: G.emo.t, s: G.target }, `L'occhio ha pianto alla seduta <b>${G.seduta}</b>: <b class="k-t">${G.emo.t}</b> punti su ${G.target}.`)}</p>
         <p class="muted">${last ? t('v8.wonLast', null, 'Era l\'ultima seduta.') : G.jolly.length < S.JOLLY_MAX ? t('v8.wonNext', null, 'L\'Ottico ti aspetta con tre jolly: ne scegli uno.') : ''}</p>
-        <div class="btn-row">${btn('continue', last ? t('common.next') : G.jolly.length < S.JOLLY_MAX ? t('won.shop') : t('common.next'), true)}</div>`;
+        <div class="btn-row">${btn('continue', last ? t('v8.end', null, 'Avanti') : G.jolly.length < S.JOLLY_MAX ? t('won.shop') : t('common.next'), true)}</div>`;
     } else if (kind === 'victory') {
-      b.innerHTML = `<div class="tag-new">${t('v8.vic.tag', null, 'quattro lacrime')}</div><h2>${t('v8.vic.t', null, 'L\'OCCHIO E\' VINTO')}</h2>
+      b.innerHTML = `<div class="tag-new">${t('v8.vic.tag', null, 'quattro lacrime')}</div><h2>${t('v8.vic.t', null, 'Ha chiuso gli occhi.')}</h2>
         <p>${t('v8.vic', null, 'Hai fatto piangere l\'occhio in tutte e quattro le sedute.')}</p>
         <p class="muted">${t('v8.vic.j', null, 'I tuoi jolly')}: ${G.jolly.map((id) => `<b class="k-a">${esc(CARDS[id].name)}</b>`).join(', ') || '-'}</p>
         ${runSummaryHtml()}
@@ -2474,9 +2474,14 @@
         sfx.shuffle();
         if (eye) eye.triggerBlink(false, false);
         eyeScan(0.2);
-        banner(t('v8.fila2', null, 'SECONDA FILA'), t('v8.fila2sub', { n: R.left(G) }, 'le due che hai tenuto e le cinque in attesa &middot; mancano ' + R.left(G)), 'event', 2.2);
+        // con le cinematiche: la pelle si crepa e si apre il secondo occhio, che resta per tutta la fila
+        if (cine) { const ripMs = cine.secondEye(freeRect); if (ripMs) setTimeout(() => { if (G && G.mode === 'play' && G.fila === S.FILE) openTwin(3600); }, ripMs); }
+        banner(t('v8.fila2', null, 'SECONDA FILA'), t('v8.fila2sub', { n: R.left(G) }, 'le due che hai tenuto e le cinque in attesa · mancano ' + R.left(G)), 'event', 2.2);
         if (Math.random() < 0.6) say('beat');
       } else if (kind === 'victory') {
+        // con le cinematiche: chiude gli occhi... per ora. La finestra aspetta la fine della scena
+        const fin = cine ? cine.finale(() => { holdModal = false; busy = false; update(); }) : 0;
+        if (fin) { holdModal = true; busy = true; renderModal(); }
         if (eye) { eye.triggerTear(); eye.triggerTear(); }
         tearRain(24, 110);
         sfx.win();
@@ -4280,7 +4285,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
   if (window.Cine) {
     cine = window.Cine.init({
       sfx, react, on: sceneOn, calm: () => !!eyeSet.calm, eye: () => eye, G: () => G,
-      defeat: () => defeat, sceneBusy: () => !!scene || !!cinema
+      defeat: () => defeat, sceneBusy: () => !!scene || !!cinema,
+      // la seconda fila rischia di non bastare: 3 un po', 2 parecchio, 1 tanto
+      danger: () => (lastStand() ? (R.progress(G) < 0.2 ? 1 : R.progress(G) < 0.3 ? 2 : 3) : 0)
     });
   }
   window.Sguardo = { R, regole: S, simulate: S.simulate, store, react, say, speech, achieve, get G() { return G; } };

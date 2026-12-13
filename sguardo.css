@@ -1794,3 +1794,11 @@ body.is-dragging .s-slots .slot-ph::after { border-color: rgba(242, 184, 75, 0.4
 }
 /* la scheda delle carte: sempre a destra, centrata in verticale */
 .card-tip.right-mid { max-width: 30ch; }
+/* vittoria finale: buio, due frasi e un occhio che si apre in un angolo */
+.cine-finale { position: fixed; inset: 0; z-index: 88; cursor: pointer; background: rgba(0, 0, 0, var(--dark, 0)); transition: opacity 0.6s ease; }
+.cine-finale.out { opacity: 0; pointer-events: none; }
+.cine-finale canvas { position: absolute; inset: 0; width: 100vw; height: 100vh; }
+.cine-finale .cf-text { position: absolute; left: 0; right: 0; top: 44%; text-align: center; font-family: var(--mono); color: #d9d2c4; letter-spacing: 0.08em; }
+.cine-finale .cf-a { font-size: 26px; min-height: 1.3em; }
+.cine-finale .cf-b { font-size: 18px; min-height: 1.3em; margin-top: 14px; color: #c0394f; letter-spacing: 0.3em; }
+.cine-finale .cf-skip { position: absolute; right: 22px; bottom: 16px; font-size: 12px; letter-spacing: 0.12em; color: rgba(160, 150, 140, 0.45); }

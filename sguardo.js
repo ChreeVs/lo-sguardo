@@ -1023,57 +1023,42 @@
   function renderBeatsBig() {
     const box = $('beats-big');
     if (!box) return;
-    if (!G || G.mode !== 'play') { box.innerHTML = ''; box.className = 'beats-big'; if ($('luc-bar')) $('luc-bar').innerHTML = ''; document.body.classList.remove('low-luc'); return; }
+    if (!G || G.mode !== 'play') { box.innerHTML = ''; box.className = 'beats-big'; renderJollyBox(); document.body.classList.remove('low-luc'); return; }
     const pv = previewEff();
-    const low = G.luc <= 3;
     const left = R.left(G);
     const cut = pv ? Math.min(pv.pts, left) : 0;
-    box.className = 'beats-big sg-box' + (low ? ' last' : '');
-    document.body.classList.toggle('low-luc', low);
-    const rNow = G.emo.r;
-    const rNext = pv ? pv.rage : rNow;
-    box.innerHTML = `<div class="sg-line" tabindex="0" data-tip="${esc(t('v7.sg.tip', null, 'Lo Sguardo dell\'occhio. I punti della fila lo fanno scendere: a zero piange e vinci la seduta.'))}">
+    box.className = 'beats-big sg-box';
+    document.body.classList.remove('low-luc');
+    const dots = (n, max, cls) => Array.from({ length: max }, (_, i) => `<b class="${i < n ? cls : 'off'}">${i < n ? '\u25CF' : '\u25CB'}</b>`).join(' ');
+    let state = '';
+    if (pv && G.row.length === ROW_MAX) {
+      if (pv.win) state = `<span class="emo-v k-t warn">${t('v3.t.win', null, 'piange!')}</span>`;
+      else if (G.fila === S.FILE) state = `<span class="emo-v k-r warn">${t('v8.short', { n: left - pv.pts }, 'mancano ' + (left - pv.pts))}</span>`;
+    }
+    box.innerHTML = `<div class="sg-line" tabindex="0" data-tip="${esc(t('v8.sg.tip', { n: G.target }, 'Lo Sguardo dell\'occhio: la soglia della seduta (' + G.target + '). I punti delle due file lo fanno scendere: a zero piange e vinci la seduta.'))}">
         <span class="bb-label k-t">${esc(EMO_NAME.t())}</span><pre class="sg-bar">${sguardoBarHtml(left, cut, G.target, 30)}</pre>
         <span class="sg-v k-t">${left}${cut ? ` <b class="ghost">-${cut}</b>` : ''}</span></div>
-      <div class="rg-line" tabindex="0" data-tip="${esc(t('v7.r.tip', null, 'La Rabbia sale di 1 per ogni carta rossa e di 1 da sola a fine turno (piu\' in fretta se la seduta dura tanto). Piena: l\'occhio ti colpisce e si sfoga.'))}">
-        <span class="bb-label k-r">${esc(EMO_NAME.r())}</span><pre class="rg-bar">${rageBarHtml(rNow, rNext)}</pre>${rageCountdown(pv)}</div>`;
-    // la Lucidita' in alto a destra
+      <div class="rg-line fl-line" tabindex="0" data-tip="${esc(t('v8.fila.tip', null, 'Due file per seduta: la prima con le carte della mano, la seconda con le due che tieni e le cinque in attesa.'))}">
+        <span class="bb-label">${t('v8.fila', null, 'fila')}</span><span class="fl-dots">${dots(G.fila, S.FILE, 'k-t')}</span>
+        <span class="bb-label">${t('v8.seduta', null, 'seduta')}</span><span class="fl-dots">${dots(G.seduta, S.SEDUTE, 'k-a')}</span>${state}</div>`;
+    renderJollyBox();
+  }
+  // In alto a destra, accanto all'occhio: i jolly attivi (al massimo 3)
+  function renderJollyBox() {
     const lb = $('luc-bar');
-    if (lb) {
-      lb.className = 'luc-bar' + (low ? ' last' : '');
-      const dmg = pv ? pv.dmg : 0;
-      const tip = dmg ? t('v7.hitTip', null, 'Con questa fila la Rabbia si riempie: le tacche rosse sono quelle che l\'occhio ti togliera\'.') : t('v3.safeTip', null, 'A fine turno l\'occhio non ti colpira\'.');
-      lb.innerHTML = `<span class="lb-label">${t('v3.luc', null, 'la tua lucidit&agrave;')}</span><pre class="lb-bar" tabindex="0" data-tip="${esc(tip)}">${lucBarHtml(G.luc, pv ? pv.luc - G.luc : 0, dmg)}</pre>`;
+    if (!lb) return;
+    if (!G || (G.mode !== 'play' && G.mode !== 'shop')) { lb.innerHTML = ''; lb.className = 'luc-bar'; return; }
+    lb.className = 'luc-bar jolly-box';
+    const pv = G.mode === 'play' ? R.attackOf(G).sc : null;
+    const on = new Set(pv ? pv.adds.concat(pv.mults).map((x) => x.id) : []);
+    const slots = [];
+    for (let i = 0; i < S.JOLLY_MAX; i++) {
+      const id = G.jolly[i];
+      if (!id) { slots.push(`<div class="jb-slot empty">${t('v8.jfree', null, 'jolly')}</div>`); continue; }
+      const d = CARDS[id];
+      slots.push(`<div class="jb-slot k-a${on.has(id) ? ' on' : ''}" tabindex="0" data-jolly="${id}"><b>${esc(KINDS[d.kind].sym)} ${esc(d.name)}</b><span>${esc(d.hint)}</span></div>`);
     }
-  }
-  // Barra della Lucidita': gialla = ce l'hai, = = cambierebbe con la fila, rossa lampeggiante = il colpo di fine turno
-  function lucBarHtml(val, ghost, dmg) {
-    const max = LUC_MAX;
-    const cw = Math.max(1, Math.floor(31 / max) - 1);
-    const ch = (c) => c.repeat(cw);
-    const next = clamp(val + ghost, 0, max);
-    const hitFrom = Math.max(0, next - dmg);
-    let html = '';
-    for (let i = 0; i < max; i++) {
-      if (i < next && i >= hitFrom) html += `<b class="hit">${ch('█')}</b>`;
-      else if (i < Math.min(val, next)) html += `<b class="k-a">${ch('█')}</b>`;
-      else if (i < next) html += `<b class="ghost">${ch('▓')}</b>`;
-      else if (i < val) html += `<s class="gone">${ch('▒')}</s>`;
-      else html += `<i>${ch('░')}</i>`;
-    }
-    return html;
-  }
-  // Quanto manca al colpo: la Rabbia e' il conto alla rovescia
-  function rageCountdown(pv) {
-    if (!pv) return '';
-    if (pv.win) return `<span class="emo-v k-t warn">${t('v3.t.win', null, 'piange!')}</span>`;
-    if (pv.boom) {
-      const fatal = pv.luc - pv.dmg <= 0;
-      return `<span class="emo-v k-r warn">${fatal ? t('v5.fatal', null, 'colpo fatale!') : t('v5.boomNow3', { n: pv.dmg }, 'colpo a fine turno -' + pv.dmg)}</span>`;
-    }
-    if (pv.safe) return `<span class="emo-v k-v warn">${t('v7.safe', null, 'piena, ma non colpisce')}</span>`;
-    const n = R.turnsToBoom(G, pv.sc);
-    return `<span class="emo-v k-r">${t('v5.boomIn2', { n }, `colpo tra ${n}`)}</span>`;
+    lb.innerHTML = `<span class="lb-label">${t('v8.jolly.h', null, 'jolly attivi')}</span><div class="jb-row">${slots.join('')}</div>`;
   }
   function nextAttack(pv) { return pv || (G ? R.attackOf(G) : { id: 'osserva', dmg: 0 }); }
 
@@ -1090,11 +1075,10 @@
     if (!G) { el.stats.innerHTML = ''; return; }
     const rec = store.get('record', 0);
     const parts = [
-      `${t('stat.session')} <b>${G.seduta}</b>`,
-      `${t('stat.record')} <b>${Math.max(rec, G.seduta)}</b>`,
-      `${t('v3.turn', null, 'turno')} <b>${G.turno || 1}</b>`
+      `${t('stat.session')} <b>${G.seduta}</b>/${S.SEDUTE}`,
+      `${t('v8.soglia', null, 'soglia')} <b>${G.target}</b>`,
+      `${t('stat.record')} <b>${Math.max(rec, G.seduta)}</b>`
     ];
-    if (R.has(G, 'shop') || G.lacrime > 0) parts.push(`${t('stat.tears')} <b class="k-c">~${G.lacrime}</b>`);
     el.stats.innerHTML = parts.map((x) => `<div>${x}</div>`).join('');
   }
 
@@ -1105,7 +1089,7 @@
     if (box) { box.innerHTML = ''; box.className = 's-intent'; }
   }
 
-  // Anteprima della fine del turno: con la fila di adesso, piu' la carta sotto il mouse (se c'e' posto)
+  // Anteprima: la fila di adesso, piu' la carta sotto il mouse (se c'e' posto)
   function previewEff() {
     if (!G || G.mode !== 'play') return null;
     const c = hoverIdx >= 0 && !busy ? G.hand[hoverIdx] : null;
@@ -1113,21 +1097,25 @@
     return R.attackOf(G, row);
   }
   const heartsTxt = (n) => '<3'.repeat(Math.max(0, n));
-
-  // Cosa fa un jolly nella fila (scritto corto sopra il suo posto)
-  const JLAB = {
-    foto: 'x2 &rarr;', eco: '', album: 'blu +2', verita: 'rossi +3', insulto: 'fila x2', urlo: 'rossi x2', frecciata: '+4 &rarr;',
-    pacca: 'Rabbia -2', carezza: 'Rabbia -3', ninna: 'rossi calmi', silenzio: 'Rabbia 0', bugia: 'niente colpo',
-    respiro: '+2 lucidit&agrave;', promessa: 'colpo -2', infanzia: 'x+1 &rarr;', sussurro: 'colore &rarr;',
-    diario: '+2 carte', ombra: 'mano nuova', distrazione: '+2 carte dopo'
-  };
+  const LINK_NAME = { passo: () => t('v8.passo', null, 'passo'), coppia: () => t('v8.coppia', null, 'coppia'), bugia: () => CARDS.bugia.name, distrazione: () => CARDS.distrazione.name };
   // Il posto vuoto della fila ha la stessa forma di una carta (invisibile), con il numero del posto
   let slotBackHtml = '';
   function slotBack() {
     if (!slotBackHtml) slotBackHtml = backArtHtml() + '<span class="inf">&nbsp;</span>';
     return slotBackHtml;
   }
-  // La fila: 5 posti sopra la mano. Sopra ogni carta: moltiplicatore e punti
+  // lo spazio fra due posti: l'incastro (+1 passo, +2 coppia) o 0
+  function gapHtml(sp, i, ghost) {
+    if (sp === undefined) return `<div class="sl-gap none" data-gap="${i}"><b>&nbsp;</b></div>`;
+    if (!sp) return `<div class="sl-gap zero${ghost ? ' ghost' : ''}" data-gap="${i}"><b>0</b></div>`;
+    return `<div class="sl-gap k-${sp.k}${ghost ? ' ghost' : ''}" data-gap="${i}"><b>+${sp.v}</b><small>${esc(LINK_NAME[sp.k]())}</small></div>`;
+  }
+  // il conto della fila: somma x moltiplicatore = punti
+  function rowMathHtml(sc, cls) {
+    const adds = sc.adds.map((x) => ` <span class="k-a" title="${esc(CARDS[x.id].name)}">+${x.v}</span>`).join('');
+    return `<span class="rm ${cls || ''}"><span class="muted">${t('v8.somma', null, 'somma')}</span> <b class="rm-s">${sc.base}</b>${adds} <span class="muted">&times;</span> <b class="rm-m k-a">${sc.mult}</b> <span class="muted">=</span> <b class="k-t rt">${sc.total}</b></span>`;
+  }
+  // La fila: 5 posti sopra la mano, con l'incastro in ogni spazio e il totale sotto
   function renderProgress() {
     renderIntent();
     const sl = $('slots');
@@ -1142,21 +1130,17 @@
     const a = R.attackOf(G);
     const sc = a.sc;
     const pv = previewEff();
-    const add = pv && hoverIdx >= 0 && G.row.length < ROW_MAX ? pv.pts - a.pts : null;
+    const hovering = pv && hoverIdx >= 0 && G.row.length < ROW_MAX;
+    const sp = hovering ? pv.sc.spaces : sc.spaces;
     const tutCards = tut.active ? tut.allowed() : null;
     let html = '';
     for (let i = 0; i < ROW_MAX; i++) {
       const c = G.row[i];
+      if (i > 0) html += gapHtml(sp[i - 1], i - 1, hovering && i === G.row.length);
       if (c) {
-        const e = sc.list[i];
-        let lab;
-        if (e.numeric) lab = `<span class="sl-tag k-${COL_K[e.color]}"><span class="sl-m">x${e.mult}</span><b class="sl-p">${e.pts}</b></span>`;
-        else if (e.pts) lab = `<span class="sl-tag k-a"><span class="sl-m">eco</span><b class="sl-p">${e.pts}</b></span>`;
-        else lab = `<span class="sl-tag k-a sl-j">${JLAB[c.id] || '*'}</span>`;
-        const cls = ['in-row', c.lock ? 'locked' : '', e.numeric && e.color !== def(c).fam ? 'turned k-turn-' + COL_K[e.color] : ''];
-        html += `<div class="slot filled" data-slot="${i}">${cardHtml(c, { cls, data: `data-row="${i}"`, preview: lab, previewHtml: true })}</div>`;
+        html += `<div class="slot filled" data-slot="${i}">${cardHtml(c, { cls: ['in-row'], data: `data-row="${i}"`, preview: '&nbsp;', previewHtml: true })}</div>`;
       } else {
-        const ghost = i === G.row.length && add != null ? `<span class="sl-tag sl-ghost"><b class="sl-p">+${add}</b></span>` : '';
+        const ghost = i === G.row.length && hovering ? `<span class="sl-tag sl-ghost"><b class="sl-p">${pv.pts}</b></span>` : '';
         html += `<div class="slot empty" data-slot="${i}"><div class="card slot-ph"><div class="pv">${ghost || '&nbsp;'}</div><pre class="tarot">${slotBack()}</pre><span class="slot-n">${i + 1}</span></div></div>`;
       }
     }
@@ -1165,17 +1149,17 @@
       sl.classList.toggle('full', G.row.length >= ROW_MAX);
       sl.classList.toggle('tut-off', !!tutCards);
     }
-    // sotto la fila: il totale e cosa succede alla Rabbia
+    // sotto la fila: il conto e quanto manca alla soglia
     const parts = [];
     if (G.row.length) {
-      parts.push(`<span class="muted">${t('v7.row', null, 'fila')}</span> <b class="k-t rt">${a.pts}</b>`);
-      if (sc.zero) parts.push(`<span class="k-r">${t('v7.rageZero', null, 'Rabbia a 0')}</span>`);
-      else if (sc.rage) parts.push(`<span class="k-r">${EMO_NAME.r()} ${sc.rage > 0 ? '+' : ''}${sc.rage}</span>`);
-      if (sc.luc) parts.push(`<span class="k-a">+${heartsTxt(sc.luc)}</span>`);
-      for (const k of sc.bonds) parts.push(`<b class="k-a">${esc(COMBOS[k].name)}</b>`);
+      parts.push(rowMathHtml(sc));
+      for (const m of sc.mults) parts.push(`<span class="k-a">${esc(CARDS[m.id].name)} +${m.v}</span>`);
+      if (G.fila === 2) parts.push(`<span class="muted">${t('v8.tot', null, 'seduta')}</span> <b class="k-t">${G.emo.t + sc.total}</b><span class="muted">/${G.target}</span>`);
       if (a.win) parts.push(`<b class="k-t warn">${t('v3.t.win', null, 'piange!')}</b>`);
+    } else {
+      parts.push(`<span class="muted">${G.fila === 1 ? t('v8.hint1', null, 'fila 1: metti 5 carte della mano') : t('v8.hint2', { n: G.emo.t }, 'fila 2: hai gi&agrave; ' + G.emo.t + ' punti. Usa le due che hai tenuto e le cinque in attesa')}</span>`);
     }
-    el.bar.innerHTML = `<div class="row-total">${parts.join(' &middot; ') || '&nbsp;'}</div>`;
+    el.bar.innerHTML = `<div class="row-total">${parts.join(' &middot; ')}</div>`;
     el.rules.innerHTML = '';
   }
   const EMO_NAME = { t: () => t('v7.sg', null, 'Sguardo'), r: () => t('emo.r', null, 'Rabbia'), p: () => t('emo.p', null, 'Paura') };
@@ -1201,12 +1185,10 @@
     let lastS = G.seduta;
     for (const e of past) {
       if (e.s !== lastS) { lines.push(`<div class="lg-sep">${t('v5.log.sed', { n: e.s }, 'seduta ' + e.s)}</div>`); lastS = e.s; }
-      const combos = (e.combos || []).map((k) => COMBOS[k] ? ` <span class="k-a">${esc(COMBOS[k].name)}</span>` : '').join('');
       let ev = '';
       if (e.ev === 'win') ev = ` <span class="k-t">${t('v5.log.win', null, 'piange')}</span>`;
-      else if (e.ev === 'boom') ev = ` <span class="k-r">${t('v5.log.boom', null, 'colpo')} -${e.dmg || 0}</span>`;
-      else if (e.ev === 'safe') ev = ` <span class="k-v">${t('v7.log.safe', null, 'non colpisce')}</span>`;
-      lines.push(`<div class="lg-row"><span class="lg-n">${t('v5.log.turn', { n: e.n }, 'turno ' + e.n)}</span> ${e.ids.length ? logCards(e.ids) : '<i>-</i>'}${e.pts ? ` <b class="k-t">-${e.pts}</b>` : ''}${combos}${ev}</div>`);
+      else if (e.ev === 'lost') ev = ` <span class="k-r">${t('v8.log.lost', null, 'soglia mancata')}</span>`;
+      lines.push(`<div class="lg-row"><span class="lg-n">${t('v8.log.fila', { n: e.n }, 'fila ' + e.n)}</span> ${e.ids.length ? logCards(e.ids) : '<i>-</i>'} <span class="muted">${e.sum}&times;${e.mult}</span> <b class="k-t">${e.pts}</b>${ev}</div>`);
     }
     if (!lines.length) lines.push(`<div class="lg-row"><i class="muted">${t('v7.log.none', null, 'ancora niente')}</i></div>`);
     el.row.innerHTML = `<div class="lg">${lines.join('')}</div>`;
@@ -1217,27 +1199,29 @@
   function cardTipHtml(c, where) {
     const d = def(c);
     let html = `<div class="tip-name k-${cardColor(c)}">${esc(d.name)}${d.num ? ` <span class="muted">${d.num}</span>` : ''}</div>`;
-    html += `<div class="tip-fx">${esc(d.desc)}</div>`;
-    if (d.kind && KINDS[d.kind]) html += `<div class="tip-ex muted">${esc(t('v7.jolly', null, 'Jolly'))} :: ${esc(KINDS[d.kind].name)}${d.bond ? ` &middot; ${esc(t('v3.bond', null, 'legame'))}: ${esc(COMBOS[d.bond].name)} (${esc(COMBOS[d.bond].cards.filter((x) => x !== c.id).map((x) => CARDS[x].name).join(''))})` : ''}</div>`;
-    if (!G || G.mode !== 'play') return html;
-    if (where === 'hand') {
+    if (!d.num) html += `<div class="tip-fx">${esc(d.desc)}</div>`;
+    if (d.kind && KINDS[d.kind]) html += `<div class="tip-ex muted">${esc(t('v7.jolly', null, 'Jolly'))} :: ${esc(KINDS[d.kind].name)}</div>`;
+    if (!G || G.mode !== 'play' || !d.num) return html;
+    if (where === 'wait') {
+      html += `<div class="tip-ex muted">${esc(t('v8.waitTip', null, 'In attesa: la puoi usare solo nella seconda fila, insieme alle due carte che tieni.'))}</div>`;
+    } else if (where === 'hand') {
       if (G.row.length >= ROW_MAX) {
         html += `<div class="tip-pts muted">${esc(t('v7.full', null, 'La fila e\' piena: trascinala su una carta della fila per scambiarle.'))}</div>`;
       } else {
         const a0 = R.attackOf(G);
         const a1 = R.attackOf(G, G.row.concat([c]));
+        const sp = a1.sc.spaces[G.row.length - 1];
         const parts = [`<b class="k-t">${a1.pts - a0.pts >= 0 ? '+' : ''}${a1.pts - a0.pts}</b>`];
-        const dr = a1.sc.zero ? -G.emo.r : a1.sc.rage - a0.sc.rage;
-        if (dr) parts.push(`<b class="k-r">${EMO_NAME.r()} ${dr > 0 ? '+' : ''}${dr}</b>`);
-        for (const k of a1.sc.bonds) if (!a0.sc.bonds.includes(k)) parts.push(`<b class="k-a">${esc(t('v3.bond', null, 'legame'))}: ${esc(COMBOS[k].name)}</b>`);
+        if (sp) parts.push(`<b class="k-a">${esc(LINK_NAME[sp.k]())} +${sp.v}</b>`);
         if (a1.win) parts.push(`<b class="k-t">${esc(t('v3.t.win', null, 'piange!'))}</b>`);
         html += `<div class="tip-pts"><i>${esc(t('v7.atEnd', null, 'in fondo alla fila'))}</i> ${parts.join(' &middot; ')}</div>`;
       }
     } else if (where === 'row') {
       const i = G.row.indexOf(c);
-      const e = R.score(G, G.row).list[i];
-      if (e && e.numeric) html += `<div class="tip-pts"><i>${esc(t('v7.here', null, 'in questo posto'))}</i> ${e.val} x${e.mult} = <b class="k-t">${e.pts}</b></div>`;
-      html += `<div class="tip-ex muted">${esc(c.lock ? t('v7.locked', null, 'Ha gia\' agito: resta nella fila.') : t('v7.take', null, 'Clic per riprenderla in mano, trascinala per cambiarle posto.'))}</div>`;
+      const sc = R.attackOf(G).sc;
+      const near = [sc.spaces[i - 1], sc.spaces[i]].filter(Boolean).map((sp) => `${esc(LINK_NAME[sp.k]())} +${sp.v}`);
+      if (near.length) html += `<div class="tip-pts"><i>${esc(t('v7.here', null, 'in questo posto'))}</i> <b class="k-a">${near.join(' &middot; ')}</b></div>`;
+      html += `<div class="tip-ex muted">${esc(t('v7.take', null, 'Clic per riprenderla in mano, trascinala per cambiarle posto.'))}</div>`;
     }
     return html;
   }
@@ -1294,8 +1278,9 @@
       let fan = '';
       if (drawn) { cls.push('drawn'); fan += `--fd:${(fresh++ * 0.07).toFixed(2)}s`; }
       return cardHtml(c, { cls, style: fan, data: `data-hand="${i}"`, preview, previewHtml: true });
-    }).join('');
-    prevHand = new Set(G.hand.map((c) => c.uid));
+    }).join('') + (G.wait && G.wait.length ? `<div class="wait-sep"><span>${t('v8.wait', null, 'in attesa')}</span><small>${t('v8.wait2', null, 'per la fila 2')}</small></div>`
+      + G.wait.map((c, i) => cardHtml(c, { cls: ['waiting', prevHand.has(c.uid) ? '' : 'drawn'], data: `data-wait="${i}"`, preview: '&nbsp;', previewHtml: true })).join('') : '');
+    prevHand = new Set(G.hand.concat(G.wait || []).map((c) => c.uid));
     // la carta mostra il dorso, si gira a meta' animazione
     const back = backArtHtml();
     el.hand.querySelectorAll('.card.drawn').forEach((n) => {
@@ -1309,19 +1294,21 @@
     });
     const first = el.hand.firstElementChild;
     if (first) {
-      const n = G.hand.length;
+      // sempre la stessa grandezza: le 7 carte (mano + fila) e le 5 in attesa, un po' piu' piccole
+      const n = S.HAND + S.WAIT * 0.85 + 0.7;
       // niente sovrapposizioni: se non ci stanno, le carte si rimpiccioliscono tutte insieme
       el.hand.style.setProperty('--hz', '1');
       const fr = first.getBoundingClientRect();
       const w = fr.width;
       const gap = 14;
       const need = n * (w + gap);
-      const avail = (el.hand.parentElement || el.hand).clientWidth - 24;
+      const eb = el.end.getBoundingClientRect();
+      const avail = Math.min((el.hand.parentElement || el.hand).clientWidth - 24, window.innerWidth - 2 * ((eb.width || 110) + 28));
       // e in altezza la mano non prende piu' di un quarto dello schermo (la fila e l'occhio stanno sopra)
       const hz = Math.min(1, need > avail ? avail / need : 1, (window.innerHeight * 0.26) / Math.max(1, fr.height));
       el.hand.style.setProperty('--hz', hz.toFixed(3));
     }
-    el.piles.textContent = t('piles', { d: G.drawPile.length, s: G.discard.length, c: G.deck.length });
+    el.piles.textContent = '';
     requestAnimationFrame(drawBondThreads);
     clearTimeout(threadTimer);
     threadTimer = setTimeout(drawBondThreads, 750);
@@ -1607,6 +1594,7 @@
       if (G.mode === 'won') kind = 'won';
       else if (G.mode === 'shop') kind = 'shop';
       else if (G.mode === 'lost') kind = 'lost';
+      else if (G.mode === 'victory') kind = 'victory';
     }
     document.body.classList.toggle('title-screen', kind === 'title' && !G);
     document.body.classList.toggle('setup-screen', kind === 'setup' && !G);
@@ -1692,47 +1680,29 @@
         ${G.boss && modal.feature === 'boss' ? `<p><b>${BOSSES[G.boss].name}:</b> ${BOSSES[G.boss].desc}</p>` : ''}
         <div class="btn-row">${btn('close-news', t('news.ok'), true)}${btn('help-off', t('news.hide'))}</div>`;
     } else if (kind === 'won') {
+      const last = G.seduta >= S.SEDUTE;
       b.innerHTML = `<h2>${t('won.title')}</h2>
-        <p>${t('v3.won2', { n: G.seduta, r: G.reward, k: G.turno, h: G.healed }, `L'occhio ha pianto alla seduta <b>${G.seduta}</b>, al turno ${G.turno}. Prendi <b class="k-c">~${G.reward}</b> lacrime${G.healed ? ` e recuperi <b class="k-a">${heartsTxt(G.healed)}</b> di Lucidit&agrave;` : ''}.`)}</p>
-        <div class="btn-row">${btn('continue', G.seduta + 1 >= FEATURES.shop ? t('won.shop') : t('common.next'), true)}</div>`;
+        <p>${t('v8.won', { n: G.seduta, p: G.emo.t, s: G.target }, `L'occhio ha pianto alla seduta <b>${G.seduta}</b>: <b class="k-t">${G.emo.t}</b> punti su ${G.target}.`)}</p>
+        <p class="muted">${last ? t('v8.wonLast', null, 'Era l\'ultima seduta.') : G.jolly.length < S.JOLLY_MAX ? t('v8.wonNext', null, 'L\'Ottico ti aspetta con tre jolly: ne scegli uno.') : ''}</p>
+        <div class="btn-row">${btn('continue', last ? t('common.next') : G.jolly.length < S.JOLLY_MAX ? t('won.shop') : t('common.next'), true)}</div>`;
+    } else if (kind === 'victory') {
+      b.innerHTML = `<div class="tag-new">${t('v8.vic.tag', null, 'quattro lacrime')}</div><h2>${t('v8.vic.t', null, 'L\'OCCHIO E\' VINTO')}</h2>
+        <p>${t('v8.vic', null, 'Hai fatto piangere l\'occhio in tutte e quattro le sedute.')}</p>
+        <p class="muted">${t('v8.vic.j', null, 'I tuoi jolly')}: ${G.jolly.map((id) => `<b class="k-a">${esc(CARDS[id].name)}</b>`).join(', ') || '-'}</p>
+        ${runSummaryHtml()}
+        <div class="btn-row">${btn('again', t('lost.again'), true)}${btn('share-img', t('sum.share'))}${btn('restart', t('lost.menu'))}</div>`;
     } else if (kind === 'shop') {
-      // accanto all'offerta: quante ne hai e con chi fa legame
-      const shopInfo = (card) => {
-        const d = def(card);
-        const same = G.deck.filter((c) => c.id === card.id).length;
-        const parts = [];
-        if (d.num) parts.push(t('v5.shop.fam', { n: G.deck.filter((c) => isNum(c) && def(c).fam === d.fam).length, f: FAM[d.fam].name }, `${FAM[d.fam].name} nel mazzo: ${G.deck.filter((c) => isNum(c) && def(c).fam === d.fam).length}`));
-        else parts.push(same ? t('v5.shop.have', { n: same }, `ne hai ${same}`) : t('v5.shop.new', null, 'nuova'));
-        for (const k of COMBO_KEYS) {
-          const cb = COMBOS[k];
-          if (!cb.cards.includes(card.id)) continue;
-          const other = cb.cards.find((x) => x !== card.id);
-          const has = G.deck.some((c) => c.id === other);
-          parts.push(`${t('v5.shop.bond', null, 'legame con')} ${esc(CARDS[other].name)}${has ? ` <b>(${t('v5.shop.got', null, 'ce l\'hai')})</b>` : ''}`);
-        }
-        return `<div class="shop-info">${parts.join(' · ')}</div>`;
-      };
-      // carte da gioco in una riga, i servizi (Riposo, Rimescola, Dimentica) in un'altra: tutto in una schermata
-      const shopItem = (it, i) => {
-        const full = it.type === 'rest' && G.luc >= LUC_MAX;
-        const can = !it.sold && G.lacrime >= it.price && !full;
-        const body = it.type === 'card'
-          ? cardHtml(it.card, { cls: 'static' })
-          : landCardHtml('riposo', t('v3.rest', null, 'Riposo'), t('v3.restDesc', null, 'Recuperi tre tacche di Lucidit&agrave;.'));
-        return `<div class="shop-item ${it.sold ? 'sold' : ''}">${body}${it.type === 'card' ? shopInfo(it.card) : ''}
-          <button class="ab" type="button" data-buy="${i}" ${can ? '' : 'disabled'}>${it.sold ? t('shop.sold') : `~${it.price}`}</button></div>`;
-      };
-      const items = G.shop.map((it, i) => (it.type === 'card' ? shopItem(it, i) : '')).join('');
-      const rests = G.shop.map((it, i) => (it.type !== 'card' ? shopItem(it, i) : '')).join('');
-      const canRemove = !G.removedThisShop && G.lacrime >= R.removeCost() && G.deck.length > 8;
+      // tre jolly, uno per famiglia: ne scegli uno
+      const items = G.shop.map((it, i) => {
+        const d = def(it.card);
+        return `<div class="shop-item">${cardHtml(it.card, { cls: 'static' })}<div class="shop-info"><b class="k-a">${esc(KINDS[d.kind].name)}</b></div>
+          <button class="ab primary" type="button" data-buy="${i}">${t('v8.pick', null, 'scegli')}</button></div>`;
+      }).join('');
+      const mine = G.jolly.map((id) => `<b class="k-a">${esc(CARDS[id].name)}</b>`).join(', ');
       b.innerHTML = `<div class="fit"><h2>${t('shop.title')}</h2>
-        <p>${t('shop.text2', { l: G.lacrime }, `Hai <b class="k-c">~${G.lacrime}</b> lacrime da spendere.`)} <span class="muted">${t('v3.lucNow', null, 'Lucidit&agrave;')}:</span> <span class="bb-luc">${barHtml(G.luc, LUC_MAX, 0, 'k-a', 10)}</span></p>
-        <div class="row-c">${items}</div>
-        <div class="row-c shop-services">${rests}
-          <div class="shop-item">${landCardHtml('rimescola', t('v3.reroll', null, 'Rimescola'), t('v3.rerollDesc', null, 'Cambia le carte in vendita.'))}${btn('reroll', `~${G.rerollCost}`, false, G.lacrime < G.rerollCost)}</div>
-          <div class="shop-item">${landCardHtml('dimentica', t('v3.forget', null, 'Dimentica'), t('v3.forgetDesc', null, 'Togli una carta dal tuo mazzo.'))}${btn('remove', `~${R.removeCost()}`, false, !canRemove)}</div>
-        </div>
-        <div class="btn-row">${btn('leave', t('common.next'), true)}</div></div>`;
+        <p>${t('v8.shop', { n: G.seduta + 1, s: S.targetFor(G.seduta + 1) }, `Scegli un jolly: resta attivo accanto all'occhio e si attiva da solo. Prossima seduta: <b>${G.seduta + 1}</b>, soglia <b class="k-t">${S.targetFor(G.seduta + 1)}</b>.`)}</p>
+        ${mine ? `<p class="muted">${t('v8.shop.mine', null, 'Hai gi&agrave;')}: ${mine}</p>` : ''}
+        <div class="row-c">${items}</div></div>`;
     } else if (kind === 'remove') {
       const order = (c) => FAM_KEYS.indexOf(def(c).fam);
       b.innerHTML = `<h2>${t('remove.title')}</h2><p class="muted">${t('remove.text')}</p>
@@ -1879,42 +1849,34 @@
         <div class="catalog">${groups}</div>
         <div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'catalog') {
-      const numRow = (k, ns) => ns.map((n) => cardHtml(mk(k + n), { cls: 'static' })).join('');
-      const nums = `<h3>&gt; ${t('v7.cat.nums', null, 'I numeri')}</h3>
-        <div class="cat-item cat-nums"><div class="cat-row">${numRow('c', [2, 4, 6])}</div><div class="cat-text"><b class="k-c">${esc(FAM.blu.name)}</b><br>${esc(FAM.blu.desc)}</div></div>
-        <div class="cat-item cat-nums"><div class="cat-row">${numRow('r', [4, 7, 9])}</div><div class="cat-text"><b class="k-r">${esc(FAM.rosso.name)}</b><br>${esc(FAM.rosso.desc)}</div></div>`;
-      const jolly = Object.keys(KINDS).map((kd) => {
-        const ids = Object.keys(CARDS).filter((id) => CARDS[id].kind === kd);
-        return `<h3>&gt; ${esc(KINDS[kd].sym)} ${esc(t('v7.jolly', null, 'Jolly'))}: ${esc(KINDS[kd].name)}</h3>` + ids.map((id) => {
+      const numRow = (ids) => ids.map((id) => cardHtml(mk(id), { cls: 'static' })).join('');
+      const nums = `<h3>&gt; ${t('v8.cat.deck', null, 'Il mazzo (sempre le stesse 12 carte)')}</h3>
+        <div class="cat-item cat-nums"><div class="cat-row">${numRow(['c2', 'c3', 'c4', 'c5', 'c6'])}</div><div class="cat-text"><b class="k-c">${esc(FAM.blu.name)}</b>: 2 3 3 4 4 5 6</div></div>
+        <div class="cat-item cat-nums"><div class="cat-row">${numRow(['r4', 'r5', 'r6', 'r7', 'r8'])}</div><div class="cat-text"><b class="k-r">${esc(FAM.rosso.name)}</b>: 4 5 6 7 8</div></div>`;
+      const jolly = S.KIND_KEYS.map((kd) => {
+        const ids = S.JOLLY_KEYS.filter((id) => CARDS[id].kind === kd);
+        return `<h3>&gt; ${esc(KINDS[kd].sym)} ${esc(KINDS[kd].name)}</h3><div class="cat-list">` + ids.map((id) => {
           const d = CARDS[id];
-          return `<div class="cat-item">${cardHtml(mk(id), { cls: 'static' })}<div class="cat-text"><b>${esc(d.name)}</b> <span class="muted">(${t('v7.from', { n: d.at }, 'dalla seduta ' + d.at)})</span><br>${esc(d.desc)}</div></div>`;
-        }).join('');
-      }).join('');
-      const combos = COMBO_KEYS.map((k) => {
-        const c = COMBOS[k];
-        const f = c.cards.map((x) => `<b class="k-a">${esc(CARDS[x].name)}</b>`).join(' + ');
-        return `<div class="cat-lens">${f} = <b class="k-a">${esc(c.name)}</b> :: ${esc(c.desc)}</div>`;
+          return `<div class="cat-line"><b class="k-a">${esc(d.name)}</b> <span>${esc(d.desc)}</span></div>`;
+        }).join('') + '</div>';
       }).join('');
       b.innerHTML = `<h2>${t('cat.title')}</h2><div class="catalog">
-        <p>${t('v7.catIntro', null, 'I numeri fanno i punti: numero &times; catena. I jolly non hanno numero e non rompono la catena. Due jolly precisi nella stessa fila fanno un <b>legame</b>.')}</p>
+        <p>${t('v8.catIntro', null, 'Le carte fanno la <b>somma</b>; gli incastri fra vicine fanno il <b>moltiplicatore</b>. I jolly li scegli dall\'Ottico: restano accanto all\'occhio e si attivano da soli (al massimo 3, tutti diversi).')}</p>
         ${nums}${jolly}
-        <h3>&gt; ${t('v7.h.bonds', null, 'Legami')}</h3>${combos}
       </div><div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     } else if (kind === 'guide') {
       b.innerHTML = `<h2>${t('guide.title')}</h2><div class="guide">
         <h3>&gt; ${t('v4.g.goal.h', null, 'Lo scopo')}</h3>
-        <p>${t('v7.g.goal', null, 'Fai <b class="k-t">piangere</b> l\'occhio: svuota il suo <b class="k-t">Sguardo</b> (la barra in alto) con i punti delle carte. Lui intanto si arrabbia e ti colpisce: se la tua <b class="k-a">Lucidit&agrave;</b> finisce, la partita finisce.')}</p>
-        <h3>&gt; ${t('v4.g.turn.h', null, 'Il turno')}</h3>
-        <p>${t('v7.g.turn', null, 'Hai 7 carte in mano. Ne metti fino a <b>5</b> nella <b>fila</b>, in ordine (clic o trascinamento; un clic sulla carta nella fila la riprende). Poi premi <b>chiudi lo sguardo</b> (spazio). Le carte che non giochi restano in mano; a inizio turno peschi fino a 7.')}</p>
-        <h3>&gt; ${t('v7.g.pts.h', null, 'I punti')}</h3>
-        <p>${t('v7.g.pts', null, 'Ogni numero vale <b>numero &times; catena</b>. La catena conta le carte dello <b>stesso colore una dopo l\'altra</b>: x1, x2, x3... Quando il colore cambia riparte da x1.<br>Esempio: <b class="k-c">2 3 4 5 6</b> blu = 2 + 6 + 12 + 20 + 30 = <b>70</b>.')}</p>
-        <h3>&gt; ${t('v7.g.col.h', null, 'Blu e rossi')}</h3>
-        <p>${t('v7.g.col', null, '<b class="k-c">Blu</b> (da 2 a 6): calmi.<br><b class="k-r">Rossi</b> (da 4 a 9): valgono di pi&ugrave;, ma ognuno alza la <b class="k-r">Rabbia</b> di 1.')}</p>
-        <h3>&gt; ${t('v7.g.rage.h', null, 'La Rabbia')}</h3>
-        <p>${t('v7.g.rage', null, 'Sale per ogni rosso e di 1 da sola a fine turno (pi&ugrave; in fretta se la seduta dura tanto). Piena: l\'occhio ti colpisce (-4 Lucidit&agrave;) e si sfoga. Accanto alla barra vedi tra quanti turni. Riparte da zero a ogni seduta.')}</p>
+        <p>${t('v8.g.goal', null, 'Fai <b class="k-t">piangere</b> l\'occhio: in ogni seduta hai <b>due file</b> da cinque carte per arrivare alla soglia (<b>250, 320, 390, 460</b>). Quattro sedute per vincere; se manchi una soglia, la partita finisce.')}</p>
+        <h3>&gt; ${t('v8.g.turn.h', null, 'Le due file')}</h3>
+        <p>${t('v8.g.turn', null, 'Hai <b>7 carte</b> in mano; altre <b>5</b> sono scoperte <b>in attesa</b>.<br><b>Fila 1</b>: metti 5 carte della mano nei posti, in ordine, e premi <b>chiudi lo sguardo</b>.<br><b>Fila 2</b>: le 2 che hai tenuto e le 5 in attesa: ne usi 5. Le due escluse non contano.')}</p>
+        <h3>&gt; ${t('v8.g.pts.h', null, 'I punti')}</h3>
+        <p>${t('v8.g.pts', null, '<b>somma delle carte &times; moltiplicatore</b>. Il moltiplicatore parte da &times;1 e cresce con gli incastri fra carte vicine:<br><b class="k-a">+1 passo</b>: stesso colore, differenza di 1 (su o gi&ugrave;).<br><b class="k-a">+2 coppia</b>: stesso numero, anche di colori diversi.<br>Esempio: <b class="k-c">4 5</b> <b class="k-r">5 6</b> <b class="k-c">6</b> = 26 &times; 7 = <b>182</b>.')}</p>
+        <h3>&gt; ${t('v8.g.plan.h', null, 'Il trucco')}</h3>
+        <p>${t('v8.g.plan', null, 'Guarda le carte in attesa prima di chiudere la prima fila: a volte conviene tenere un 5 o un 6 per incastrarlo nella seconda.')}</p>
         <h3>&gt; ${t('v7.g.jolly.h', null, 'I jolly')}</h3>
-        <p>${t('v7.g.jolly', null, 'Dalla seconda seduta li compri dall\'Ottico. Non hanno numero e <b>non rompono la catena</b>: moltiplicano, cambiano colore, calmano la Rabbia, ti danno carte. Occupano un posto della fila. Due jolly precisi nella stessa fila fanno un <b class="k-a">legame</b>.')}</p>
-        <p class="muted">${t('v4.save', null, 'La partita si salva da sola tra una seduta e l\'altra.')}<br>${t('v7.keys', null, 'Tasti: 1-9 mette una carta nella fila, Backspace la riprende, spazio chiude lo sguardo, m suono.')}</p>
+        <p>${t('v8.g.jolly', null, 'Dopo ogni lacrima l\'Ottico ti offre tre jolly, uno per famiglia (somma, moltiplicatore, incastri): ne scegli uno. Resta attivo in alto a destra e si attiva da solo. Al massimo 3.')}</p>
+        <p class="muted">${t('v4.save', null, 'La partita si salva da sola tra una seduta e l\'altra.')}<br>${t('v8.keys', null, 'Tasti: 1-7 mette una carta nella fila, Backspace la riprende, spazio chiude lo sguardo, m suono.')}</p>
       </div><div class="btn-row">${btn('back', t('common.close'), true)}</div>`;
     }
     fitModal();
@@ -1942,14 +1904,17 @@
     active: false,
     step: 0,
     steps: [
-      { text: 'Questo occhio ti giudica. Devi <b>farlo piangere</b>: svuota il suo <b class="k-t">Sguardo</b> (la barra in alto) con i punti delle carte. Se la tua <b class="k-a">Lucidit&agrave;</b> finisce, impazzisci.', target: '#beats-big', button: true, say: 'first' },
-      { text: 'Qui sotto ci sono i <b>5 posti della fila</b>. Ogni turno ci metti fino a 5 carte (clic, o trascinale) e poi premi <b>Chiudi lo sguardo</b>.', target: '#slots', button: true },
-      { text: 'Ogni numero vale <b>numero &times; catena</b>. Le carte dello <b>stesso colore una dopo l\'altra</b> fanno catena: x1, x2, x3... Metti il <b class="k-c">3 blu</b>.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c3').slice(0, 1).map((c) => c.uid) },
-      { text: 'Ora il <b class="k-c">4 blu</b>: la catena sale a x2, vale 8.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c4').slice(0, 1).map((c) => c.uid) },
-      { text: 'E il <b class="k-c">5 blu</b>: x3, vale 15. Le carte alte vanno in fondo alla catena, dove il moltiplicatore &egrave; pi&ugrave; grande.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c5').slice(0, 1).map((c) => c.uid) },
-      { text: 'I numeri <b class="k-r">rossi</b> valgono di pi&ugrave;, ma ognuno alza la <b class="k-r">Rabbia</b> di 1. Metti il <b class="k-r">7 rosso</b>: il colore cambia e la catena riparte da x1.', target: '#hand', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'r7').slice(0, 1).map((c) => c.uid) },
-      { text: 'La <b class="k-r">Rabbia</b> sale anche da sola, di 1 a ogni turno: quando &egrave; piena l\'occhio ti colpisce. Accanto alla barra vedi tra quanti turni. Puoi riprendere una carta con un clic o spostarla trascinandola. Ora premi <b>Chiudi lo sguardo</b>.', target: '#btn-end', wait: 'beat' },
-      { text: 'Dalla seconda seduta l\'<b>Ottico</b> ti vende i <b class="k-a">jolly</b>: carte senza numero che moltiplicano, calmano la Rabbia o ti danno carte. Buona fortuna.', target: '#hand', button: true }
+      { text: 'Questo occhio ti giudica. Devi <b>farlo piangere</b>: in ogni seduta hai <b>due file</b> da cinque carte per svuotare il suo <b class="k-t">Sguardo</b> (la barra in alto). Qui la soglia &egrave; <b>250</b>.', target: '#beats-big', button: true, say: 'first' },
+      { text: 'Hai <b>7 carte</b> in mano. Le <b>5 a destra</b> sono <b>in attesa</b>: le userai solo nella seconda fila, insieme alle due carte che terrai.', target: '#hand', button: true },
+      { text: 'Una fila vale <b>somma delle carte &times; moltiplicatore</b>. Il moltiplicatore cresce con gli <b>incastri</b> fra carte vicine. Metti un <b class="k-c">4 blu</b>.', target: '#slots', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c4').slice(0, 1).map((c) => c.uid) },
+      { text: 'Ora l\'altro <b class="k-c">4</b>: stesso numero = <b class="k-a">coppia, +2</b>. Guarda lo spazio fra le due carte.', target: '#slots', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c4').slice(0, 1).map((c) => c.uid) },
+      { text: 'Un <b class="k-c">3 blu</b>: stesso colore e differenza di 1 = <b class="k-a">passo, +1</b>.', target: '#slots', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c3').slice(0, 1).map((c) => c.uid) },
+      { text: 'L\'altro <b class="k-c">3</b>: un\'altra coppia, +2.', target: '#slots', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'c3').slice(0, 1).map((c) => c.uid) },
+      { text: 'Il 5 e il 6 rossi conviene <b>tenerli</b>: in attesa ci sono un 5 e un 6 blu, che faranno coppia con loro. Metti il <b class="k-r">7 rosso</b> (non incastra: lo spazio vale 0).', target: '#slots', wait: 'card', cards: (g) => g.hand.filter((c) => c.id === 'r7').slice(0, 1).map((c) => c.uid) },
+      { text: 'Somma 21 &times; 6 = 126. Puoi spostare le carte trascinandole, o riprenderle con un clic. Ora premi <b>Chiudi lo sguardo</b>.', target: '#btn-end', wait: 'beat' },
+      { text: 'Seconda fila: ora hai il 5 e il 6 rossi e le cinque carte in attesa. Forma <b class="k-r">4 5</b> <b class="k-c">5 6</b> <b class="k-r">6</b>: passo, coppia, passo, coppia.', target: '#slots', wait: 'full',
+        cards: (g) => { const want = ['r4', 'r5', 'c5', 'c6', 'r6'][g.row.length]; return g.hand.filter((c) => c.id === want).slice(0, 1).map((c) => c.uid); } },
+      { text: '26 &times; 7 = 182: con la prima fila fanno 308, sopra la soglia. Chiudi lo sguardo. Dopo ogni lacrima l\'<b>Ottico</b> ti fa scegliere un <b class="k-a">jolly</b>, che resta attivo accanto all\'occhio.', target: '#btn-end', wait: 'beat' }
     ],
     start() { this.active = true; this.step = 0; },
     cur() { return this.steps[this.step]; },
@@ -1979,7 +1944,7 @@
     if (!tut.active || modal || !G || G.mode !== 'play') { el.tut.classList.add('hidden'); return; }
     const s = tut.cur();
     const target = document.querySelector(s.target);
-    el.tutText.innerHTML = t('v3.tut.' + tut.step, null, s.text);
+    el.tutText.innerHTML = t('v8.tut.' + tut.step, null, s.text);
     el.tutNext.classList.toggle('hidden', !s.button);
     el.tut.classList.remove('hidden');
     frameify(el.tut.parentNode);
@@ -2435,11 +2400,8 @@
           if (eye && (share >= 0.2 || R.progress(G) > 0.6)) eye.triggerTear();
           eyeLook(0, -0.9, 0.45);
         }
-        if (sc.luc) floatText('+' + heartsTxt(sc.luc), 'k-a', 50, 70);
-        if (sc.bonds.length) comboAnim(sc.bonds[0]);
-        else if (share >= 0.25) { react('piange', 1.4); say('strong', null, true); if (eye) eye.triggerBlink(false, true); }
-        else if (sc.rage >= 3) { react('arrabbiato', 1.1); say('mid'); }
-        else if (sc.rage < 0 || sc.zero) { react('allegro', 1.2); }
+        if (share >= 0.45) { react('piange', 1.4); say('strong', null, true); if (eye) eye.triggerBlink(false, true); }
+        else if (sc.links >= 4) { react('nervoso', 1.1); say('mid'); }
         else if (dt > 0) { react('nervoso', 0.8); chatter('place', 0.25); }
       } else if (kind === 'safe') {
         banner(t('v7.safeBan', null, 'NON TI COLPISCE'), t('v7.safeSub', null, 'la Bugia lo trattiene, ma la Rabbia resta piena'), 'event', 2.4);
@@ -2519,13 +2481,21 @@
         sfx.lost();
         if (G.newRecord) sfx.record();
       } else if (kind === 'newTurn') {
+        // la seconda fila: le cinque in attesa arrivano in mano
         sfx.newBeat();
+        sfx.shuffle();
         if (eye) eye.triggerBlink(false, false);
-        eyeScan(simTime - (anim.attackAt || -9) < 1 ? 1.1 : 0.2);
-        if (G.luc <= 3) {
-          lastBeatAlert();
-          setTimeout(() => say('lastbeat', null, true), 350);
-        } else if (Math.random() < 0.6) say('beat');
+        eyeScan(0.2);
+        banner(t('v8.fila2', null, 'SECONDA FILA'), t('v8.fila2sub', { n: R.left(G) }, 'le due che hai tenuto e le cinque in attesa &middot; mancano ' + R.left(G)), 'event', 2.2);
+        if (Math.random() < 0.6) say('beat');
+      } else if (kind === 'victory') {
+        if (eye) { eye.triggerTear(); eye.triggerTear(); }
+        tearRain(24, 110);
+        sfx.win();
+        sfx.record();
+        const prevRec = store.get('record', 0);
+        G.newRecord = S.SEDUTE + 1 > prevRec;
+        if (G.newRecord) store.set('record', S.SEDUTE + 1);
       }
     }
     // Commenti sui cambi di stato
@@ -2533,10 +2503,7 @@
       const tr = tier();
       if (tr > lastTier) say('tier', null, true);
       lastTier = tr;
-      const cl = G.emo.r * 2 >= RAGE_MAX;
-      if (cl && !lastClosed) say('rabbia', null, true);
-      lastClosed = cl;
-      void lastFragile;
+      void lastFragile; void lastClosed;
     }
   }
   // Le lacrime volano dall'occhio verso la barra della Tristezza
@@ -2559,13 +2526,13 @@
   }
   function saveRunNow() {
     if (DIRECTOR || !G) return;
-    if (G.mode === 'lost') { if (store.get('run', null)) store.set('run', null); return; }
+    if (G.mode === 'lost' || G.mode === 'victory') { if (store.get('run', null)) store.set('run', null); return; }
     if (tut.active) return;
     store.set('run', G);
   }
   function savedRun() {
     const r = store.get('run', null);
-    return r && r.v === 5 && Array.isArray(r.deck) && r.deck.every((c) => c.id && CARDS[c.id]) && r.emo && typeof r.luc === 'number' && r.seduta >= 1 && r.mode !== 'lost' ? r : null;
+    return r && r.v === 6 && Array.isArray(r.deck) && r.deck.every((c) => c.id && CARDS[c.id]) && r.emo && Array.isArray(r.jolly) && r.seduta >= 1 && r.mode !== 'lost' && r.mode !== 'victory' ? r : null;
   }
   function continueRun() {
     const r = savedRun();
@@ -2579,10 +2546,10 @@
     modal = null;
     // le carte in mano, in fila e nei mazzetti tornano a essere le stesse del mazzo
     const byUid = new Map(r.deck.map((c) => [c.uid, c]));
-    for (const k of ['hand', 'row', 'drawPile', 'discard']) r[k] = (r[k] || []).map((c) => byUid.get(c.uid) || c);
+    for (const k of ['hand', 'row', 'wait', 'drawPile', 'discard']) r[k] = (r[k] || []).map((c) => byUid.get(c.uid) || c);
     r.played = r.row;
     let top = 0;
-    for (const k of ['deck', 'hand', 'row', 'drawPile', 'discard']) for (const c of r[k] || []) top = Math.max(top, c.uid || 0);
+    for (const k of ['deck', 'hand', 'row', 'wait', 'drawPile', 'discard']) for (const c of r[k] || []) top = Math.max(top, c.uid || 0);
     for (const it of r.shop || []) if (it.card) top = Math.max(top, it.card.uid || 0);
     R.setUid(top + 1);
     G = r;
@@ -2778,14 +2745,11 @@
     modal = null;
     reaction = null;
     if (withTut) {
-      // Prima mano preparata per la guida
-      const want = ['c3', 'c4', 'c5', 'c6', 'r4', 'r7', 'r8'];
-      const all = G.drawPile.concat(G.hand, G.discard);
-      const hand = [];
-      for (const id of want) { const k = all.find((x) => x.id === id && !hand.includes(x)); if (k) hand.push(k); }
-      G.hand = hand;
-      G.discard = [];
-      G.drawPile = S.shuffle(all.filter((k) => !hand.includes(k)));
+      // La mano della guida (quella di pagina 2 del regolamento): conviene tenere il 5 e il 6 rossi
+      const pick = (ids) => ids.map((id) => { const k = G.deck.find((x) => x.id === id && !x.tk); k.tk = true; return k; });
+      G.hand = pick(['c3', 'c3', 'c4', 'c4', 'r5', 'r6', 'r7']);
+      G.wait = pick(['c2', 'c5', 'c6', 'r4', 'r8']);
+      for (const k of G.deck) delete k.tk;
       tut.start();
     } else {
       tut.active = false;
@@ -2935,21 +2899,19 @@
     if (card) placed(card);
     update();
     if (card) tut.on('card');
+    if (card && G.row.length >= ROW_MAX) tut.on('full');
   }
-  // suono e reazione quando una carta entra nella fila
+  // suono e reazione quando una carta entra nella fila: piu' forte se fa un incastro
   function placed(card) {
     const i = G.row.indexOf(card);
     const sc = R.score(G, G.row);
-    const e = sc.list[i];
-    sfx.place(Math.min(5, (e && e.mult) || 1));
-    if (def(card).now) { sfx.shuffle(); banner(def(card).name.toUpperCase(), def(card).desc, 'gold', 1.4); }
+    const near = [sc.spaces[i - 1], sc.spaces[i]].filter(Boolean);
+    const best = near.reduce((m, sp) => Math.max(m, sp.v), 0);
+    sfx.place(1 + best * 2);
+    if (best) setTimeout(() => sfx.coin(), 90);
     const share = sc.total / Math.max(1, R.left(G));
     if (share >= 1) react('paura', 1);
-    else if (share >= 0.5) react('nervoso', 0.8);
-    if (sc.bonds.length) {
-      for (const k of sc.bonds) if (!lastBonds.includes(k)) { banner(COMBOS[k].name.toUpperCase(), COMBOS[k].desc, 'gold', 2); setTimeout(() => sfx.coin(), 120); comboAnim(k); }
-    }
-    lastBonds = sc.bonds;
+    else if (share >= 0.5 || best >= 2) react('nervoso', 0.8);
   }
   let lastBonds = [];
   function flashFull() {
@@ -2959,8 +2921,7 @@
   // Riprendi in mano la carta nel posto i della fila
   function unstage(i) {
     if (!G || busy || modal || G.mode !== 'play' || tut.active) return;
-    if (R.unplace(G, i)) { sfx.hover(2); hoverIdx = -1; hideTip(); lastBonds = R.score(G, G.row).bonds; update(); }
-    else if (G.row[i] && G.row[i].lock) sfx.noia();
+    if (R.unplace(G, i)) { sfx.hover(2); hoverIdx = -1; hideTip(); update(); }
   }
   function unplay(uid) {
     if (!G) return;
@@ -3013,75 +2974,91 @@
     setTimeout(() => f.remove(), 560);
   }
 
-  // Chiudi lo sguardo: le carte della fila vengono contate una alla volta, poi l'occhio incassa
+  // Chiudi lo sguardo: si contano le carte (la somma) e gli incastri fra vicine (il moltiplicatore), poi l'occhio incassa
   function closeBeat() {
     if (!G || G.mode !== 'play' || modal || busy) return;
     if (tut.active && tut.cur().wait !== 'beat') return;
+    if (!R.canClose(G)) { sfx.noia(); flashFull(); return; }
     busy = true;
     hoverIdx = -1;
     hideTip();
     const sc = R.score(G, G.row);
     renderProgress();
     const nodes = [...document.querySelectorAll('#slots .slot.filled')];
-    const rt = document.querySelector('#s-bar .rt');
-    if (rt) rt.textContent = '0';
-    const STEP = 430;
-    let run = 0;
-    sc.list.forEach((e, i) => {
+    const gaps = [...document.querySelectorAll('#slots .sl-gap')];
+    const q = (sel) => document.querySelector('#s-bar ' + sel);
+    const setTxt = (sel, v) => { const n = q(sel); if (n) { n.textContent = v; n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump'); } };
+    setTxt('.rm-s', 0); setTxt('.rm-m', 1); setTxt('.rt', '?');
+    document.querySelectorAll('#s-bar .rm .k-a[title]').forEach((n) => { n.style.visibility = 'hidden'; });
+    const STEP = 330;
+    let sum = 0, mult = 1, at = 120;
+    // le carte, una alla volta, e lo spazio subito prima di ognuna
+    sc.ids.forEach((id, i) => {
+      const v = sc.nums[i];
+      const sp = i > 0 ? sc.spaces[i - 1] : undefined;
+      if (sp !== undefined) {
+        const g = gaps[i - 1];
+        const m0 = mult;
+        if (sp) mult += sp.v;
+        const m1 = mult;
+        setTimeout(() => {
+          if (g) { g.classList.add('fire'); if (sp) countPop(g, `+${sp.v}`, '', 'k-a'); }
+          if (sp) { setTxt('.rm-m', m1); sfx.coin(); } else sfx.hover(1);
+          void m0;
+        }, at);
+        at += sp ? STEP : STEP * 0.5;
+      }
+      sum += v;
+      const s1 = sum;
       setTimeout(() => {
         const n = nodes[i];
-        if (!n) return;
-        n.classList.add('fire');
-        const card = G.row[i];
-        if (e.numeric) {
-          const base = e.val * e.mult;
-          const extra = base ? Math.round(e.pts / base) : 1;
-          countPop(n, `${e.val} &times; ${e.mult}${extra > 1 ? ` &times; ${extra}` : ''}`, `${e.pts}`, 'k-' + COL_K[e.color]);
-          sfx.place(Math.min(5, e.mult));
-        } else if (e.pts) {
-          countPop(n, 'eco', `${e.pts}`, 'k-a');
-          sfx.place(3);
-        } else {
-          countPop(n, JLAB[card.id] || '*', '', 'k-a jolly');
-          sfx.hover(4);
-        }
-        if (e.pts) { countUp(run, run + e.pts, STEP * 0.7); run += e.pts; }
-      }, 120 + i * STEP);
+        if (n) { n.classList.add('fire'); countPop(n, `+${v}`, '', 'k-' + COL_K[sc.cols[i]]); }
+        setTxt('.rm-s', s1);
+        sfx.place(2 + Math.min(3, i));
+      }, at);
+      at += STEP;
     });
-    let wait = sc.list.length ? 120 + sc.list.length * STEP : 0;
-    // i jolly che cambiano tutta la fila: l'ultimo passaggio del conto
-    if (sc.total !== run && sc.list.length) {
-      const mods = [];
-      const cnt = (id) => G.row.filter((c) => c.id === id).length;
-      if (cnt('insulto')) mods.push('x' + Math.pow(2, cnt('insulto')));
-      if (sc.bonds.includes('smascherato')) mods.push('+20');
-      if (cnt('silenzio')) mods.push(t('v7.half', null, 'meta\''));
-      const from = run;
+    // i jolly: prima quelli che aggiungono alla somma, poi quelli del moltiplicatore
+    const box = document.querySelector('#luc-bar');
+    for (const x of sc.adds.concat(sc.mults)) {
+      const isAdd = sc.adds.includes(x);
       setTimeout(() => {
-        const n = document.querySelector('#s-bar .row-total');
-        if (n) countPop(n, mods.join(' ') || '=', '', 'k-a big');
-        countUp(from, sc.total, 380);
+        const slot = box && box.querySelector(`.jb-slot[data-jolly="${x.id}"]`);
+        if (slot) { slot.classList.remove('fire'); void slot.offsetWidth; slot.classList.add('fire'); countPop(slot, (isAdd ? '+' : '&times;+') + x.v, '', 'k-a'); }
+        if (isAdd) {
+          const n = [...document.querySelectorAll('#s-bar .rm .k-a[title]')].find((k) => k.title === CARDS[x.id].name && k.style.visibility === 'hidden');
+          if (n) n.style.visibility = '';
+        } else { mult += x.v; setTxt('.rm-m', mult); }
         sfx.coin();
-      }, wait);
-      wait += 520;
+      }, at);
+      at += STEP * 1.3;
     }
-    if (sc.list.length) { setTimeout(() => { if (sc.total) { flyTotal('-' + sc.total); sfx.hit(Math.min(1, sc.total / Math.max(1, G.target))); } }, wait + 80); wait += 560; }
-    // la carta che avra' la scena se lo fa piangere: un jolly della fila, se c'e', se no il numero che ha fatto di piu'
-    const jolly = G.row.find((c) => !isNum(c));
-    let star = jolly || null;
-    if (!star) { let best = -1; sc.list.forEach((e, i) => { if (e.pts > best) { best = e.pts; star = G.row[i]; } }); }
+    // il risultato
+    setTimeout(() => {
+      const n = q('.rt');
+      if (n) n.textContent = '0';
+      countUp(0, sc.total, 420);
+      const rt = q('.row-total');
+      if (rt) countPop(rt, `${sc.sum} &times; ${sc.mult}`, `${sc.total}`, 'k-t big');
+      sfx.place(5);
+    }, at);
+    at += 700;
+    setTimeout(() => { flyTotal('-' + sc.total); sfx.hit(Math.min(1, sc.total / Math.max(1, G.target))); }, at);
+    at += 560;
+    // la carta che avra' la scena se lo fa piangere: il numero piu' alto della fila
+    let star = null;
+    G.row.forEach((c) => { if (!star || def(c).num > def(star).num) star = c; });
     setTimeout(() => {
       busy = false;
       if (!G || G.mode !== 'play') return;
       R.endTurn(G);
-      lastBonds = [];
       if (G.mode === 'won') {
         const ms = star ? playCardScene(star) : 0;
         holdFor(ms ? 1200 : 1900);
       } else if (G.mode !== 'play') holdFor(G.mode === 'lost' ? 5000 : 1900);
       update();
       tut.on('beat');
-    }, wait);
+    }, at);
     renderHand();
   }
 
@@ -3323,7 +3300,8 @@
       const it = G.shop[+t.dataset.buy];
       if (R.buy(G, +t.dataset.buy)) {
         sfx.coin();
-        if (it && (it.curse || (it.type === 'lens' && LENSES[it.lens].curse))) { setTimeout(() => say('curse', null, true), 200); sfx.heartbeat(); }
+        track('ottico', { jolly: it.card.id });
+        return nextPhase(() => R.leaveShop(G));
       }
       return update();
     }
@@ -3421,11 +3399,16 @@
   function showLensTip(node) {
     const tip = $('card-tip');
     if (!tip) return;
-    tip.innerHTML = `<div class="tip-fx">${esc(node.dataset.tip)}</div>`;
-    tip.classList.remove('hidden');
+    const jd = node.dataset.jolly ? CARDS[node.dataset.jolly] : null;
+    tip.innerHTML = jd ? `<div class="tip-name k-a">${esc(jd.name)}</div><div class="tip-fx">${esc(jd.desc)}</div><div class="tip-ex muted">${esc(t('v7.jolly', null, 'Jolly'))} :: ${esc(KINDS[jd.kind].name)}</div>`
+      : `<div class="tip-fx">${esc(node.dataset.tip)}</div>`;
+    tip.classList.remove('hidden', 'side');
     const r = node.getBoundingClientRect();
     const th = tip.offsetHeight;
-    tip.style.left = `${Math.round(r.right + 12)}px`;
+    const tw = tip.offsetWidth;
+    const lx = r.right + 12 + tw > window.innerWidth - 8 ? r.left + r.width / 2 - tw / 2 : r.right + 12;
+    tip.style.left = `${Math.round(clamp(lx, 8, window.innerWidth - tw - 8))}px`;
+    if (jd) { tip.style.top = `${Math.round(r.bottom + 10)}px`; return; }
     tip.style.top = `${clamp(r.top - 4, 8, window.innerHeight - th - 8)}px`;
   }
   document.addEventListener('focusin', (e) => {
@@ -3434,7 +3417,7 @@
   });
   document.addEventListener('mouseover', (e) => {
     if (DIRECTOR) return; // nel trailer il mouse non conta
-    const lens = e.target.closest('.lens-slot[data-tip],.mark[data-tip],.combo-chip[data-tip],.attack[data-tip],.sg-line[data-tip],.rg-line[data-tip],.lb-bar[data-tip]');
+    const lens = e.target.closest('.lens-slot[data-tip],.mark[data-tip],.combo-chip[data-tip],.attack[data-tip],.sg-line[data-tip],.rg-line[data-tip],.lb-bar[data-tip],.jb-slot[data-jolly]');
     if (lens) { showLensTip(lens); return; }
     const node = e.target.closest('.card[data-cid]');
     if (!node) { hideTip(); if (hoverIdx >= 0) { hoverIdx = -1; renderProgress(); renderMarks(); renderBeatsBig(); } return; }
@@ -3443,8 +3426,9 @@
     if (busy && G && G.mode === 'play' && node.closest('.s-bottom')) { hideTip(); return; }
     const inHand = node.dataset.hand !== undefined;
     const inRow = node.dataset.row !== undefined;
-    const c = inHand && G ? G.hand[+node.dataset.hand] : inRow && G ? G.row[+node.dataset.row] : cardRegistry.get(+node.dataset.cid);
-    showTip(node, c, inHand ? 'hand' : inRow ? 'row' : '');
+    const inWait = node.dataset.wait !== undefined;
+    const c = inHand && G ? G.hand[+node.dataset.hand] : inRow && G ? G.row[+node.dataset.row] : inWait && G ? G.wait[+node.dataset.wait] : cardRegistry.get(+node.dataset.cid);
+    showTip(node, c, inHand ? 'hand' : inRow ? 'row' : inWait ? 'wait' : '');
     if (inHand) {
       const i = +node.dataset.hand;
       if (i !== hoverIdx && c) {
@@ -3454,8 +3438,9 @@
         // l'occhio ti legge: si agita se la carta farebbe un legame o lo farebbe piangere
         if (G && G.mode === 'play' && !busy && G.row.length < ROW_MAX) {
           const a1 = R.attackOf(G, G.row.concat([c]));
+          const sp = a1.sc.spaces[G.row.length - 1];
           if (a1.win) react('paura', 0.9);
-          else if (a1.sc.bonds.length > R.attackOf(G).sc.bonds.length) react('nervoso', 0.8);
+          else if (sp && sp.v >= 2) react('nervoso', 0.8);
         }
         renderProgress(); renderMarks(); renderBeatsBig(); drawBondThreads();
       }
@@ -3543,10 +3528,9 @@
   function runRows() {
     return [
       [t('sum.session'), String(G.seduta)],
-      [t('sum.cards'), String(G.stats.cards)],
-      [t('v3.sum.combo', null, 'combo'), String(G.stats.combos || 0)],
-      [t('v3.sum.explode', null, 'esplosioni'), String(G.stats.explosions || 0)],
-      [t('v3.sum.hide', null, 'volte che si e\' nascosto'), String(G.stats.hides || 0)]
+      [t('v8.sum.best', null, 'fila migliore'), String(G.stats.best || 0)],
+      [t('v8.sum.links', null, 'incastri'), String(G.stats.links || 0)],
+      [t('v8.sum.jolly', null, 'jolly'), String((G.jolly || []).length)]
     ];
   }
   function runSummaryHtml() {

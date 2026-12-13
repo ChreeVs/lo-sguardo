@@ -1726,3 +1726,48 @@ body.is-dragging .s-slots .slot-ph::after { border-color: rgba(242, 184, 75, 0.4
 .cine-face { position: fixed; z-index: 9980; margin: 0; pointer-events: none; opacity: 0; white-space: pre;
   font-family: var(--mono); line-height: 1; color: rgba(200, 190, 175, 0.55); }
 .cine-face.on { opacity: 1; }
+
+/* ---------- Due file per una lacrima ---------- */
+/* gli spazi fra i posti della fila: l'incastro */
+.s-slots { gap: 0; }
+.sl-gap { align-self: center; width: 7ch; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05;
+  color: #3a4252; font-size: 15px; transition: color 0.15s, transform 0.15s; }
+.sl-gap b { font-size: 20px; font-weight: 800; }
+.sl-gap small { font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase; opacity: 0.85; }
+.sl-gap.zero { color: #4a5262; }
+.sl-gap.k-passo { color: var(--k-a); text-shadow: 0 0 10px rgba(242, 184, 75, 0.45); }
+.sl-gap.k-coppia, .sl-gap.k-bugia, .sl-gap.k-distrazione { color: #ffd36e; text-shadow: 0 0 14px rgba(242, 184, 75, 0.7); }
+.sl-gap.k-coppia b, .sl-gap.k-bugia b, .sl-gap.k-distrazione b { font-size: 24px; }
+.sl-gap.ghost { opacity: 0.55; }
+.sl-gap.fire { animation: rtbump 0.35s ease-out; }
+/* il conto sotto la fila */
+.row-total .rm b { display: inline-block; }
+.row-total .rm .rm-m { min-width: 1.5ch; text-align: center; }
+.row-total .bump { animation: rtbump 0.3s ease-out; }
+/* le carte in attesa (per la seconda fila) */
+.s-hand .wait-sep { align-self: center; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 1.2ch; margin: 0 0.6ch;
+  border-left: 1px dashed #3a4252; color: var(--ink); font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; white-space: nowrap; zoom: var(--hz, 1); }
+.s-hand .wait-sep small { font-size: 10px; letter-spacing: 0.12em; opacity: 0.65; }
+.s-hand .card.waiting { cursor: help; filter: saturate(0.75) brightness(0.8); }
+.s-hand .card.waiting:hover { filter: none; }
+/* la fila e la seduta, sotto lo Sguardo */
+.fl-line { display: flex; align-items: center; justify-content: center; gap: 1.2ch; }
+.fl-dots { font-size: 15px; letter-spacing: 0; }
+.fl-dots b.off { color: #3a4252; font-weight: 400; }
+/* i jolly attivi, in alto a destra */
+.luc-bar.jolly-box .jb-row { display: flex; gap: 8px; }
+.jb-slot { display: flex; flex-direction: column; gap: 2px; min-width: 13ch; max-width: 18ch; padding: 5px 1ch; border: 1px solid rgba(242, 184, 75, 0.45);
+  border-radius: 6px; background: rgba(5, 6, 10, 0.75); font-size: 12px; line-height: 1.2; cursor: help; }
+.jb-slot b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jb-slot span { color: var(--ink); opacity: 0.85; }
+.jb-slot.on { box-shadow: 0 0 12px -2px rgba(242, 184, 75, 0.8); border-color: var(--k-a); }
+.jb-slot.empty { border-style: dashed; border-color: #2b3240; color: #3a4252; justify-content: center; align-items: center; cursor: default; letter-spacing: 0.2em; text-transform: uppercase; font-size: 10.5px; }
+.jb-slot.fire { animation: rtbump 0.4s ease-out; }
+/* l'Ottico: tre jolly */
+.shop-item .shop-info { max-width: 24ch; text-align: center; }
+.catalog .cat-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 3ch; margin-bottom: 6px; }
+.catalog .cat-line { font-size: 13px; line-height: 1.35; }
+.s-hand .card.waiting { zoom: calc(var(--hz, 1) * 0.85); }
+/* la cronologia sta a sinistra sotto il menu: in basso servono tutte e dodici le carte */
+.s-side > .s-row-wrap { position: static; margin: 22px 0 0; max-width: none; width: max-content; flex-direction: column-reverse; align-items: flex-start; gap: 4px; z-index: auto; }
+.s-side > .s-row-wrap .lg-row { white-space: nowrap; }

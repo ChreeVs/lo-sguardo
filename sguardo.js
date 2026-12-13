@@ -2140,6 +2140,8 @@
   }
   // un occhietto: chiuso, socchiuso, aperto; la pupilla guarda (dx, dy) in -1..1
   function smallEye(ctx, e, open, dx, dy) {
+    // l'occhio vero, in piccolo (cinematiche.js); se non c'e', quello disegnato a mano
+    if (cine && cine.drawEye(ctx, e.x, e.y, e.size * 9, open, dx, dy, 1, 'visto')) return;
     const s = e.size;
     ctx.font = `500 ${s.toFixed(1)}px "JetBrains Mono", monospace`;
     const w = s * 0.6;
@@ -2190,11 +2192,11 @@
     // gli occhietti nel buio, lontani dal centro dove scorre il sussurro
     const eyes = [];
     for (let tries = 0; eyes.length < 30 && tries < 800; tries++) {
-      const size = 9 + Math.random() * 12;
+      const size = cine ? 12 + Math.random() * 16 : 9 + Math.random() * 12;
       const x = 50 + Math.random() * (W - 100);
       const y = 40 + Math.random() * (H - 70);
-      if (Math.abs(x - W / 2) < 280 && Math.abs(y - H / 2) < 70) continue;
-      if (eyes.some((o) => Math.abs(o.x - x) < (o.size + size) * 3.2 && Math.abs(o.y - y) < (o.size + size) * 2)) continue;
+      if (Math.abs(x - W / 2) < 300 + size * 4 && Math.abs(y - H / 2) < 50 + size * 2.6) continue;
+      if (eyes.some((o) => Math.abs(o.x - x) < (o.size + size) * 4.6 && Math.abs(o.y - y) < (o.size + size) * 2.7)) continue;
       eyes.push({ x, y, size, at: 0, look: [Math.random() * 2 - 1, Math.random() * 2 - 1], blinkAt: 0 });
     }
     eyes.sort(() => Math.random() - 0.5);

@@ -108,6 +108,86 @@
     }
     ctx.globalAlpha = 1;
   }
+  /* ---- Occhietti dettagliati: lo stesso occhio del gioco, disegnato in piccolo ----
+     Si preparano una volta sola (sguardo in 15 direzioni x 4 aperture) e poi si incollano come immagini. */
+  const SPR = {};
+  const SPR_DIRS = [-1, -0.5, 0, 0.5, 1];
+  const SPR_LIDS = [0, 0.4, 0.75, 1]; // aperto, socchiuso, quasi chiuso, chiuso
+  const SPR_COLS = 120;
+  const SPR_ROWS = 40;
+  let sprEngine = null;
+  let sprPal = null;
+  // un'immagine: l'occhio con quell'espressione, che guarda (nx, ny), con la palpebra a "lid"
+  function sprite(expr, nx, ny, lid) {
+    const key = `${expr}|${nx}|${ny}|${lid}`;
+    if (key in SPR) return SPR[key];
+    const A = window.AsciiAtelier || {};
+    const XP = A.Expressive;
+    if (!A.AsciiEngine || !XP || !XP.ExpressiveEye) return (SPR[key] = null);
+    if (!sprEngine) {
+      sprEngine = new A.AsciiEngine();
+      sprEngine.resize(SPR_COLS, SPR_ROWS, 0.566);
+      const css = getComputedStyle(document.body);
+      sprPal = [];
+      for (let k = 0; k < 16; k++) sprPal.push(css.getPropertyValue('--p' + k).trim() || '#ddd');
+    }
+    const en = sprEngine;
+    const ex = XP.EXPR[expr] || {};
+    const eye = new XP.ExpressiveEye();
+    eye.expr = expr;
+    eye.noBlink = true;
+    eye.glint = 'tenue';
+    const cfg = { eyeMorph: 'human', eyeMood: ex.mood || 'alert', gazeMode: 'cursor', pupilSize: ex.pupil || 0.3 };
+    const pointer = { nx, ny, active: true, lastMove: 0 };
+    let t = 0;
+    for (let i = 0; i < 50; i++) { t += 0.05; pointer.lastMove = t; eye.update(0.05, t, pointer, cfg); }
+    eye.lidHold = lid;
+    en.clear();
+    en.clearOverrides();
+    eye.render(en, t, pointer, cfg);
+    const plain = en.render({ charset: 'engraving', contrast: 1.05, edges: true, colored: false }).plain.split('\n');
+    const F = 8;
+    const cw = F * 0.6;
+    const lh = F * 1.06;
+    const cv = document.createElement('canvas');
+    cv.width = Math.ceil(SPR_COLS * cw);
+    cv.height = Math.ceil(SPR_ROWS * lh);
+    const c = cv.getContext('2d');
+    c.font = `500 ${F}px "JetBrains Mono", Consolas, monospace`;
+    c.textBaseline = 'top';
+    c.filter = 'saturate(1.6) brightness(1.2)'; // da piccolo i colori si impastano: un po' piu' vivi
+    for (let r = 0; r < SPR_ROWS; r++) {
+      const line = plain[r] || '';
+      for (let k = 0; k < SPR_COLS; k++) {
+        const ch = line[k];
+        if (!ch || ch === ' ') continue;
+        c.fillStyle = sprPal[en.pal[r * SPR_COLS + k] & 15] || sprPal[6];
+        c.fillText(ch, k * cw, r * lh);
+      }
+    }
+    return (SPR[key] = cv);
+  }
+  // prepara tutte le immagini di un'espressione, una alla volta quando il gioco e' fermo
+  function warm(expr) {
+    const todo = [];
+    for (const lid of SPR_LIDS) for (const ny of [0, -1, 1]) for (const nx of SPR_DIRS) todo.push([nx, ny, lid]);
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 60));
+    const next = () => { const j = todo.shift(); if (!j) return; sprite(expr, ...j); idle(next); };
+    idle(next);
+  }
+  // Disegna un occhietto vero: w = larghezza in px, open 0..1, (dx, dy) dove guarda
+  function drawEye(ctx, x, y, w, open, dx, dy, alpha = 1, expr = 'fissa') {
+    const nx = clamp(Math.round(dx * 2) / 2, -1, 1);
+    const ny = clamp(Math.round(dy * 1.3), -1, 1);
+    const lid = open >= 0.85 ? 0 : open >= 0.5 ? 0.4 : open >= 0.15 ? 0.75 : 1;
+    const img = sprite(expr, nx, ny, lid);
+    if (!img) return false;
+    const h = (w * img.height) / img.width;
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
+    ctx.globalAlpha = 1;
+    return true;
+  }
   const lookAt = (x, y) => { const vx = cursor.x - x; const vy = cursor.y - y; const d = Math.hypot(vx, vy) || 1; return [vx / d, vy / d]; };
 
   /* ================= Inizio seduta ================= */
@@ -167,7 +247,7 @@
       const x = left ? rnd(0.04, 0.2) * W : rnd(0.8, 0.96) * W;
       const y = top ? rnd(0.1, 0.32) * H : rnd(0.62, 0.86) * H;
       const size = rnd(13, 20);
-      if (low.eyes.some((o) => Math.abs(o.x - x) < 120 && Math.abs(o.y - y) < 50)) continue;
+      if (low.eyes.some((o) => Math.abs(o.x - x) < 220 && Math.abs(o.y - y) < 90)) continue;
       low.eyes.push({ x, y, size, at: t, life: rnd(1.4, 2.6), blink: t + rnd(0.6, 1.2), peeped: false });
       return;
     }
@@ -220,7 +300,8 @@
       if (age > o.life - 0.25) open = clamp((o.life - age) / 0.25, 0, 1) * 0.5;
       else if (t > o.blink && t - o.blink < 0.13) open = 0.3;
       const [dx, dy] = lookAt(o.x, o.y);
-      smallEye(ctx, o.x, o.y, o.size, open, dx, dy, clamp(age / 0.2, 0, 1));
+      const a = clamp(age / 0.2, 0, 1);
+      if (!drawEye(ctx, o.x, o.y, o.size * 16, open, dx, dy, a)) smallEye(ctx, o.x, o.y, o.size, open, dx, dy, a);
     }
   }
 
@@ -472,7 +553,14 @@
   }
 
   window.Cine = {
-    init(a) { api = a; requestAnimationFrame(loop); return this; },
+    init(a) {
+      api = a;
+      requestAnimationFrame(loop);
+      // gli occhietti si preparano quando il gioco e' fermo, cosi' le scene non scattano
+      setTimeout(() => { warm('visto'); warm('fissa'); }, 2500);
+      return this;
+    },
+    drawEye,
     sessionStart,
     rage,
     cardTwist,

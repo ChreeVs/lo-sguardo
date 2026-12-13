@@ -1771,3 +1771,26 @@ body.is-dragging .s-slots .slot-ph::after { border-color: rgba(242, 184, 75, 0.4
 /* la cronologia sta a sinistra sotto il menu: in basso servono tutte e dodici le carte */
 .s-side > .s-row-wrap { position: static; margin: 22px 0 0; max-width: none; width: max-content; flex-direction: column-reverse; align-items: flex-start; gap: 4px; z-index: auto; }
 .s-side > .s-row-wrap .lg-row { white-space: nowrap; }
+
+/* ---------- "Chiudi lo sguardo": grande e simpatico ---------- */
+.s-right .s-end {
+  flex-direction: column; justify-content: center; gap: 2px;
+  width: 150px; height: 150px; padding: 0; border-radius: 50%; border-width: 2px;
+  font-size: 14px; letter-spacing: 0.06em; background: radial-gradient(circle at 50% 38%, rgba(95, 212, 239, 0.16), rgba(5, 6, 10, 0.92) 70%);
+}
+.s-right .s-end .end-eye { width: auto; font-size: 34px; line-height: 1; font-weight: 800; text-shadow: 0 0 14px rgba(95, 212, 239, 0.6); }
+.s-right .s-end .end-txt { max-width: 11ch; text-align: center; white-space: normal; line-height: 1.1; font-weight: 700; text-transform: lowercase; }
+.s-right .s-end kbd { display: inline-block; margin-top: 4px; font-size: 10.5px; }
+.s-right .s-end .end-z { left: 62%; top: 14px; }
+.s-right .s-end .end-z i { font-size: 15px; }
+.s-right .s-end .end-need { font-size: 11px; color: var(--dim); letter-spacing: 0.04em; }
+.s-right .s-end:hover:not(:disabled) { transform: translateY(-3px) scale(1.04) rotate(-2deg); }
+.s-right .s-end:active:not(:disabled) { transform: scale(0.94); }
+.s-right .s-end.ready:not(:disabled) { animation: endready 1.6s ease-in-out infinite, endwiggle 3.2s ease-in-out infinite; border-color: var(--k-c); }
+@keyframes endwiggle { 0%, 88%, 100% { rotate: 0deg; } 91% { rotate: -6deg; } 94% { rotate: 6deg; } 97% { rotate: -3deg; } }
+@media (max-height: 760px) {
+  .s-right .s-end { width: 118px; height: 118px; font-size: 12px; }
+  .s-right .s-end .end-eye { font-size: 26px; }
+}
+/* la scheda delle carte: sempre a destra, centrata in verticale */
+.card-tip.right-mid { max-width: 30ch; }

@@ -1227,28 +1227,13 @@
     if (!tip || !c) return;
     tip.innerHTML = cardTipHtml(c, where);
     tip.classList.remove('hidden');
-    // carta in mano: la scheda sta a destra, tra la Lucidita' e "chiudi lo sguardo"
-    const inRow = where === 'hand' && node.parentElement === el.hand;
-    tip.classList.toggle('side', !!inRow);
-    if (inRow) {
-      const lb = $('luc-bar').getBoundingClientRect();
-      const eb = el.end.getBoundingClientRect();
-      const top = (lb.height ? lb.bottom : 60) + 14;
-      const left = window.innerWidth - tip.offsetWidth - 18;
-      tip.style.left = `${left}px`;
-      const th = tip.offsetHeight;
-      const bottom = (eb.top || window.innerHeight - 80) - 14;
-      tip.style.top = `${Math.round(top + Math.max(0, (bottom - top - th) / 2))}px`;
-      return;
-    }
-    const r = node.getBoundingClientRect();
+    // la scheda sta sempre a destra, centrata in verticale
+    tip.classList.remove('side');
+    tip.classList.add('right-mid');
     const tw = tip.offsetWidth;
     const th = tip.offsetHeight;
-    const x = r.left + r.width / 2 - tw / 2;
-    let y = r.top - th - 10;
-    if (y < 8) y = r.bottom + 12;
-    tip.style.left = `${clamp(x, 8, window.innerWidth - tw - 8)}px`;
-    tip.style.top = `${clamp(y, 8, window.innerHeight - th - 8)}px`;
+    tip.style.left = `${Math.round(window.innerWidth - tw - 24)}px`;
+    tip.style.top = `${Math.round(clamp((window.innerHeight - th) / 2, 8, window.innerHeight - th - 8))}px`;
   }
   function hideTip() {
     const tip = $('card-tip');
@@ -1260,7 +1245,11 @@
   function renderHand() {
     const playing = G && G.mode === 'play';
     el.end.disabled = !playing || busy;
-    el.end.classList.toggle('ready', !!(playing && !busy && G.row.length >= Math.min(ROW_MAX, G.row.length + G.hand.length) && G.row.length > 0));
+    el.end.classList.toggle('ready', !!(playing && !busy && G.row.length >= ROW_MAX));
+    const need = el.end.querySelector('.end-need') || el.end.appendChild(Object.assign(document.createElement('span'), { className: 'end-need' }));
+    const miss = playing ? ROW_MAX - G.row.length : 0;
+    need.textContent = miss > 0 ? t('v8.need', { n: miss }, miss === 1 ? 'manca 1 carta' : `mancano ${miss} carte`) : '';
+    el.end.querySelector('kbd').style.display = miss > 0 ? 'none' : '';
     renderDiscard();
     if (!playing) { el.hand.innerHTML = ''; el.piles.textContent = ''; return; }
     const tutCards = tut.active ? tut.allowed() : null;
@@ -1292,7 +1281,7 @@
     const first = el.hand.firstElementChild;
     if (first) {
       // sempre la stessa grandezza: le 7 carte (mano + fila) e le 5 in attesa, un po' piu' piccole
-      const n = S.HAND + S.WAIT * 0.85 + 0.7;
+      const n = S.HAND + S.WAIT * 0.85 + 1.2;
       // niente sovrapposizioni: se non ci stanno, le carte si rimpiccioliscono tutte insieme
       el.hand.style.setProperty('--hz', '1');
       const fr = first.getBoundingClientRect();
@@ -1300,7 +1289,7 @@
       const gap = 14;
       const need = n * (w + gap);
       const eb = el.end.getBoundingClientRect();
-      const avail = Math.min((el.hand.parentElement || el.hand).clientWidth - 24, window.innerWidth - 2 * ((eb.width || 110) + 28));
+      const avail = Math.min((el.hand.parentElement || el.hand).clientWidth - 24, window.innerWidth - 2 * ((eb.width || 110) + 44));
       // e in altezza la mano non prende piu' di un quarto dello schermo (la fila e l'occhio stanno sopra)
       const hz = Math.min(1, need > avail ? avail / need : 1, (window.innerHeight * 0.26) / Math.max(1, fr.height));
       el.hand.style.setProperty('--hz', hz.toFixed(3));

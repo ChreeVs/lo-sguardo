@@ -209,6 +209,7 @@
     const note = (n, base) => base * Math.pow(2, n / 12);
     const sc = (i) => SCALE[Math.max(0, Math.min(SCALE.length - 1, i))];
     return {
+      raw: { tone, noise }, // per le cinematiche (cinematiche.js)
       get on() { return on; },
       toggle() { on = !on; store.set('sfx', on); if (on) this.ui(); return on; },
       get volume() { return vol; },
@@ -284,6 +285,7 @@
   })();
 
   let G = null;
+  let cine = null; // le cinematiche horror brevi (cinematiche.js)
   let busy = false;
   let modal = null;
   let reaction = null; // { expr, until }
@@ -1800,7 +1802,7 @@
           <button class="ab ${LANG === 'it' ? 'primary' : ''}" type="button" data-act="lang-it">${LANG === 'it' ? '(o)' : '( )'} italiano</button>
           <button class="ab ${LANG === 'en' ? 'primary' : ''}" type="button" data-act="lang-en">${LANG === 'en' ? '(o)' : '( )'} english</button></div>
         <span>${t('set.help', null, 'aiuto')}</span><div><button class="ab ${help ? 'primary' : ''}" type="button" data-act="help-toggle">${help ? '[x]' : '[ ]'} ${t('start.help')}</button></div>
-        <span>${t('set.scenes', null, 'scene')}</span><div>${tog('scenes', t('set.scenesOn', null, 'scena della carta che fa piangere l\'occhio'))}</div>
+        <span>${t('set.scenes', null, 'cinematiche')}</span><div>${tog('scenes', t('set.scenesOn', null, 'scene horror e scena della carta che fa piangere l\'occhio'))}</div>
         ${head('set.h.screen')}
         <span>${t('set.screen')}</span><div>${tog('crt', t('set.crt'))} ${tog('calm', t('set.calm'))}</div>
         <span>${t('set.detail')}</span><div>${opt('detail', EYE_OPTS.detail)}</div>
@@ -2457,7 +2459,9 @@
         eyeTremble(1.4, 0.55);
         eyeClass('rage', 1500);
         // colpo di scena: si apre un secondo occhio, furioso
-        setTimeout(() => openTwin(8), 450);
+        // con le cinematiche: prima la pelle si crepa e si strappa (solo se il colpo non e' quello fatale)
+        const ripMs = cine && G && G.luc > 0 ? cine.rage(freeRect) : 0;
+        setTimeout(() => openTwin(8), ripMs || 450);
         setTimeout(() => { if (eye) eye.addBurst(0.8); }, 350);
       } else if (kind === 'hide') {
         banner(t('v3.hide', null, 'SI NASCONDE'), t('v3.hideSub', null, 'in questo turno non ti attacca'), 'event', 3);
@@ -2881,6 +2885,7 @@
     addEventListener('keydown', onKey, true);
     scene = { node: v, raf: 0, timer: setTimeout(end, SCENE_MS), end };
     tick();
+    if (cine) cine.cardTwist(v);
     if (fam === 'rosso') { shake(); setTimeout(shake, 900); }
     return SCENE_MS;
   }
@@ -3151,6 +3156,7 @@
       <div class="veil-in"><div class="veil-sub">${esc(t('veil.seduta'))}</div><pre class="veil-num">${esc(big)}</pre>
       ${boss ? `<div class="veil-boss">${esc(boss)}</div>` : `<div class="veil-tier tier-${tr}">${esc(t('v3.veil', null, 'fallo piangere'))}</div>`}</div>`;
     document.body.appendChild(v);
+    if (cine) cine.sessionStart(v);
     setTimeout(() => v.remove(), 2400);
   }
 
@@ -4299,6 +4305,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
   update();
   requestAnimationFrame(frame);
 
+  if (window.Cine) {
+    cine = window.Cine.init({
+      sfx, react, on: sceneOn, calm: () => !!eyeSet.calm, eye: () => eye, G: () => G,
+      defeat: () => defeat, sceneBusy: () => !!scene || !!cinema
+    });
+  }
   window.Sguardo = { R, regole: S, simulate: S.simulate, store, react, say, speech, achieve, get G() { return G; } };
   // Comandi per il regista del trailer (trailer-director.js)
   if (DIRECTOR) {

@@ -1705,3 +1705,24 @@ body.is-dragging .s-slots .slot-ph::after { border-color: rgba(242, 184, 75, 0.4
 .count-fly { position: fixed; z-index: 61; pointer-events: none; font-weight: 800; font-size: 26px; color: var(--k-t); text-shadow: 0 0 14px rgba(111, 168, 255, 0.8); transform: translate(-50%, 0); }
 .s-slots .slot.fire .card { animation: fire 0.4s ease-out; }
 .s-slots .card.k-a .nm { font-size: 16px; white-space: nowrap; }
+
+/* ---------- Cinematiche horror brevi (cinematiche.js) ---------- */
+/* inizio seduta: il velo parte gia' chiuso (buio) e si apre piu' tardi */
+.veil.cine .lid.top { animation-name: lidtopC; }
+.veil.cine .lid.bot { animation-name: lidbotC; }
+.veil.cine .veil-in { animation-name: veilinC; }
+@keyframes lidtopC { 0%, 74% { transform: translateY(0); } 100% { transform: translateY(-100%); } }
+@keyframes lidbotC { 0%, 74% { transform: translateY(0); } 100% { transform: translateY(100%); } }
+@keyframes veilinC { 0%, 12% { opacity: 0; transform: scale(0.96); } 30%, 62% { opacity: 1; transform: none; } 74%, 100% { opacity: 0; } }
+.cine-fx { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; }
+/* vittoria: l'occhio nel disegno, le lacrime nere, il nome sbagliato */
+.card-scene .cs-in { position: relative; }
+.card-scene .cine-peek { position: absolute; margin: 0; transform: translate(-50%, -50%); font: 700 15px/1.05 'DejaVu Sans Mono', 'Cascadia Mono', 'Consolas', var(--mono);
+  color: #e9e1d2; text-shadow: 0 0 6px #000, 0 0 2px #000; background: rgba(0, 0, 0, 0.55); pointer-events: none; white-space: pre; }
+.card-scene .cine-drip { position: absolute; margin: 0; font: 700 16px/0.9 var(--mono); color: #0b0002;
+  text-shadow: 0 0 4px #b0152c, 0 0 1px #ff3048; pointer-events: none; white-space: pre; z-index: 2; }
+.card-scene .cs-name.cine-wrong { color: #ff3048; letter-spacing: 0.6em; transform: translateX(0.3em); }
+/* titolo: il volto di un solo fotogramma */
+.cine-face { position: fixed; z-index: 9980; margin: 0; pointer-events: none; opacity: 0; white-space: pre;
+  font-family: var(--mono); line-height: 1; color: rgba(200, 190, 175, 0.55); }
+.cine-face.on { opacity: 1; }

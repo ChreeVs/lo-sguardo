@@ -3896,7 +3896,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg-pri
     const handTop = sr && sr.height ? sr.top - 10 : hr.height ? hr.top + parseFloat(getComputedStyle(el.hand).paddingTop || 0) - 24 : rowTop;
     // a tutto schermo: le carte ci stanno sopra con un'ombra; l'occhio sale solo un po' per non finire coperto
     const padT = setup && narrow ? vh * 0.52 : 0;
-    const padB = full ? 0 : Math.max(0, vh - handTop) * (window.EYE_LIFT != null ? window.EYE_LIFT : 0.55);
+    const padB0 = full ? 0 : Math.max(0, vh - handTop) * (window.EYE_LIFT != null ? window.EYE_LIFT : 0.55);
+    const padB = Number.isFinite(padB0) ? padB0 : vh * 0.3; // misura non valida (pagina non ancora pronta): un valore sicuro
     void prog;
     const key = [vw, vh, padL, padT, padB, eyeSet.zoom * 10].map((v) => Math.round(+v || 0)).join('|') + eyeSet.detail + cinema + defeat + !!fatal + setup + twin + document.body.classList.contains('title-screen');
     if (key === lastLayoutKey && !force) return;

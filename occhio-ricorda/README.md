@@ -27,6 +27,7 @@ WASD o frecce per muoverti, mouse per mirare, clic sinistro (o J) per sparare, S
 L'occhio è disegnato a caratteri in una `SubViewport` (porting semplificato di `scenes.js` + `eye-expressive.js`)
 e proiettato su un piano nello spazio 3D: resta piatto ma si sposta, ruota verso di te, si inclina, piange e
 si schianta sul pavimento.
+Solo l'occhio è in ASCII: giocatore, arena, colpi e interfaccia hanno grafica 3D normale, così l'occhio risalta.
 
 ## Aprire il progetto
 Godot 4.4 o successivo: *Importa* e scegli `occhio-ricorda/project.godot`, poi F5.
@@ -36,6 +37,6 @@ Godot 4.4 o successivo: *Importa* e scegli `occhio-ricorda/project.godot`, poi F
 - `scripts/eye_boss.gd`: l'occhio nello spazio, fasi e attacchi, attacchi della memoria
 - `scripts/eye_ascii.gd`: l'occhio ASCII (palpebre, sopracciglio, iride, capillari, lacrime, crepe)
 - `scripts/memoria.gd`: cosa osserva e cosa ricorda
-- `scripts/player.gd`: la `@`
+- `scripts/player.gd`: il giocatore (una capsula luminosa)
 - `tests/`: prova automatica che gioca una run e salva screenshot
   (`godot --path . res://tests/auto.tscn -- /cartella/output`; attenzione: azzera la memoria dell'occhio)

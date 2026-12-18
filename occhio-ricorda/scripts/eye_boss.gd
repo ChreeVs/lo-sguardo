@@ -79,8 +79,7 @@ func _ready() -> void:
 	add_child(shade)
 
 	popup = Label3D.new()
-	popup.font = _mono()
-	popup.font_size = 72
+	popup.font_size = 64
 	popup.pixel_size = 0.012
 	popup.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	popup.modulate = Color(1, 0.3, 0.35)
@@ -89,12 +88,6 @@ func _ready() -> void:
 	popup.no_depth_test = true
 	popup.visible = false
 	add_child(popup)
-
-
-static func _mono() -> Font:
-	var sf := SystemFont.new()
-	sf.font_names = PackedStringArray(["DejaVu Sans Mono", "Consolas", "Menlo", "Courier New", "monospace"])
-	return sf
 
 
 static func _flat_mat(c: Color, emissive := false) -> StandardMaterial3D:
@@ -438,22 +431,20 @@ func _tear_drop() -> void:
 	var at := _pick_target() + Vector3(randf_range(-1.6, 1.6), 0, randf_range(-1.6, 1.6))
 	at.x = clampf(at.x, -9.0, 9.0)
 	at.z = clampf(at.z, -6.5, 6.5)
-	var mark := Label3D.new()
-	mark.text = "X"
-	mark.font = _mono()
-	mark.font_size = 96
-	mark.pixel_size = 0.012
-	mark.rotation = Vector3(-PI / 2, 0, 0)
-	mark.modulate = Color(0.4, 0.85, 1.0, 0.7)
+	var mark := MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.8
+	tm.outer_radius = 1.0
+	mark.mesh = tm
+	mark.material_override = _flat_mat(Color(0.4, 0.85, 1.0, 0.6))
 	game.add_child(mark)
 	mark.global_position = Vector3(at.x, 0.05, at.z)
-	var drop := Label3D.new()
-	drop.text = "o"
-	drop.font = _mono()
-	drop.font_size = 90
-	drop.pixel_size = 0.012
-	drop.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	drop.modulate = Color(0.5, 0.9, 1.0)
+	var drop := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.28
+	sm.height = 0.75
+	drop.mesh = sm
+	drop.material_override = _flat_mat(Color(0.5, 0.9, 1.0, 0.95))
 	game.add_child(drop)
 	drop.global_position = Vector3(at.x, 9.0, at.z)
 	_hazards.append({"type": "tear", "node": mark, "node2": drop, "at": at, "t": 0.0})
@@ -513,7 +504,7 @@ func _tick_hazards(delta: float) -> void:
 				else:
 					done.append(h)
 			"tear":
-				var drop: Label3D = h["node2"]
+				var drop: Node3D = h["node2"]
 				var at: Vector3 = h["at"]
 				drop.global_position = Vector3(at.x, lerpf(9.0, 0.3, clampf(t / 1.1, 0.0, 1.0) ** 2), at.z)
 				if t >= 1.1:

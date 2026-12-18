@@ -28,7 +28,9 @@ var player: Player
 var eye: EyeBoss
 var cam: Camera3D
 var cam_base := Vector3(0, 15.5, 13.0)
-var reticle: Label3D
+var reticle: MeshInstance3D
+var _bullet_mesh := {}
+var _bullet_mat := {}
 
 var state := "intro"
 var phase_i := 0
@@ -39,10 +41,11 @@ var _pick_ids: Array = []
 var _run_time := 0.0
 var _hits_taken := 0
 
-var mono: Font
 var ui: CanvasLayer
 var top_label: Label
 var hp_label: Label
+var boss_bar: ProgressBar
+var dash_bar: ProgressBar
 var mem_label: Label
 var overlay: ColorRect
 var ov_title: Label
@@ -52,9 +55,6 @@ var ov_buttons: HBoxContainer
 
 func _ready() -> void:
 	randomize()
-	var sf := SystemFont.new()
-	sf.font_names = PackedStringArray(["DejaVu Sans Mono", "Consolas", "Menlo", "Courier New", "monospace"])
-	mono = sf
 
 	mem = Memoria.new()
 	mem.load_mem()
@@ -64,8 +64,23 @@ func _ready() -> void:
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = Color(0.02, 0.015, 0.03)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.35, 0.3, 0.45)
+	e.ambient_light_energy = 0.6
 	env.environment = e
 	add_child(env)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-1.0, 0.4, 0)
+	sun.light_color = Color(0.85, 0.8, 1.0)
+	sun.light_energy = 0.9
+	add_child(sun)
+	var glow := OmniLight3D.new()
+	glow.position = Vector3(0, 6, -4)
+	glow.light_color = Color(0.6, 0.4, 1.0)
+	glow.light_energy = 1.4
+	glow.omni_range = 16
+	add_child(glow)
 
 	cam = Camera3D.new()
 	cam.fov = 50
@@ -84,13 +99,12 @@ func _ready() -> void:
 	add_child(eye)
 	player.dashed.connect(_on_dash)
 
-	reticle = Label3D.new()
-	reticle.text = "+"
-	reticle.font = mono
-	reticle.font_size = 80
-	reticle.pixel_size = 0.01
-	reticle.rotation = Vector3(-PI / 2, 0, 0)
-	reticle.modulate = Color(0.45, 1.0, 0.9, 0.8)
+	reticle = MeshInstance3D.new()
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.22
+	tm.outer_radius = 0.3
+	reticle.mesh = tm
+	reticle.material_override = _unshaded(Color(0.35, 1.0, 0.9, 0.85))
 	add_child(reticle)
 
 	_build_ui()
@@ -99,21 +113,57 @@ func _ready() -> void:
 
 # ------------------------------------------------------------------ scena
 
+func _unshaded(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = c
+	if c.a < 1.0:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return m
+
+
 func _build_floor() -> void:
-	# Pavimento ASCII: punti a griglia, bordo a cancelletti
-	for ix in range(-10, 11):
-		for iz in range(-7, 8):
-			var l := Label3D.new()
-			l.font = mono
-			var edge: bool = abs(ix) == 10 or abs(iz) == 7
-			l.text = "#" if edge else ("+" if (ix % 5 == 0 and iz % 5 == 0) else ".")
-			l.font_size = 64
-			l.pixel_size = 0.01
-			l.rotation = Vector3(-PI / 2, 0, 0)
-			var fade := 1.0 - clampf((abs(ix) + abs(iz)) / 20.0, 0.0, 0.6)
-			l.modulate = Color(0.35, 0.28, 0.5, 0.55 * fade) if not edge else Color(0.5, 0.35, 0.7, 0.8)
-			l.position = Vector3(ix, 0.0, iz)
-			add_child(l)
+	# Pavimento scuro con una griglia sottile e muretti bassi sui bordi
+	var floor_mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(21, 15)
+	floor_mi.mesh = pm
+	var fm := StandardMaterial3D.new()
+	fm.albedo_color = Color(0.09, 0.075, 0.12)
+	fm.roughness = 0.9
+	floor_mi.material_override = fm
+	add_child(floor_mi)
+	var line_mat := _unshaded(Color(0.4, 0.3, 0.6, 0.18))
+	for ix in range(-10, 11, 2):
+		var l := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.03, 0.005, 14.0)
+		l.mesh = bm
+		l.material_override = line_mat
+		l.position = Vector3(ix, 0.01, 0)
+		add_child(l)
+	for iz in range(-6, 7, 2):
+		var l := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(20.0, 0.005, 0.03)
+		l.mesh = bm
+		l.material_override = line_mat
+		l.position = Vector3(0, 0.01, iz)
+		add_child(l)
+	var wall_mat := StandardMaterial3D.new()
+	wall_mat.albedo_color = Color(0.25, 0.18, 0.38)
+	wall_mat.emission_enabled = true
+	wall_mat.emission = Color(0.35, 0.2, 0.6)
+	wall_mat.emission_energy_multiplier = 0.5
+	for w in [[Vector3(0, 0.2, -7.25), Vector3(21, 0.4, 0.3)], [Vector3(0, 0.2, 7.25), Vector3(21, 0.4, 0.3)],
+			[Vector3(-10.35, 0.2, 0), Vector3(0.3, 0.4, 14.8)], [Vector3(10.35, 0.2, 0), Vector3(0.3, 0.4, 14.8)]]:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = w[1]
+		mi.mesh = bm
+		mi.material_override = wall_mat
+		mi.position = w[0]
+		add_child(mi)
 
 
 func _build_ui() -> void:
@@ -123,15 +173,31 @@ func _build_ui() -> void:
 	top_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	top_label.offset_top = 14
 	ui.add_child(top_label)
+	boss_bar = _mk_bar(Color(0.85, 0.25, 0.45), Color(0.15, 0.08, 0.15))
+	boss_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	boss_bar.custom_minimum_size = Vector2(520, 16)
+	boss_bar.offset_left = -260
+	boss_bar.offset_right = 260
+	boss_bar.offset_top = 50
+	boss_bar.offset_bottom = 66
+	ui.add_child(boss_bar)
+	dash_bar = _mk_bar(Color(0.3, 0.95, 0.85), Color(0.08, 0.12, 0.14))
+	dash_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	dash_bar.offset_left = 22
+	dash_bar.offset_right = 182
+	dash_bar.offset_top = -22
+	dash_bar.offset_bottom = -12
+	ui.add_child(dash_bar)
 	hp_label = _mk_label(22, HORIZONTAL_ALIGNMENT_LEFT)
 	hp_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	hp_label.offset_left = 20
-	hp_label.offset_top = -50
+	hp_label.offset_top = -64
+	hp_label.modulate = Color(1, 0.4, 0.5)
 	ui.add_child(hp_label)
 	mem_label = _mk_label(16, HORIZONTAL_ALIGNMENT_LEFT)
 	mem_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	mem_label.offset_left = 20
-	mem_label.offset_top = 60
+	mem_label.offset_top = 90
 	mem_label.modulate = Color(1, 0.45, 0.85)
 	ui.add_child(mem_label)
 
@@ -157,9 +223,25 @@ func _build_ui() -> void:
 	box.add_child(ov_buttons)
 
 
+func _mk_bar(fill: Color, bg: Color) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.show_percentage = false
+	b.max_value = 1.0
+	b.step = 0.0
+	var f := StyleBoxFlat.new()
+	f.bg_color = fill
+	f.set_corner_radius_all(4)
+	var g := StyleBoxFlat.new()
+	g.bg_color = bg
+	g.set_corner_radius_all(4)
+	b.add_theme_stylebox_override("fill", f)
+	b.add_theme_stylebox_override("background", g)
+	b.visible = false
+	return b
+
+
 func _mk_label(size: int, align: HorizontalAlignment) -> Label:
 	var l := Label.new()
-	l.add_theme_font_override("font", mono)
 	l.add_theme_font_size_override("font_size", size)
 	l.horizontal_alignment = align
 	return l
@@ -172,7 +254,6 @@ func _set_buttons(items: Array) -> void:
 	for i in items.size():
 		var b := Button.new()
 		b.text = items[i][0]
-		b.add_theme_font_override("font", mono)
 		b.add_theme_font_size_override("font_size", 18)
 		b.custom_minimum_size = Vector2(260, 90)
 		b.pressed.connect(items[i][1])
@@ -196,6 +277,8 @@ func _show_intro() -> void:
 	mem_label.text = ""
 	top_label.text = ""
 	hp_label.text = ""
+	boss_bar.visible = false
+	dash_bar.visible = false
 
 
 func _start_run() -> void:
@@ -343,15 +426,15 @@ func _process(delta: float) -> void:
 
 
 func _update_hud() -> void:
-	var frac := clampf(eye.hp / eye.hp_max, 0.0, 1.0)
-	var n := 30
-	var filled := int(round(frac * n))
-	top_label.text = "%s   [%s%s]   fase %d/%d" % [eye.label(), "#".repeat(filled), "-".repeat(n - filled), phase_i + 1, PHASE_ORDER.size()]
+	boss_bar.visible = true
+	dash_bar.visible = true
+	boss_bar.value = clampf(eye.hp / eye.hp_max, 0.0, 1.0)
+	top_label.text = "%s  ·  fase %d di %d" % [eye.label(), phase_i + 1, PHASE_ORDER.size()]
 	var hearts := ""
 	for i in player.max_hp:
-		hearts += "♥ " if i < player.hp else "· "
-	var dash := "pronto" if player.dash_cool <= 0.0 else "..."
-	hp_label.text = "%s   scatto %s" % [hearts, dash]
+		hearts += "♥ " if i < player.hp else "♡ "
+	hp_label.text = hearts
+	dash_bar.value = 1.0 - clampf(player.dash_cool / player.dash_cd, 0.0, 1.0)
 
 
 func shake(a: float) -> void:
@@ -367,19 +450,34 @@ func _on_dash(dir: Vector3) -> void:
 
 # ------------------------------------------------------------------ proiettili
 
-func spawn_bullet(pos: Vector3, vel: Vector3, from_eye: bool, ch: String, col: Color, r: float) -> void:
-	var l := Label3D.new()
-	l.text = ch
-	l.font = mono
-	l.font_size = 72 if from_eye else 56
-	l.pixel_size = 0.011
-	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.modulate = col
-	l.outline_size = 12
-	l.outline_modulate = Color(0, 0, 0)
-	add_child(l)
-	l.position = pos
-	bullets.append({"node": l, "vel": vel, "eye": from_eye, "r": r, "life": 4.0})
+func spawn_bullet(pos: Vector3, vel: Vector3, from_eye: bool, kind: String, col: Color, r: float) -> void:
+	# kind resta per distinguere i tipi di colpo: cambia solo la grandezza della sfera
+	var size := r * (0.75 if from_eye else 0.55)
+	if kind == "o" and from_eye:
+		size *= 1.25
+	elif kind == ".":
+		size *= 0.7
+	var mk := snappedf(size, 0.01)
+	if not _bullet_mesh.has(mk):
+		var sm := SphereMesh.new()
+		sm.radius = mk
+		sm.height = mk * 2.0
+		sm.radial_segments = 12
+		sm.rings = 6
+		_bullet_mesh[mk] = sm
+	var ck := col.to_html()
+	if not _bullet_mat.has(ck):
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = col.lerp(Color.WHITE, 0.25)
+		_bullet_mat[ck] = m
+	var mi := MeshInstance3D.new()
+	mi.mesh = _bullet_mesh[mk]
+	mi.material_override = _bullet_mat[ck]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	mi.position = pos
+	bullets.append({"node": mi, "vel": vel, "eye": from_eye, "r": r, "life": 4.0})
 
 
 func _fire() -> void:
@@ -401,7 +499,7 @@ func _eye_hit_test(p: Vector3) -> bool:
 func _update_bullets(delta: float) -> void:
 	var dead := []
 	for b in bullets:
-		var l: Label3D = b["node"]
+		var l: Node3D = b["node"]
 		l.position += (b["vel"] as Vector3) * delta
 		b["life"] -= delta
 		var p := l.position

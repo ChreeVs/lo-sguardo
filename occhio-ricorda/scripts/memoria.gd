@@ -134,7 +134,7 @@ func short_list() -> String:
 	var names := {"zona": "zona", "scatto": "scatto", "lontano": "distanza", "vicino": "vicinanza", "giro": "giro", "fermo": "immobilità"}
 	var out := []
 	for k in ricordi.keys():
-		out.append("%s %s" % [names[k], "█".repeat(1 + int(float(ricordi[k]) * 4.0))])
+		out.append("%s  %d%%" % [names[k], int(float(ricordi[k]) * 100.0)])
 	return "\n".join(out)
 
 
